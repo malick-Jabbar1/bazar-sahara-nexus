@@ -1,16 +1,33 @@
 import { useState, useEffect } from "react";
-import { Plus, Search, Filter } from "lucide-react";
+import { Plus, Search, Filter, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { supplierStorage } from "@/lib/storage";
 import { subscribeToWebSocket } from "@/lib/websocket";
 import { Supplier, WebSocketMessage } from "@/types";
 import { useToast } from "@/hooks/use-toast";
+import { AddSupplierForm } from "@/components/suppliers/AddSupplierForm";
+import { SuppliersTable } from "@/components/suppliers/SuppliersTable";
 
 export default function Suppliers() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [countryFilter, setCountryFilter] = useState<string>("");
+  const [currencyFilter, setCurrencyFilter] = useState<string>("");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("");
+  const [showActiveOnly, setShowActiveOnly] = useState(false);
+  const [isAddFormOpen, setIsAddFormOpen] = useState(false);
   const { toast } = useToast();
 
   // Load suppliers
@@ -35,12 +52,36 @@ export default function Suppliers() {
     subscribeToWebSocket('SUPPLIER_UPDATE', handleSupplierUpdate);
   }, [toast]);
 
+  // Get unique filter options
+  const uniqueCountries = [...new Set(suppliers.map(s => s.country))].sort();
+  const uniqueCurrencies = [...new Set(suppliers.map(s => s.currency))].sort();
+  const uniquePaymentMethods = [...new Set(suppliers.map(s => s.paymentMethod))].sort();
+
   // Filter suppliers
-  const filteredSuppliers = suppliers.filter(supplier =>
-    supplier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    supplier.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    supplier.country.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredSuppliers = suppliers.filter(supplier => {
+    const matchesSearch = 
+      supplier.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      supplier.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      supplier.country.toLowerCase().includes(searchTerm.toLowerCase());
+      
+    const matchesCountry = !countryFilter || supplier.country === countryFilter;
+    const matchesCurrency = !currencyFilter || supplier.currency === currencyFilter;
+    const matchesPaymentMethod = !paymentMethodFilter || supplier.paymentMethod === paymentMethodFilter;
+    const matchesActiveFilter = !showActiveOnly || supplier.isActive;
+    
+    return matchesSearch && matchesCountry && matchesCurrency && matchesPaymentMethod && matchesActiveFilter;
+  });
+
+  // Clear all filters
+  const clearAllFilters = () => {
+    setSearchTerm("");
+    setCountryFilter("");
+    setCurrencyFilter("");
+    setPaymentMethodFilter("");
+    setShowActiveOnly(false);
+  };
+
+  const hasActiveFilters = searchTerm || countryFilter || currencyFilter || paymentMethodFilter || showActiveOnly;
 
   return (
     <div className="space-y-6">
@@ -50,59 +91,127 @@ export default function Suppliers() {
           <h1 className="text-3xl font-bold">Suppliers</h1>
           <p className="text-muted-foreground">Manage your supplier relationships</p>
         </div>
-        <Button variant="business" className="flex items-center gap-2">
+        <Button 
+          variant="business" 
+          className="flex items-center gap-2"
+          onClick={() => setIsAddFormOpen(true)}
+        >
           <Plus className="w-4 h-4" />
           Add Supplier
         </Button>
       </div>
 
       {/* Search and Filters */}
-      <div className="flex gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-          <Input
-            placeholder="Search suppliers..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
-          />
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row gap-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+            <Input
+              placeholder="Search suppliers..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10"
+            />
+          </div>
+          
+          {hasActiveFilters && (
+            <Button 
+              variant="outline" 
+              onClick={clearAllFilters}
+              className="flex items-center gap-2"
+            >
+              <X className="w-4 h-4" />
+              Clear Filters
+            </Button>
+          )}
         </div>
-        <Button variant="outline" className="flex items-center gap-2">
-          <Filter className="w-4 h-4" />
-          Filters
-        </Button>
+
+        {/* Filter Controls */}
+        <Card className="p-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {/* Country Filter */}
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Country</Label>
+              <Select value={countryFilter} onValueChange={setCountryFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All countries" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">All countries</SelectItem>
+                  {uniqueCountries.map((country) => (
+                    <SelectItem key={country} value={country}>
+                      {country}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Currency Filter */}
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Currency</Label>
+              <Select value={currencyFilter} onValueChange={setCurrencyFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All currencies" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">All currencies</SelectItem>
+                  {uniqueCurrencies.map((currency) => (
+                    <SelectItem key={currency} value={currency}>
+                      {currency}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Payment Method Filter */}
+            <div className="space-y-2">
+              <Label className="text-sm font-medium">Payment Method</Label>
+              <Select value={paymentMethodFilter} onValueChange={setPaymentMethodFilter}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All methods" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">All methods</SelectItem>
+                  {uniquePaymentMethods.map((method) => (
+                    <SelectItem key={method} value={method}>
+                      {method.charAt(0).toUpperCase() + method.slice(1)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Active Only Filter */}
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="active-only"
+                checked={showActiveOnly}
+                onCheckedChange={setShowActiveOnly}
+              />
+              <Label htmlFor="active-only" className="text-sm font-medium">
+                Active only
+              </Label>
+            </div>
+
+            {/* Results Count */}
+            <div className="flex items-center">
+              <Badge variant="secondary" className="text-sm">
+                {filteredSuppliers.length} of {suppliers.length} suppliers
+              </Badge>
+            </div>
+          </div>
+        </Card>
       </div>
 
-      {/* Suppliers Grid */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {filteredSuppliers.map((supplier) => (
-          <Card key={supplier.id} className="hover:shadow-lg transition-shadow">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <span>{supplier.name}</span>
-                <div className={`w-2 h-2 rounded-full ${supplier.isActive ? 'bg-success' : 'bg-muted'}`} />
-              </CardTitle>
-              <CardDescription>{supplier.email}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Country:</span>
-                  <span>{supplier.country}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Currency:</span>
-                  <span>{supplier.currency}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Payment:</span>
-                  <span className="capitalize">{supplier.paymentMethod}</span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {/* Suppliers Table/Cards */}
+      {filteredSuppliers.length > 0 ? (
+        <SuppliersTable 
+          suppliers={filteredSuppliers} 
+          onSupplierUpdate={loadSuppliers}
+        />
+      ) : null}
 
       {/* Empty State */}
       {filteredSuppliers.length === 0 && (
@@ -111,13 +220,20 @@ export default function Suppliers() {
             <p className="text-muted-foreground mb-4">
               {searchTerm ? "No suppliers match your search." : "No suppliers added yet."}
             </p>
-            <Button variant="business">
+            <Button variant="business" onClick={() => setIsAddFormOpen(true)}>
               <Plus className="w-4 h-4 mr-2" />
               Add Your First Supplier
             </Button>
           </CardContent>
         </Card>
       )}
+
+      {/* Add Supplier Form Modal */}
+      <AddSupplierForm
+        open={isAddFormOpen}
+        onOpenChange={setIsAddFormOpen}
+        onSupplierSaved={loadSuppliers}
+      />
     </div>
   );
 }
