@@ -26,37 +26,31 @@ const menuItems = [
     title: "Dashboard",
     url: "/",
     icon: LayoutDashboard,
-    description: "Overview and analytics",
   },
   {
     title: "Suppliers",
     url: "/suppliers",
     icon: Users,
-    description: "Manage suppliers",
   },
   {
     title: "Products",
     url: "/products", 
     icon: Package,
-    description: "Product catalog",
   },
   {
     title: "Sales",
     url: "/sales",
     icon: ShoppingCart,
-    description: "Sales management",
   },
   {
     title: "Reports",
     url: "/reports",
     icon: BarChart3,
-    description: "Business analytics",
   },
   {
     title: "Settings",
     url: "/settings",
     icon: Settings,
-    description: "App configuration",
   },
 ];
 
@@ -114,10 +108,7 @@ export function AppSidebar() {
                       >
                         <item.icon className="w-5 h-5" />
                         {!isCollapsed && (
-                          <div className="flex flex-col">
-                            <span className="font-medium">{item.title}</span>
-                            <span className="text-xs opacity-70">{item.description}</span>
-                          </div>
+                          <span className="font-medium">{item.title}</span>
                         )}
                       </NavLink>
                     </SidebarMenuButton>
