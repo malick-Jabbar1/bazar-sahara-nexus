@@ -1,0 +1,459 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { X } from "lucide-react";
+import { useForm, Controller } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useEffect, useState } from "react";
+import { Product, Supplier } from "@/types";
+import { productStorage, supplierStorage } from "@/lib/storage";
+import { useToast } from "@/hooks/use-toast";
+
+const productSchema = z.object({
+  name: z.string().min(1, "Product name is required").max(100),
+  description: z.string().optional(),
+  category: z.string().min(1, "Category is required"),
+  price: z.number().min(0.01, "Price must be greater than 0"),
+  cost: z.number().min(0, "Cost must be 0 or greater"),
+  sku: z.string().min(1, "SKU is required").max(50),
+  barcode: z.string().optional(),
+  stock: z.number().int().min(0, "Stock must be 0 or greater"),
+  minStock: z.number().int().min(0, "Minimum stock must be 0 or greater"),
+  unit: z.enum(['piece', 'kg', 'liter', 'meter', 'box']),
+  supplierId: z.string().optional(),
+  isActive: z.boolean(),
+});
+
+type ProductFormData = z.infer<typeof productSchema>;
+
+interface AddProductFormProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  product?: Product;
+  onProductSaved: () => void;
+}
+
+const UNITS = [
+  { value: 'piece', label: 'Piece' },
+  { value: 'kg', label: 'Kilogram' },
+  { value: 'liter', label: 'Liter' },
+  { value: 'meter', label: 'Meter' },
+  { value: 'box', label: 'Box' },
+];
+
+const CATEGORIES = [
+  'Electronics', 'Clothing', 'Food & Beverage', 'Home & Garden', 'Books', 
+  'Sports', 'Beauty', 'Automotive', 'Office Supplies', 'Other'
+];
+
+export function AddProductForm({ open, onOpenChange, product, onProductSaved }: AddProductFormProps) {
+  const { toast } = useToast();
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [tags, setTags] = useState<string[]>(product?.tags || []);
+  const [newTag, setNewTag] = useState('');
+
+  const { control, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm<ProductFormData>({
+    resolver: zodResolver(productSchema),
+    defaultValues: {
+      name: '',
+      description: '',
+      category: '',
+      price: 0,
+      cost: 0,
+      sku: '',
+      barcode: '',
+      stock: 0,
+      minStock: 5,
+      unit: 'piece',
+      supplierId: '',
+      isActive: true,
+    },
+  });
+
+  useEffect(() => {
+    setSuppliers(supplierStorage.getAll().filter(s => s.isActive));
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      if (product) {
+        // Edit mode
+        setValue('name', product.name);
+        setValue('description', product.description || '');
+        setValue('category', product.category);
+        setValue('price', product.price);
+        setValue('cost', product.cost);
+        setValue('sku', product.sku);
+        setValue('barcode', product.barcode || '');
+        setValue('stock', product.stock);
+        setValue('minStock', product.minStock);
+        setValue('unit', product.unit);
+        setValue('supplierId', product.supplierId || '');
+        setValue('isActive', product.isActive);
+        setTags(product.tags || []);
+      } else {
+        // Add mode
+        reset();
+        setTags([]);
+        setValue('sku', `SKU-${Date.now().toString().slice(-6)}`);
+      }
+    }
+  }, [open, product, reset, setValue]);
+
+  const onSubmit = async (data: ProductFormData) => {
+    try {
+      const productData = {
+        ...data,
+        tags,
+      };
+
+      if (product) {
+        // Update existing product
+        productStorage.update(product.id, productData);
+        toast({
+          title: "Product Updated",
+          description: `${data.name} has been updated successfully.`,
+        });
+      } else {
+        // Create new product
+        productStorage.add(productData);
+        toast({
+          title: "Product Added",
+          description: `${data.name} has been added successfully.`,
+        });
+      }
+
+      onProductSaved();
+      onOpenChange(false);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save product",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const addTag = () => {
+    if (newTag.trim() && !tags.includes(newTag.trim())) {
+      setTags([...tags, newTag.trim()]);
+      setNewTag('');
+    }
+  };
+
+  const removeTag = (tagToRemove: string) => {
+    setTags(tags.filter(tag => tag !== tagToRemove));
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto animate-scale-in">
+        <DialogHeader>
+          <DialogTitle>{product ? 'Edit Product' : 'Add New Product'}</DialogTitle>
+          <DialogDescription>
+            {product ? 'Update product information' : 'Add a new product to your inventory'}
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Product Name */}
+            <div className="md:col-span-2">
+              <Label htmlFor="name">Product Name *</Label>
+              <Controller
+                name="name"
+                control={control}
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    placeholder="Enter product name"
+                    className={errors.name ? "border-destructive" : ""}
+                  />
+                )}
+              />
+              {errors.name && <p className="text-sm text-destructive mt-1">{errors.name.message}</p>}
+            </div>
+
+            {/* SKU */}
+            <div>
+              <Label htmlFor="sku">SKU *</Label>
+              <Controller
+                name="sku"
+                control={control}
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    placeholder="Product SKU"
+                    className={errors.sku ? "border-destructive" : ""}
+                  />
+                )}
+              />
+              {errors.sku && <p className="text-sm text-destructive mt-1">{errors.sku.message}</p>}
+            </div>
+
+            {/* Barcode */}
+            <div>
+              <Label htmlFor="barcode">Barcode</Label>
+              <Controller
+                name="barcode"
+                control={control}
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    placeholder="Product barcode"
+                  />
+                )}
+              />
+            </div>
+
+            {/* Category */}
+            <div>
+              <Label htmlFor="category">Category *</Label>
+              <Controller
+                name="category"
+                control={control}
+                render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <SelectTrigger className={errors.category ? "border-destructive" : ""}>
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORIES.map((category) => (
+                        <SelectItem key={category} value={category}>
+                          {category}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              {errors.category && <p className="text-sm text-destructive mt-1">{errors.category.message}</p>}
+            </div>
+
+            {/* Unit */}
+            <div>
+              <Label htmlFor="unit">Unit *</Label>
+              <Controller
+                name="unit"
+                control={control}
+                render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select unit" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {UNITS.map((unit) => (
+                        <SelectItem key={unit.value} value={unit.value}>
+                          {unit.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+
+            {/* Price */}
+            <div>
+              <Label htmlFor="price">Price *</Label>
+              <Controller
+                name="price"
+                control={control}
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                    placeholder="0.00"
+                    className={errors.price ? "border-destructive" : ""}
+                  />
+                )}
+              />
+              {errors.price && <p className="text-sm text-destructive mt-1">{errors.price.message}</p>}
+            </div>
+
+            {/* Cost */}
+            <div>
+              <Label htmlFor="cost">Cost</Label>
+              <Controller
+                name="cost"
+                control={control}
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
+                    placeholder="0.00"
+                    className={errors.cost ? "border-destructive" : ""}
+                  />
+                )}
+              />
+              {errors.cost && <p className="text-sm text-destructive mt-1">{errors.cost.message}</p>}
+            </div>
+
+            {/* Stock */}
+            <div>
+              <Label htmlFor="stock">Current Stock *</Label>
+              <Controller
+                name="stock"
+                control={control}
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    type="number"
+                    min="0"
+                    onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                    placeholder="0"
+                    className={errors.stock ? "border-destructive" : ""}
+                  />
+                )}
+              />
+              {errors.stock && <p className="text-sm text-destructive mt-1">{errors.stock.message}</p>}
+            </div>
+
+            {/* Min Stock */}
+            <div>
+              <Label htmlFor="minStock">Minimum Stock *</Label>
+              <Controller
+                name="minStock"
+                control={control}
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    type="number"
+                    min="0"
+                    onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                    placeholder="5"
+                    className={errors.minStock ? "border-destructive" : ""}
+                  />
+                )}
+              />
+              {errors.minStock && <p className="text-sm text-destructive mt-1">{errors.minStock.message}</p>}
+            </div>
+
+            {/* Supplier */}
+            <div>
+              <Label htmlFor="supplierId">Supplier</Label>
+              <Controller
+                name="supplierId"
+                control={control}
+                render={({ field }) => (
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select supplier" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">No Supplier</SelectItem>
+                      {suppliers.map((supplier) => (
+                        <SelectItem key={supplier.id} value={supplier.id}>
+                          {supplier.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+
+            {/* Active Status */}
+            <div className="flex items-center space-x-2">
+              <Controller
+                name="isActive"
+                control={control}
+                render={({ field }) => (
+                  <Switch
+                    id="isActive"
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                  />
+                )}
+              />
+              <Label htmlFor="isActive">Active Product</Label>
+            </div>
+          </div>
+
+          {/* Description */}
+          <div>
+            <Label htmlFor="description">Description</Label>
+            <Controller
+              name="description"
+              control={control}
+              render={({ field }) => (
+                <Textarea
+                  {...field}
+                  placeholder="Product description..."
+                  rows={3}
+                />
+              )}
+            />
+          </div>
+
+          {/* Tags */}
+          <div>
+            <Label>Tags</Label>
+            <div className="flex flex-wrap gap-2 mb-2">
+              {tags.map((tag) => (
+                <Badge key={tag} variant="secondary" className="hover-scale">
+                  {tag}
+                  <button
+                    type="button"
+                    onClick={() => removeTag(tag)}
+                    className="ml-1 hover:text-destructive"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </Badge>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Input
+                value={newTag}
+                onChange={(e) => setNewTag(e.target.value)}
+                placeholder="Add tag..."
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addTag();
+                  }
+                }}
+              />
+              <Button type="button" variant="outline" onClick={addTag}>
+                Add
+              </Button>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button 
+              type="submit" 
+              disabled={isSubmitting}
+              className="bg-gradient-primary hover:opacity-90 transition-opacity"
+            >
+              {isSubmitting ? 'Saving...' : (product ? 'Update Product' : 'Add Product')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,10 +1,13 @@
 // localStorage utilities with graceful migration support
 
-import { Supplier, SalesData, AppSettings } from '@/types';
+import { Supplier, SalesData, AppSettings, Product, Order, Customer } from '@/types';
 
 const STORAGE_KEYS = {
   SUPPLIERS: 'bazar-sahara-suppliers',
   SALES: 'bazar-sahara-sales',
+  PRODUCTS: 'bazar-sahara-products',
+  ORDERS: 'bazar-sahara-orders',
+  CUSTOMERS: 'bazar-sahara-customers',
   SETTINGS: 'bazar-sahara-settings',
   VERSION: 'bazar-sahara-version',
 } as const;
@@ -174,6 +177,173 @@ export const salesStorage = {
   }
 };
 
+// Product storage functions
+export const productStorage = {
+  getAll: (): Product[] => {
+    return storage.get(STORAGE_KEYS.PRODUCTS, []);
+  },
+
+  save: (products: Product[]): boolean => {
+    return storage.set(STORAGE_KEYS.PRODUCTS, products);
+  },
+
+  add: (product: Omit<Product, 'id' | 'createdAt' | 'updatedAt'>): Product => {
+    const products = productStorage.getAll();
+    const newProduct: Product = {
+      ...product,
+      id: generateId(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    
+    products.push(newProduct);
+    productStorage.save(products);
+    return newProduct;
+  },
+
+  update: (id: string, updates: Partial<Product>): Product | null => {
+    const products = productStorage.getAll();
+    const index = products.findIndex(p => p.id === id);
+    
+    if (index === -1) return null;
+    
+    const updatedProduct = {
+      ...products[index],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    
+    products[index] = updatedProduct;
+    productStorage.save(products);
+    return updatedProduct;
+  },
+
+  delete: (id: string): boolean => {
+    const products = productStorage.getAll();
+    const filtered = products.filter(p => p.id !== id);
+    
+    if (filtered.length === products.length) return false;
+    
+    productStorage.save(filtered);
+    return true;
+  },
+
+  updateStock: (id: string, quantity: number): Product | null => {
+    const product = productStorage.getAll().find(p => p.id === id);
+    if (!product) return null;
+    
+    return productStorage.update(id, { stock: Math.max(0, product.stock + quantity) });
+  }
+};
+
+// Order storage functions
+export const orderStorage = {
+  getAll: (): Order[] => {
+    return storage.get(STORAGE_KEYS.ORDERS, []);
+  },
+
+  save: (orders: Order[]): boolean => {
+    return storage.set(STORAGE_KEYS.ORDERS, orders);
+  },
+
+  add: (order: Omit<Order, 'id' | 'orderNumber' | 'createdAt' | 'updatedAt'>): Order => {
+    const orders = orderStorage.getAll();
+    const orderNumber = `ORD-${Date.now().toString().slice(-6)}`;
+    const newOrder: Order = {
+      ...order,
+      id: generateId(),
+      orderNumber,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    
+    orders.push(newOrder);
+    orderStorage.save(orders);
+    return newOrder;
+  },
+
+  update: (id: string, updates: Partial<Order>): Order | null => {
+    const orders = orderStorage.getAll();
+    const index = orders.findIndex(o => o.id === id);
+    
+    if (index === -1) return null;
+    
+    const updatedOrder = {
+      ...orders[index],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    
+    orders[index] = updatedOrder;
+    orderStorage.save(orders);
+    return updatedOrder;
+  },
+
+  delete: (id: string): boolean => {
+    const orders = orderStorage.getAll();
+    const filtered = orders.filter(o => o.id !== id);
+    
+    if (filtered.length === orders.length) return false;
+    
+    orderStorage.save(filtered);
+    return true;
+  }
+};
+
+// Customer storage functions
+export const customerStorage = {
+  getAll: (): Customer[] => {
+    return storage.get(STORAGE_KEYS.CUSTOMERS, []);
+  },
+
+  save: (customers: Customer[]): boolean => {
+    return storage.set(STORAGE_KEYS.CUSTOMERS, customers);
+  },
+
+  add: (customer: Omit<Customer, 'id' | 'totalOrders' | 'totalSpent' | 'createdAt' | 'updatedAt'>): Customer => {
+    const customers = customerStorage.getAll();
+    const newCustomer: Customer = {
+      ...customer,
+      id: generateId(),
+      totalOrders: 0,
+      totalSpent: 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    
+    customers.push(newCustomer);
+    customerStorage.save(customers);
+    return newCustomer;
+  },
+
+  update: (id: string, updates: Partial<Customer>): Customer | null => {
+    const customers = customerStorage.getAll();
+    const index = customers.findIndex(c => c.id === id);
+    
+    if (index === -1) return null;
+    
+    const updatedCustomer = {
+      ...customers[index],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    
+    customers[index] = updatedCustomer;
+    customerStorage.save(customers);
+    return updatedCustomer;
+  },
+
+  delete: (id: string): boolean => {
+    const customers = customerStorage.getAll();
+    const filtered = customers.filter(c => c.id !== id);
+    
+    if (filtered.length === customers.length) return false;
+    
+    customerStorage.save(filtered);
+    return true;
+  }
+};
+
 // Settings storage functions
 export const settingsStorage = {
   get: (): AppSettings => {
@@ -181,6 +351,9 @@ export const settingsStorage = {
       currency: 'USD',
       dateFormat: 'MM/dd/yyyy',
       theme: 'system' as const,
+      taxRate: 10,
+      businessName: 'Bazar Sahara',
+      lowStockThreshold: 10,
     });
   },
 

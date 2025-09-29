@@ -1,0 +1,461 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Plus, Minus, X, ShoppingCart, User } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Product, Order, OrderItem, Customer } from "@/types";
+import { productStorage, orderStorage, customerStorage, settingsStorage } from "@/lib/storage";
+import { useToast } from "@/hooks/use-toast";
+
+interface CreateSaleFormProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSaleCreated: () => void;
+}
+
+export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSaleFormProps) {
+  const { toast } = useToast();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [selectedProducts, setSelectedProducts] = useState<OrderItem[]>([]);
+  const [customerInfo, setCustomerInfo] = useState({
+    customerId: '',
+    customerName: '',
+    customerEmail: '',
+    customerPhone: '',
+  });
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'bank' | 'mobile' | 'credit'>('cash');
+  const [discount, setDiscount] = useState(0);
+  const [notes, setNotes] = useState('');
+  
+  const settings = settingsStorage.get();
+  const taxRate = settings.taxRate / 100;
+
+  useEffect(() => {
+    if (open) {
+      setProducts(productStorage.getAll().filter(p => p.isActive && p.stock > 0));
+      setCustomers(customerStorage.getAll());
+      // Reset form
+      setSelectedProducts([]);
+      setCustomerInfo({
+        customerId: '',
+        customerName: '',
+        customerEmail: '',
+        customerPhone: '',
+      });
+      setDiscount(0);
+      setNotes('');
+      setPaymentMethod('cash');
+    }
+  }, [open]);
+
+  const addProduct = (product: Product) => {
+    const existingItem = selectedProducts.find(item => item.productId === product.id);
+    
+    if (existingItem) {
+      if (existingItem.quantity < product.stock) {
+        updateQuantity(product.id, existingItem.quantity + 1);
+      } else {
+        toast({
+          title: "Insufficient Stock",
+          description: `Only ${product.stock} ${product.unit} available`,
+          variant: "destructive",
+        });
+      }
+    } else {
+      const newItem: OrderItem = {
+        productId: product.id,
+        productName: product.name,
+        quantity: 1,
+        price: product.price,
+        total: product.price,
+      };
+      setSelectedProducts([...selectedProducts, newItem]);
+    }
+  };
+
+  const updateQuantity = (productId: string, newQuantity: number) => {
+    const product = products.find(p => p.id === productId);
+    if (!product) return;
+
+    if (newQuantity <= 0) {
+      removeProduct(productId);
+      return;
+    }
+
+    if (newQuantity > product.stock) {
+      toast({
+        title: "Insufficient Stock",
+        description: `Only ${product.stock} ${product.unit} available`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setSelectedProducts(prev =>
+      prev.map(item =>
+        item.productId === productId
+          ? { ...item, quantity: newQuantity, total: newQuantity * item.price }
+          : item
+      )
+    );
+  };
+
+  const removeProduct = (productId: string) => {
+    setSelectedProducts(prev => prev.filter(item => item.productId !== productId));
+  };
+
+  const onCustomerSelect = (customerId: string) => {
+    const customer = customers.find(c => c.id === customerId);
+    if (customer) {
+      setCustomerInfo({
+        customerId: customer.id,
+        customerName: customer.name,
+        customerEmail: customer.email || '',
+        customerPhone: customer.phone || '',
+      });
+    } else {
+      setCustomerInfo({
+        customerId: '',
+        customerName: '',
+        customerEmail: '',
+        customerPhone: '',
+      });
+    }
+  };
+
+  const subtotal = selectedProducts.reduce((sum, item) => sum + item.total, 0);
+  const discountAmount = (subtotal * discount) / 100;
+  const taxableAmount = subtotal - discountAmount;
+  const tax = taxableAmount * taxRate;
+  const total = taxableAmount + tax;
+
+  const formatCurrency = (amount: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: settings.currency,
+    }).format(amount);
+  };
+
+  const handleCreateSale = () => {
+    if (selectedProducts.length === 0) {
+      toast({
+        title: "No Products Selected",
+        description: "Please add at least one product to the sale.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      // Create the order
+      const orderData = {
+        customerId: customerInfo.customerId || undefined,
+        customerName: customerInfo.customerName || undefined,
+        customerEmail: customerInfo.customerEmail || undefined,
+        customerPhone: customerInfo.customerPhone || undefined,
+        items: selectedProducts,
+        subtotal,
+        tax,
+        discount: discountAmount,
+        total,
+        status: 'confirmed' as const,
+        paymentStatus: 'paid' as const,
+        paymentMethod,
+        notes: notes || undefined,
+      };
+
+      const order = orderStorage.add(orderData);
+
+      // Update product stock
+      selectedProducts.forEach(item => {
+        productStorage.updateStock(item.productId, -item.quantity);
+      });
+
+      // Update customer stats if customer selected
+      if (customerInfo.customerId) {
+        const customer = customers.find(c => c.id === customerInfo.customerId);
+        if (customer) {
+          customerStorage.update(customer.id, {
+            totalOrders: customer.totalOrders + 1,
+            totalSpent: customer.totalSpent + total,
+          });
+        }
+      }
+
+      toast({
+        title: "Sale Created",
+        description: `Order ${order.orderNumber} created successfully`,
+      });
+
+      onSaleCreated();
+      onOpenChange(false);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to create sale",
+        variant: "destructive",
+      });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto animate-scale-in">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <ShoppingCart className="h-5 w-5" />
+            Create New Sale
+          </DialogTitle>
+          <DialogDescription>
+            Select products and customer information to create a new sale
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Product Selection */}
+          <div className="space-y-4">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Select Products</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="max-h-60 overflow-y-auto space-y-2">
+                  {products.map((product) => (
+                    <div
+                      key={product.id}
+                      className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors"
+                      onClick={() => addProduct(product)}
+                    >
+                      <div className="flex-1">
+                        <div className="font-medium">{product.name}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {formatCurrency(product.price)} • Stock: {product.stock} {product.unit}
+                        </div>
+                      </div>
+                      <Button size="sm" variant="outline">
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Customer Information */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <User className="h-4 w-4" />
+                  Customer Information
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <Label>Select Customer</Label>
+                  <Select onValueChange={onCustomerSelect} value={customerInfo.customerId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Choose existing customer" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">Walk-in Customer</SelectItem>
+                      {customers.map((customer) => (
+                        <SelectItem key={customer.id} value={customer.id}>
+                          {customer.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <Label>Customer Name</Label>
+                    <Input
+                      value={customerInfo.customerName}
+                      onChange={(e) => setCustomerInfo(prev => ({ ...prev, customerName: e.target.value }))}
+                      placeholder="Enter customer name"
+                    />
+                  </div>
+                  <div>
+                    <Label>Phone</Label>
+                    <Input
+                      value={customerInfo.customerPhone}
+                      onChange={(e) => setCustomerInfo(prev => ({ ...prev, customerPhone: e.target.value }))}
+                      placeholder="Phone number"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label>Email</Label>
+                  <Input
+                    type="email"
+                    value={customerInfo.customerEmail}
+                    onChange={(e) => setCustomerInfo(prev => ({ ...prev, customerEmail: e.target.value }))}
+                    placeholder="Customer email"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Order Summary */}
+          <div className="space-y-4">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Order Summary</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {selectedProducts.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <ShoppingCart className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                    <p>No products selected</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3 max-h-48 overflow-y-auto">
+                    {selectedProducts.map((item) => (
+                      <div key={item.productId} className="flex items-center gap-3 p-2 border rounded">
+                        <div className="flex-1">
+                          <div className="font-medium text-sm">{item.productName}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {formatCurrency(item.price)} each
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => updateQuantity(item.productId, item.quantity - 1)}
+                            className="h-6 w-6 p-0"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </Button>
+                          <span className="text-sm font-medium w-8 text-center">{item.quantity}</span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => updateQuantity(item.productId, item.quantity + 1)}
+                            className="h-6 w-6 p-0"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </Button>
+                          <div className="text-sm font-medium min-w-[60px] text-right">
+                            {formatCurrency(item.total)}
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => removeProduct(item.productId)}
+                            className="h-6 w-6 p-0 text-destructive hover:text-destructive"
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Order Totals */}
+            {selectedProducts.length > 0 && (
+              <Card>
+                <CardContent className="pt-6 space-y-4">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <Label>Discount (%)</Label>
+                      <Input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={discount}
+                        onChange={(e) => setDiscount(Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)))}
+                      />
+                    </div>
+                    <div>
+                      <Label>Payment Method</Label>
+                      <Select value={paymentMethod} onValueChange={(value) => setPaymentMethod(value as typeof paymentMethod)}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="cash">Cash</SelectItem>
+                          <SelectItem value="card">Card</SelectItem>
+                          <SelectItem value="bank">Bank Transfer</SelectItem>
+                          <SelectItem value="mobile">Mobile Payment</SelectItem>
+                          <SelectItem value="credit">Credit</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <Label>Notes</Label>
+                    <Textarea
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Order notes..."
+                      rows={2}
+                    />
+                  </div>
+
+                  <Separator />
+
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span>Subtotal:</span>
+                      <span>{formatCurrency(subtotal)}</span>
+                    </div>
+                    {discount > 0 && (
+                      <div className="flex justify-between text-success">
+                        <span>Discount ({discount}%):</span>
+                        <span>-{formatCurrency(discountAmount)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between">
+                      <span>Tax ({settings.taxRate}%):</span>
+                      <span>{formatCurrency(tax)}</span>
+                    </div>
+                    <Separator />
+                    <div className="flex justify-between text-lg font-semibold">
+                      <span>Total:</span>
+                      <span>{formatCurrency(total)}</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button 
+            onClick={handleCreateSale}
+            disabled={selectedProducts.length === 0}
+            className="bg-gradient-primary hover:opacity-90"
+          >
+            Create Sale
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

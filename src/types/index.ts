@@ -31,16 +31,80 @@ export interface DashboardStats {
   pendingAmount: number;
 }
 
+export interface Product {
+  id: string;
+  name: string;
+  description?: string;
+  category: string;
+  price: number;
+  cost: number;
+  sku: string;
+  barcode?: string;
+  stock: number;
+  minStock: number;
+  unit: 'piece' | 'kg' | 'liter' | 'meter' | 'box';
+  supplierId?: string;
+  isActive: boolean;
+  images?: string[];
+  tags?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Order {
+  id: string;
+  orderNumber: string;
+  customerId?: string;
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  items: OrderItem[];
+  subtotal: number;
+  tax: number;
+  discount: number;
+  total: number;
+  status: 'draft' | 'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  paymentStatus: 'pending' | 'paid' | 'partial' | 'refunded';
+  paymentMethod: 'cash' | 'card' | 'bank' | 'mobile' | 'credit';
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrderItem {
+  productId: string;
+  productName: string;
+  quantity: number;
+  price: number;
+  total: number;
+}
+
 export interface SalesData {
   id: string;
   amount: number;
   date: string;
   supplierId?: string;
+  orderId?: string;
   status: 'completed' | 'pending' | 'cancelled';
+  paymentMethod?: 'cash' | 'card' | 'bank' | 'mobile' | 'credit';
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  city?: string;
+  country?: string;
+  totalOrders: number;
+  totalSpent: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface WebSocketMessage {
-  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'DASHBOARD_REFRESH';
+  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'PRODUCT_UPDATE' | 'ORDER_UPDATE' | 'DASHBOARD_REFRESH';
   data: any;
   timestamp: string;
 }
@@ -49,6 +113,13 @@ export interface AppSettings {
   currency: string;
   dateFormat: string;
   theme: 'light' | 'dark' | 'system';
+  taxRate: number;
+  businessName: string;
+  businessAddress?: string;
+  businessPhone?: string;
+  businessEmail?: string;
+  receiptFooter?: string;
+  lowStockThreshold: number;
 }
 
 export type Currency = 'USD' | 'EUR' | 'GBP' | 'JPY' | 'AUD' | 'CAD' | 'CHF' | 'CNY' | 'INR' | 'BRL';
