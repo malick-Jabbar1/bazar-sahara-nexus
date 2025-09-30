@@ -7,6 +7,7 @@ import {
   BarChart3,
   Settings,
   Store,
+  UserCircle,
 } from "lucide-react";
 
 import {
@@ -41,6 +42,11 @@ const menuItems = [
     title: "Sales",
     url: "/sales",
     icon: ShoppingCart,
+  },
+  {
+    title: "Customers",
+    url: "/customers",
+    icon: UserCircle,
   },
   {
     title: "Reports",
