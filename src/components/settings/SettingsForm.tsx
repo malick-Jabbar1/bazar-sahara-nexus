@@ -1,0 +1,189 @@
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { settingsStorage } from "@/lib/storage";
+import { AppSettings } from "@/types";
+import { Settings, Save } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
+
+export function SettingsForm() {
+  const { toast } = useToast();
+  const [settings, setSettings] = useState<AppSettings>({
+    currency: "USD",
+    dateFormat: "MM/dd/yyyy",
+    theme: "system",
+    taxRate: 10,
+    businessName: "Bazar Sahara",
+    lowStockThreshold: 10,
+  });
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    const currentSettings = settingsStorage.get();
+    setSettings(currentSettings);
+  }, []);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSaving(true);
+
+    try {
+      settingsStorage.save(settings);
+      
+      toast({
+        title: "Settings Saved",
+        description: "Your application settings have been updated successfully.",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to save settings. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleChange = (field: keyof AppSettings, value: any) => {
+    setSettings((prev) => ({ ...prev, [field]: value }));
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <Card className="animate-fade-in">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Settings className="h-5 w-5" />
+            Business Settings
+          </CardTitle>
+          <CardDescription>
+            Configure your business information and preferences
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="businessName">Business Name</Label>
+              <Input
+                id="businessName"
+                value={settings.businessName}
+                onChange={(e) => handleChange("businessName", e.target.value)}
+                placeholder="Enter your business name"
+              />
+            </div>
+
+            <Separator />
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="currency">Currency</Label>
+                <Select
+                  value={settings.currency}
+                  onValueChange={(value) => handleChange("currency", value)}
+                >
+                  <SelectTrigger id="currency">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="USD">USD ($)</SelectItem>
+                    <SelectItem value="EUR">EUR (€)</SelectItem>
+                    <SelectItem value="GBP">GBP (£)</SelectItem>
+                    <SelectItem value="MAD">MAD (د.م.)</SelectItem>
+                    <SelectItem value="JPY">JPY (¥)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="dateFormat">Date Format</Label>
+                <Select
+                  value={settings.dateFormat}
+                  onValueChange={(value) => handleChange("dateFormat", value)}
+                >
+                  <SelectTrigger id="dateFormat">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="MM/dd/yyyy">MM/DD/YYYY</SelectItem>
+                    <SelectItem value="dd/MM/yyyy">DD/MM/YYYY</SelectItem>
+                    <SelectItem value="yyyy-MM-dd">YYYY-MM-DD</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <Separator />
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="taxRate">Tax Rate (%)</Label>
+                <Input
+                  id="taxRate"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.01"
+                  value={settings.taxRate}
+                  onChange={(e) => handleChange("taxRate", parseFloat(e.target.value))}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Default tax rate applied to sales
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="lowStockThreshold">Low Stock Alert</Label>
+                <Input
+                  id="lowStockThreshold"
+                  type="number"
+                  min="0"
+                  value={settings.lowStockThreshold}
+                  onChange={(e) => handleChange("lowStockThreshold", parseInt(e.target.value))}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Alert when stock falls below this quantity
+                </p>
+              </div>
+            </div>
+
+            <Separator />
+
+            <div className="space-y-2">
+              <Label htmlFor="theme">Theme Preference</Label>
+              <Select
+                value={settings.theme}
+                onValueChange={(value: "light" | "dark" | "system") =>
+                  handleChange("theme", value)
+                }
+              >
+                <SelectTrigger id="theme">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="light">Light</SelectItem>
+                  <SelectItem value="dark">Dark</SelectItem>
+                  <SelectItem value="system">System</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Choose how the application looks
+              </p>
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-4">
+            <Button type="submit" disabled={isSaving} className="gap-2">
+              <Save className="h-4 w-4" />
+              {isSaving ? "Saving..." : "Save Settings"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </form>
+  );
+}

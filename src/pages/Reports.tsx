@@ -1,4 +1,4 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SalesReports } from "@/components/reports/SalesReports";
 
 export default function Reports() {
   return (
@@ -8,14 +8,7 @@ export default function Reports() {
         <p className="text-muted-foreground">Business analytics and insights</p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Business Reports</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-muted-foreground">Business reporting features coming soon...</p>
-        </CardContent>
-      </Card>
+      <SalesReports />
     </div>
   );
 }
