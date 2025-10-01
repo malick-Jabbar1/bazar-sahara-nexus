@@ -1,59 +1,51 @@
 import { useEffect, useState } from "react";
-import { Users, DollarSign, TrendingUp, TrendingDown, UserCheck } from "lucide-react";
+import { Users, DollarSign, TrendingUp, Package, ShoppingCart } from "lucide-react";
 import { StatCard } from "./StatCard";
-import { supplierStorage, salesStorage, settingsStorage } from "@/lib/storage";
+import { supplierStorage, salesStorage, settingsStorage, productStorage, orderStorage, customerStorage } from "@/lib/storage";
 import { subscribeToWebSocket } from "@/lib/websocket";
 import { WebSocketMessage } from "@/types";
-import { DashboardStats as DashboardStatsType } from "@/types";
 
 export function DashboardStats() {
-  const [stats, setStats] = useState<DashboardStatsType>({
-    totalSuppliers: 0,
-    activeSuppliers: 0,
+  const [stats, setStats] = useState({
+    totalCustomers: 0,
+    totalProducts: 0,
+    lowStockProducts: 0,
+    totalOrders: 0,
     monthlyRevenue: 0,
-    receivedAmount: 0,
-    pendingAmount: 0,
   });
 
   const settings = settingsStorage.get();
 
-  // Calculate stats from local data
-  const calculateStats = (): DashboardStatsType => {
-    const suppliers = supplierStorage.getAll();
+  // Calculate stats from all modules
+  const calculateStats = () => {
+    const customers = customerStorage.getAll();
+    const products = productStorage.getAll();
+    const orders = orderStorage.getAll();
     const sales = salesStorage.getAll();
     
-    const totalSuppliers = suppliers.length;
-    const activeSuppliers = suppliers.filter(s => s.isActive).length;
-
-    // Calculate monthly revenue (current month)
+    // Product stats
+    const lowStockProducts = products.filter(p => p.stock <= p.minStock).length;
+    
+    // Calculate monthly revenue
     const now = new Date();
     const currentMonth = now.getMonth();
     const currentYear = now.getFullYear();
     
-    const monthlySales = sales.filter(sale => {
-      const saleDate = new Date(sale.date);
-      return saleDate.getMonth() === currentMonth && 
-             saleDate.getFullYear() === currentYear;
+    const monthlyOrders = orders.filter(order => {
+      const orderDate = new Date(order.createdAt);
+      return orderDate.getMonth() === currentMonth && 
+             orderDate.getFullYear() === currentYear &&
+             order.status !== 'cancelled';
     });
 
-    const monthlyRevenue = monthlySales
-      .filter(sale => sale.status === 'completed')
-      .reduce((sum, sale) => sum + sale.amount, 0);
-
-    const receivedAmount = monthlySales
-      .filter(sale => sale.status === 'completed')
-      .reduce((sum, sale) => sum + sale.amount, 0);
-
-    const pendingAmount = monthlySales
-      .filter(sale => sale.status === 'pending')
-      .reduce((sum, sale) => sum + sale.amount, 0);
+    const monthlyRevenue = monthlyOrders.reduce((sum, order) => sum + order.total, 0);
 
     return {
-      totalSuppliers,
-      activeSuppliers,
+      totalCustomers: customers.length,
+      totalProducts: products.length,
+      lowStockProducts,
+      totalOrders: orders.length,
       monthlyRevenue,
-      receivedAmount,
-      pendingAmount,
     };
   };
 
@@ -74,6 +66,8 @@ export function DashboardStats() {
 
     subscribeToWebSocket('SUPPLIER_UPDATE', handleWebSocketMessage);
     subscribeToWebSocket('SALES_UPDATE', handleWebSocketMessage);
+    subscribeToWebSocket('PRODUCT_UPDATE', handleWebSocketMessage);
+    subscribeToWebSocket('ORDER_UPDATE', handleWebSocketMessage);
     subscribeToWebSocket('DASHBOARD_REFRESH', handleWebSocketMessage);
 
     // Refresh stats every 30 seconds
@@ -91,27 +85,35 @@ export function DashboardStats() {
     }).format(amount);
   };
 
-  const supplierGrowth = stats.totalSuppliers > 0 ? 
-    ((stats.activeSuppliers / stats.totalSuppliers) * 100) - 100 : 0;
-
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
       <StatCard
-        title="Total Suppliers"
-        value={stats.totalSuppliers}
-        change={{
-          value: Math.abs(supplierGrowth),
-          type: supplierGrowth >= 0 ? 'increase' : 'decrease'
-        }}
+        title="Total Customers"
+        value={stats.totalCustomers}
         icon={<Users className="w-4 h-4" />}
-        description="All registered suppliers"
+        description="Registered customers"
       />
-      
+
       <StatCard
-        title="Active Suppliers"
-        value={stats.activeSuppliers}
-        icon={<UserCheck className="w-4 h-4" />}
-        description="Currently active"
+        title="Total Products"
+        value={stats.totalProducts}
+        icon={<Package className="w-4 h-4" />}
+        description="In inventory"
+      />
+
+      <StatCard
+        title="Low Stock Items"
+        value={stats.lowStockProducts}
+        icon={<TrendingUp className="w-4 h-4 text-warning" />}
+        description="Need restocking"
+        className={stats.lowStockProducts > 0 ? "border-warning/20" : ""}
+      />
+
+      <StatCard
+        title="Total Orders"
+        value={stats.totalOrders}
+        icon={<ShoppingCart className="w-4 h-4" />}
+        description="All time"
       />
 
       <StatCard
@@ -121,23 +123,8 @@ export function DashboardStats() {
           value: 12.5,
           type: 'increase'
         }}
-        icon={<TrendingUp className="w-4 h-4" />}
-        description="This month's total"
-      />
-
-      <StatCard
-        title="Received Amount"
-        value={formatCurrency(stats.receivedAmount)}
         icon={<DollarSign className="w-4 h-4" />}
-        description="Completed payments"
-      />
-
-      <StatCard
-        title="Pending Amount"
-        value={formatCurrency(stats.pendingAmount)}
-        icon={<TrendingDown className="w-4 h-4" />}
-        description="Outstanding payments"
-        className="border-warning/20"
+        description="This month's total"
       />
     </div>
   );

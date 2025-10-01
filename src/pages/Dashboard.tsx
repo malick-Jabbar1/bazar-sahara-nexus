@@ -1,10 +1,96 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { DashboardStats } from "@/components/dashboard/DashboardStats";
-import { Plus, RefreshCw, Activity, TrendingUp, Package } from "lucide-react";
+import { Plus, RefreshCw, Activity, TrendingUp, Package, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { websocketManager } from "@/lib/websocket";
 import { useToast } from "@/hooks/use-toast";
+import { orderStorage, productStorage } from "@/lib/storage";
+import { useState, useEffect } from "react";
+
+function RecentOrders() {
+  const [orders, setOrders] = useState(orderStorage.getAll().slice(-5).reverse());
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setOrders(orderStorage.getAll().slice(-5).reverse());
+    }, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  if (orders.length === 0) {
+    return (
+      <div className="text-center py-8 text-muted-foreground">
+        <Package className="w-8 h-8 mx-auto mb-2 opacity-50" />
+        <p className="text-sm">No orders yet</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {orders.map((order) => (
+        <div key={order.id} className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors cursor-pointer" onClick={() => navigate('/sales')}>
+          <div className="flex-1">
+            <p className="text-sm font-medium">{order.orderNumber}</p>
+            <p className="text-xs text-muted-foreground">{order.customerName || 'Walk-in Customer'}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-sm font-semibold">${order.total.toFixed(2)}</p>
+            <Badge variant={order.status === 'delivered' ? 'default' : order.status === 'cancelled' ? 'destructive' : 'secondary'} className="text-xs">
+              {order.status}
+            </Badge>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function LowStockAlert() {
+  const [lowStockProducts, setLowStockProducts] = useState(
+    productStorage.getAll().filter(p => p.stock <= p.minStock).slice(0, 5)
+  );
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setLowStockProducts(productStorage.getAll().filter(p => p.stock <= p.minStock).slice(0, 5));
+    }, 5000);
+    return () => clearInterval(interval);
+  }, []);
+
+  if (lowStockProducts.length === 0) {
+    return (
+      <div className="text-center py-8 text-muted-foreground">
+        <Package className="w-8 h-8 mx-auto mb-2 opacity-50" />
+        <p className="text-sm">All products well stocked</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {lowStockProducts.map((product) => (
+        <div key={product.id} className="flex items-center justify-between p-3 rounded-lg border border-warning/20 bg-warning/5 hover:bg-warning/10 transition-colors cursor-pointer" onClick={() => navigate('/products')}>
+          <div className="flex items-center gap-3">
+            <AlertTriangle className="w-4 h-4 text-warning" />
+            <div>
+              <p className="text-sm font-medium">{product.name}</p>
+              <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
+            </div>
+          </div>
+          <div className="text-right">
+            <p className="text-sm font-semibold">{product.stock} {product.unit}</p>
+            <p className="text-xs text-muted-foreground">Min: {product.minStock}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -59,7 +145,23 @@ export default function Dashboard() {
       {/* Stats Cards */}
       <DashboardStats />
 
-      {/* Quick Actions & Activity */}
+      {/* Low Stock Alerts */}
+      <Card className="shadow-card-custom">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 text-warning" />
+            Low Stock Alerts
+          </CardTitle>
+          <CardDescription>
+            Products that need restocking
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <LowStockAlert />
+        </CardContent>
+      </Card>
+
+      {/* Quick Actions & Recent Activity */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Quick Actions */}
         <Card className="shadow-card-custom">
@@ -113,40 +215,16 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        {/* Recent Activity */}
+        {/* Recent Orders */}
         <Card className="shadow-card-custom">
           <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
+            <CardTitle>Recent Orders</CardTitle>
             <CardDescription>
-              Latest system activities and updates
+              Latest customer orders
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              <div className="flex items-center gap-3 p-2 rounded-lg bg-muted/50">
-                <div className="w-2 h-2 bg-success rounded-full" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium">System Online</p>
-                  <p className="text-xs text-muted-foreground">WebSocket connected</p>
-                </div>
-              </div>
-              
-              <div className="flex items-center gap-3 p-2 rounded-lg">
-                <div className="w-2 h-2 bg-primary rounded-full" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium">Dashboard Loaded</p>
-                  <p className="text-xs text-muted-foreground">All modules active</p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 p-2 rounded-lg">
-                <div className="w-2 h-2 bg-warning rounded-full" />
-                <div className="flex-1">
-                  <p className="text-sm font-medium">Ready for Operations</p>
-                  <p className="text-xs text-muted-foreground">Add suppliers to get started</p>
-                </div>
-              </div>
-            </div>
+            <RecentOrders />
           </CardContent>
         </Card>
       </div>
