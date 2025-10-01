@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { Plus, Search, Filter, X } from "lucide-react";
+import { Plus, Search, Filter, X, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { exportSuppliers } from "@/lib/export";
 import {
   Select,
   SelectContent,
@@ -83,6 +84,22 @@ export default function Suppliers() {
 
   const hasActiveFilters = searchTerm || countryFilter || currencyFilter || paymentMethodFilter || showActiveOnly;
 
+  const handleExport = () => {
+    const success = exportSuppliers(filteredSuppliers);
+    if (success) {
+      toast({
+        title: "Export Successful",
+        description: `Exported ${filteredSuppliers.length} suppliers to CSV`,
+      });
+    } else {
+      toast({
+        title: "Export Failed",
+        description: "Unable to export suppliers data",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -91,14 +108,25 @@ export default function Suppliers() {
           <h1 className="text-3xl font-bold">Suppliers</h1>
           <p className="text-muted-foreground">Manage your supplier relationships</p>
         </div>
-        <Button 
-          variant="business" 
-          className="flex items-center gap-2"
-          onClick={() => setIsAddFormOpen(true)}
-        >
-          <Plus className="w-4 h-4" />
-          Add Supplier
-        </Button>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            className="flex items-center gap-2"
+            onClick={handleExport}
+            disabled={filteredSuppliers.length === 0}
+          >
+            <Download className="w-4 h-4" />
+            Export CSV
+          </Button>
+          <Button 
+            variant="business" 
+            className="flex items-center gap-2"
+            onClick={() => setIsAddFormOpen(true)}
+          >
+            <Plus className="w-4 h-4" />
+            Add Supplier
+          </Button>
+        </div>
       </div>
 
       {/* Search and Filters */}

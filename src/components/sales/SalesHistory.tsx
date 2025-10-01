@@ -13,9 +13,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { orderStorage } from "@/lib/storage";
 import { Order } from "@/types";
-import { Search, Receipt, Printer } from "lucide-react";
+import { Search, Receipt, Printer, Download } from "lucide-react";
 import { format } from "date-fns";
 import { PrintReceipt } from "./PrintReceipt";
+import { exportOrders } from "@/lib/export";
+import { useToast } from "@/hooks/use-toast";
 
 export function SalesHistory() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -23,6 +25,7 @@ export function SalesHistory() {
   const [filteredOrders, setFilteredOrders] = useState<Order[]>([]);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
+  const { toast } = useToast();
 
   useEffect(() => {
     loadOrders();
@@ -85,6 +88,22 @@ export function SalesHistory() {
     setIsPrintDialogOpen(true);
   };
 
+  const handleExport = () => {
+    const success = exportOrders(filteredOrders);
+    if (success) {
+      toast({
+        title: "Export Successful",
+        description: `Exported ${filteredOrders.length} orders to CSV`,
+      });
+    } else {
+      toast({
+        title: "Export Failed",
+        description: "Unable to export orders data",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <Card className="animate-fade-in">
       <CardHeader>
@@ -93,14 +112,26 @@ export function SalesHistory() {
             <Receipt className="h-5 w-5" />
             Sales History
           </CardTitle>
-          <div className="relative w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search orders..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9"
-            />
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExport}
+              disabled={filteredOrders.length === 0}
+              className="gap-2"
+            >
+              <Download className="h-4 w-4" />
+              Export
+            </Button>
+            <div className="relative w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search orders..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9"
+              />
+            </div>
           </div>
         </div>
       </CardHeader>

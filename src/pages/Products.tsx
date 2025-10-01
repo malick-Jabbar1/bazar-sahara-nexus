@@ -2,17 +2,20 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";  
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, Download } from "lucide-react";
 import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { ProductsTable } from "@/components/products/ProductsTable";
 import { AddProductForm } from "@/components/products/AddProductForm";
+import { exportProducts, exportInventoryReport } from "@/lib/export";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Products() {
   const [products, setProducts] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const { toast } = useToast();
 
   const loadData = () => {
     setProducts(productStorage.getAll());
@@ -29,6 +32,38 @@ export default function Products() {
     product.sku.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  const handleExport = () => {
+    const success = exportProducts(filteredProducts);
+    if (success) {
+      toast({
+        title: "Export Successful",
+        description: `Exported ${filteredProducts.length} products to CSV`,
+      });
+    } else {
+      toast({
+        title: "Export Failed",
+        description: "Unable to export products data",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleExportInventory = () => {
+    const success = exportInventoryReport(products);
+    if (success) {
+      toast({
+        title: "Inventory Report Exported",
+        description: "Inventory valuation report exported to CSV",
+      });
+    } else {
+      toast({
+        title: "Export Failed",
+        description: "Unable to export inventory report",
+        variant: "destructive",
+      });
+    }
+  };
+
   return (
     <div className="container mx-auto p-6 space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -36,10 +71,30 @@ export default function Products() {
           <h1 className="text-3xl font-bold text-foreground">Products</h1>
           <p className="text-muted-foreground">Manage your product inventory</p>
         </div>
-        <Button onClick={() => setIsFormOpen(true)} className="bg-gradient-primary hover:opacity-90 hover-scale">
-          <Plus className="mr-2 h-4 w-4" />
-          Add Product
-        </Button>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            onClick={handleExport}
+            disabled={filteredProducts.length === 0}
+            className="gap-2"
+          >
+            <Download className="h-4 w-4" />
+            Export
+          </Button>
+          <Button 
+            variant="outline" 
+            onClick={handleExportInventory}
+            disabled={products.length === 0}
+            className="gap-2"
+          >
+            <Download className="h-4 w-4" />
+            Inventory Report
+          </Button>
+          <Button onClick={() => setIsFormOpen(true)} className="bg-gradient-primary hover:opacity-90 hover-scale">
+            <Plus className="mr-2 h-4 w-4" />
+            Add Product
+          </Button>
+        </div>
       </div>
 
       <Card>

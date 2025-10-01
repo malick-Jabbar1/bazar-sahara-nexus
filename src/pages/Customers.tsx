@@ -2,14 +2,35 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CustomersTable } from "@/components/customers/CustomersTable";
 import { AddCustomerForm } from "@/components/customers/AddCustomerForm";
-import { Users, UserPlus } from "lucide-react";
+import { Users, UserPlus, Download } from "lucide-react";
+import { customerStorage } from "@/lib/storage";
+import { exportCustomers } from "@/lib/export";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Customers() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const { toast } = useToast();
 
   const handleCustomerSaved = () => {
     setRefreshKey((prev) => prev + 1);
+  };
+
+  const handleExport = () => {
+    const customers = customerStorage.getAll();
+    const success = exportCustomers(customers);
+    if (success) {
+      toast({
+        title: "Export Successful",
+        description: `Exported ${customers.length} customers to CSV`,
+      });
+    } else {
+      toast({
+        title: "Export Failed",
+        description: "Unable to export customers data",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -24,10 +45,21 @@ export default function Customers() {
             Manage your customer database and relationships
           </p>
         </div>
-        <Button onClick={() => setIsDialogOpen(true)} className="gap-2">
-          <UserPlus className="h-4 w-4" />
-          Add Customer
-        </Button>
+        <div className="flex gap-2">
+          <Button 
+            variant="outline" 
+            onClick={handleExport}
+            disabled={customerStorage.getAll().length === 0}
+            className="gap-2"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </Button>
+          <Button onClick={() => setIsDialogOpen(true)} className="gap-2">
+            <UserPlus className="h-4 w-4" />
+            Add Customer
+          </Button>
+        </div>
       </div>
 
       <CustomersTable key={refreshKey} />
