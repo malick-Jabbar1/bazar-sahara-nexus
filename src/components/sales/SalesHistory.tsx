@@ -9,16 +9,20 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { orderStorage } from "@/lib/storage";
 import { Order } from "@/types";
-import { Search, Receipt } from "lucide-react";
+import { Search, Receipt, Printer } from "lucide-react";
 import { format } from "date-fns";
+import { PrintReceipt } from "./PrintReceipt";
 
 export function SalesHistory() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [filteredOrders, setFilteredOrders] = useState<Order[]>([]);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
 
   useEffect(() => {
     loadOrders();
@@ -76,6 +80,11 @@ export function SalesHistory() {
     }
   };
 
+  const handlePrintReceipt = (order: Order) => {
+    setSelectedOrder(order);
+    setIsPrintDialogOpen(true);
+  };
+
   return (
     <Card className="animate-fade-in">
       <CardHeader>
@@ -112,6 +121,7 @@ export function SalesHistory() {
                   <TableHead className="text-right">Total</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Payment</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -145,6 +155,17 @@ export function SalesHistory() {
                         {order.paymentMethod}
                       </Badge>
                     </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handlePrintReceipt(order)}
+                        className="gap-2"
+                      >
+                        <Printer className="h-4 w-4" />
+                        Print
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -152,6 +173,14 @@ export function SalesHistory() {
           </div>
         )}
       </CardContent>
+
+      {selectedOrder && (
+        <PrintReceipt
+          open={isPrintDialogOpen}
+          onOpenChange={setIsPrintDialogOpen}
+          order={selectedOrder}
+        />
+      )}
     </Card>
   );
 }

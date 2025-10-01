@@ -14,11 +14,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Plus, Minus, X, ShoppingCart, User } from "lucide-react";
+import { Plus, Minus, X, ShoppingCart, User, Printer } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Product, Order, OrderItem, Customer } from "@/types";
 import { productStorage, orderStorage, customerStorage, settingsStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
+import { PrintReceipt } from "./PrintReceipt";
 
 interface CreateSaleFormProps {
   open: boolean;
@@ -40,6 +41,8 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'bank' | 'mobile' | 'credit'>('cash');
   const [discount, setDiscount] = useState(0);
   const [notes, setNotes] = useState('');
+  const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
+  const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
   
   const settings = settingsStorage.get();
   const taxRate = settings.taxRate / 100;
@@ -196,9 +199,24 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
         }
       }
 
+      setCreatedOrder(order);
+
       toast({
         title: "Sale Created",
         description: `Order ${order.orderNumber} created successfully`,
+        action: (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setIsPrintDialogOpen(true);
+            }}
+            className="gap-2"
+          >
+            <Printer className="h-4 w-4" />
+            Print
+          </Button>
+        ),
       });
 
       onSaleCreated();
@@ -456,6 +474,14 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
           </Button>
         </DialogFooter>
       </DialogContent>
+
+      {createdOrder && (
+        <PrintReceipt
+          open={isPrintDialogOpen}
+          onOpenChange={setIsPrintDialogOpen}
+          order={createdOrder}
+        />
+      )}
     </Dialog>
   );
 }
