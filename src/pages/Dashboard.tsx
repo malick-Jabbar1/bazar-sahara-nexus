@@ -2,6 +2,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DashboardStats } from "@/components/dashboard/DashboardStats";
+import { SalesTrendChart } from "@/components/dashboard/SalesTrendChart";
+import { TopProducts } from "@/components/dashboard/TopProducts";
 import { Plus, RefreshCw, Activity, TrendingUp, Package, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { websocketManager } from "@/lib/websocket";
@@ -145,21 +147,30 @@ export default function Dashboard() {
       {/* Stats Cards */}
       <DashboardStats />
 
-      {/* Low Stock Alerts */}
-      <Card className="shadow-card-custom">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-warning" />
-            Low Stock Alerts
-          </CardTitle>
-          <CardDescription>
-            Products that need restocking
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <LowStockAlert />
-        </CardContent>
-      </Card>
+      {/* Sales Trend Chart */}
+      <SalesTrendChart />
+
+      {/* Analytics Grid */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Top Products */}
+        <TopProducts />
+
+        {/* Low Stock Alerts */}
+        <Card className="shadow-card-custom">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-warning" />
+              Low Stock Alerts
+            </CardTitle>
+            <CardDescription>
+              Products that need restocking
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <LowStockAlert />
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Quick Actions & Recent Activity */}
       <div className="grid gap-6 lg:grid-cols-2">
