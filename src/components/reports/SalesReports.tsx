@@ -3,10 +3,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, TrendingUp, DollarSign, Package, Users, FileText, Filter } from "lucide-react";
+import { Calendar, TrendingUp, DollarSign, Package, Users, FileText, Filter, Download, Percent } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
 import { Order, Product, Customer } from "@/types";
 import { orderStorage, productStorage, customerStorage, settingsStorage } from "@/lib/storage";
+import { exportToCSV } from "@/lib/export";
+import { toast } from "@/hooks/use-toast";
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval } from "date-fns";
 
 type DateRange = '7d' | '30d' | '90d' | 'month' | 'all';
@@ -141,6 +143,75 @@ export function SalesReports({ className }: SalesReportsProps) {
     return acc;
   }, [] as Array<{ method: string; count: number; revenue: number }>);
 
+  // Top customers data
+  const customerPurchases = filteredOrders.reduce((acc, order) => {
+    if (!order.customerId) return acc;
+    
+    const existing = acc.find(c => c.customerId === order.customerId);
+    if (existing) {
+      existing.orders += 1;
+      existing.revenue += order.total;
+    } else {
+      acc.push({
+        customerId: order.customerId,
+        customerName: order.customerName || 'Unknown',
+        orders: 1,
+        revenue: order.total,
+      });
+    }
+    return acc;
+  }, [] as Array<{ customerId: string; customerName: string; orders: number; revenue: number }>)
+  .sort((a, b) => b.revenue - a.revenue)
+  .slice(0, 5);
+
+  // Category performance
+  const categoryPerformance = filteredOrders.reduce((acc, order) => {
+    order.items.forEach(item => {
+      const product = products.find(p => p.id === item.productId);
+      const category = product?.category || 'Uncategorized';
+      
+      const existing = acc.find(c => c.category === category);
+      if (existing) {
+        existing.revenue += item.total;
+        existing.quantity += item.quantity;
+      } else {
+        acc.push({
+          category,
+          revenue: item.total,
+          quantity: item.quantity,
+        });
+      }
+    });
+    return acc;
+  }, [] as Array<{ category: string; revenue: number; quantity: number }>)
+  .sort((a, b) => b.revenue - a.revenue);
+
+  // Order status breakdown
+  const orderStatusData = filteredOrders.reduce((acc, order) => {
+    const status = order.status;
+    const existing = acc.find(s => s.status === status);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      acc.push({
+        status: status.charAt(0).toUpperCase() + status.slice(1),
+        count: 1,
+      });
+    }
+    return acc;
+  }, [] as Array<{ status: string; count: number }>);
+
+  // Profit calculation
+  const totalCost = filteredOrders.reduce((sum, order) => {
+    const orderCost = order.items.reduce((itemSum, item) => {
+      const product = products.find(p => p.id === item.productId);
+      return itemSum + (product?.cost || 0) * item.quantity;
+    }, 0);
+    return sum + orderCost;
+  }, 0);
+  const totalProfit = totalRevenue - totalCost;
+  const profitMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
+
   const COLORS = ['hsl(var(--primary))', 'hsl(var(--accent))', 'hsl(var(--success))', 'hsl(var(--warning))', 'hsl(var(--info))'];
 
   const getDateRangeLabel = () => {
@@ -151,6 +222,36 @@ export function SalesReports({ className }: SalesReportsProps) {
       case 'month': return 'This Month';
       case 'all': return 'All Time';
       default: return 'Last 30 Days';
+    }
+  };
+
+  const handleExportReport = () => {
+    const reportData = filteredOrders.map(order => ({
+      orderNumber: order.orderNumber,
+      date: format(new Date(order.createdAt), 'yyyy-MM-dd HH:mm'),
+      customer: order.customerName || 'Walk-in',
+      items: order.items.length,
+      subtotal: order.subtotal.toFixed(2),
+      tax: order.tax.toFixed(2),
+      discount: order.discount.toFixed(2),
+      total: order.total.toFixed(2),
+      status: order.status,
+      paymentMethod: order.paymentMethod,
+    }));
+
+    const success = exportToCSV(reportData, `sales_report_${dateRange}`);
+    
+    if (success) {
+      toast({
+        title: "Report Exported",
+        description: `Sales report for ${getDateRangeLabel()} has been exported successfully.`,
+      });
+    } else {
+      toast({
+        title: "Export Failed",
+        description: "Failed to export report. Please try again.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -167,6 +268,10 @@ export function SalesReports({ className }: SalesReportsProps) {
         </div>
         
         <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleExportReport} className="gap-2">
+            <Download className="h-4 w-4" />
+            Export Report
+          </Button>
           <Filter className="h-4 w-4 text-muted-foreground" />
           <Select value={dateRange} onValueChange={(value: DateRange) => setDateRange(value)}>
             <SelectTrigger className="w-[150px]">
@@ -184,7 +289,7 @@ export function SalesReports({ className }: SalesReportsProps) {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
         <Card className="hover:shadow-card-custom transition-shadow">
           <CardContent className="p-6">
             <div className="flex items-center justify-between">
@@ -240,6 +345,21 @@ export function SalesReports({ className }: SalesReportsProps) {
               </div>
               <div className="p-2 bg-gradient-business rounded-lg">
                 <Package className="h-6 w-6 text-primary-foreground" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="hover:shadow-card-custom transition-shadow">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-muted-foreground">Profit Margin</p>
+                <p className="text-2xl font-bold text-foreground">{profitMargin.toFixed(1)}%</p>
+                <p className="text-xs text-muted-foreground mt-1">{formatCurrency(totalProfit)}</p>
+              </div>
+              <div className="p-2 bg-gradient-success rounded-lg">
+                <Percent className="h-6 w-6 text-success-foreground" />
               </div>
             </div>
           </CardContent>
@@ -336,47 +456,168 @@ export function SalesReports({ className }: SalesReportsProps) {
         </Card>
       </div>
 
-      {/* Top Products */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Package className="h-5 w-5" />
-            Top Selling Products
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {productSales.length > 0 ? (
-            <div className="space-y-4">
-              {productSales.map((product, index) => (
-                <div key={product.productId} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
-                  <div className="flex items-center gap-4">
-                    <div className="flex items-center justify-center w-8 h-8 bg-primary/10 text-primary rounded font-semibold text-sm">
-                      {index + 1}
+      {/* Additional Charts */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Category Performance */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              Category Performance
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {categoryPerformance.length > 0 ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={categoryPerformance}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis 
+                    dataKey="category" 
+                    tick={{ fontSize: 12 }}
+                    stroke="hsl(var(--muted-foreground))"
+                  />
+                  <YAxis 
+                    tick={{ fontSize: 12 }}
+                    stroke="hsl(var(--muted-foreground))"
+                  />
+                  <Tooltip 
+                    contentStyle={{
+                      backgroundColor: 'hsl(var(--card))',
+                      border: '1px solid hsl(var(--border))',
+                      borderRadius: '8px',
+                    }}
+                    formatter={(value: number) => [formatCurrency(value), 'Revenue']}
+                  />
+                  <Bar dataKey="revenue" fill="hsl(var(--primary))" radius={[8, 8, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex items-center justify-center h-[300px] text-muted-foreground">
+                No category data available
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Order Status Breakdown */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              Order Status
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {orderStatusData.length > 0 ? (
+              <div className="space-y-3">
+                {orderStatusData.map((status, index) => (
+                  <div key={status.status} className="flex items-center justify-between p-3 border rounded-lg">
+                    <div className="flex items-center gap-3">
+                      <div 
+                        className="w-3 h-3 rounded-full" 
+                        style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                      />
+                      <span className="font-medium">{status.status}</span>
                     </div>
-                    <div>
-                      <h4 className="font-medium">{product.productName}</h4>
-                      <p className="text-sm text-muted-foreground">
-                        {product.quantity} units sold
-                      </p>
+                    <Badge variant="outline">{status.count} orders</Badge>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center justify-center h-[300px] text-muted-foreground">
+                No order status data available
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Top Performers */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Top Products */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              Top Selling Products
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {productSales.length > 0 ? (
+              <div className="space-y-4">
+                {productSales.map((product, index) => (
+                  <div key={product.productId} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="flex items-center justify-center w-8 h-8 bg-primary/10 text-primary rounded font-semibold text-sm">
+                        {index + 1}
+                      </div>
+                      <div>
+                        <h4 className="font-medium">{product.productName}</h4>
+                        <p className="text-sm text-muted-foreground">
+                          {product.quantity} units sold
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-semibold">{formatCurrency(product.revenue)}</div>
+                      <Badge variant="outline" className="mt-1">
+                        {product.quantity} units
+                      </Badge>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-semibold">{formatCurrency(product.revenue)}</div>
-                    <Badge variant="outline" className="mt-1">
-                      {product.quantity} units
-                    </Badge>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <Package className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                <p>No product sales data available</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Top Customers */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              Top Customers
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {customerPurchases.length > 0 ? (
+              <div className="space-y-4">
+                {customerPurchases.map((customer, index) => (
+                  <div key={customer.customerId} className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="flex items-center justify-center w-8 h-8 bg-accent/10 text-accent rounded font-semibold text-sm">
+                        {index + 1}
+                      </div>
+                      <div>
+                        <h4 className="font-medium">{customer.customerName}</h4>
+                        <p className="text-sm text-muted-foreground">
+                          {customer.orders} orders
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-semibold">{formatCurrency(customer.revenue)}</div>
+                      <Badge variant="outline" className="mt-1">
+                        {customer.orders} orders
+                      </Badge>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-8 text-muted-foreground">
-              <Package className="h-12 w-12 mx-auto mb-2 opacity-50" />
-              <p>No product sales data available</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <Users className="h-12 w-12 mx-auto mb-2 opacity-50" />
+                <p>No customer data available</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
