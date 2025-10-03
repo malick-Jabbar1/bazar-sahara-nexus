@@ -9,6 +9,7 @@ import { settingsStorage } from "@/lib/storage";
 import { AppSettings } from "@/types";
 import { Settings, Save } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 
 export function SettingsForm() {
   const { toast } = useToast();
@@ -74,6 +75,40 @@ export function SettingsForm() {
                 value={settings.businessName}
                 onChange={(e) => handleChange("businessName", e.target.value)}
                 placeholder="Enter your business name"
+              />
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="businessPhone">Business Phone</Label>
+                <Input
+                  id="businessPhone"
+                  value={settings.businessPhone || ""}
+                  onChange={(e) => handleChange("businessPhone", e.target.value)}
+                  placeholder="Enter phone number"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="businessEmail">Business Email</Label>
+                <Input
+                  id="businessEmail"
+                  type="email"
+                  value={settings.businessEmail || ""}
+                  onChange={(e) => handleChange("businessEmail", e.target.value)}
+                  placeholder="Enter email address"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="businessAddress">Business Address</Label>
+              <Textarea
+                id="businessAddress"
+                value={settings.businessAddress || ""}
+                onChange={(e) => handleChange("businessAddress", e.target.value)}
+                placeholder="Enter your business address"
+                rows={2}
               />
             </div>
 
@@ -172,6 +207,22 @@ export function SettingsForm() {
               </Select>
               <p className="text-xs text-muted-foreground">
                 Choose how the application looks
+              </p>
+            </div>
+
+            <Separator />
+
+            <div className="space-y-2">
+              <Label htmlFor="receiptFooter">Receipt Footer</Label>
+              <Textarea
+                id="receiptFooter"
+                value={settings.receiptFooter || ""}
+                onChange={(e) => handleChange("receiptFooter", e.target.value)}
+                placeholder="Add a custom message for receipts (e.g., Thank you for your business!)"
+                rows={3}
+              />
+              <p className="text-xs text-muted-foreground">
+                This text will appear at the bottom of printed receipts
               </p>
             </div>
           </div>
