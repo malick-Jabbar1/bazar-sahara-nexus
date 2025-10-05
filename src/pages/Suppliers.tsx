@@ -24,9 +24,9 @@ import { SuppliersTable } from "@/components/suppliers/SuppliersTable";
 export default function Suppliers() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
-  const [countryFilter, setCountryFilter] = useState<string>("");
-  const [currencyFilter, setCurrencyFilter] = useState<string>("");
-  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("");
+  const [countryFilter, setCountryFilter] = useState<string>("all");
+  const [currencyFilter, setCurrencyFilter] = useState<string>("all");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("all");
   const [showActiveOnly, setShowActiveOnly] = useState(false);
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
   const { toast } = useToast();
@@ -65,9 +65,9 @@ export default function Suppliers() {
       supplier.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
       supplier.country.toLowerCase().includes(searchTerm.toLowerCase());
       
-    const matchesCountry = !countryFilter || supplier.country === countryFilter;
-    const matchesCurrency = !currencyFilter || supplier.currency === currencyFilter;
-    const matchesPaymentMethod = !paymentMethodFilter || supplier.paymentMethod === paymentMethodFilter;
+    const matchesCountry = countryFilter === "all" || supplier.country === countryFilter;
+    const matchesCurrency = currencyFilter === "all" || supplier.currency === currencyFilter;
+    const matchesPaymentMethod = paymentMethodFilter === "all" || supplier.paymentMethod === paymentMethodFilter;
     const matchesActiveFilter = !showActiveOnly || supplier.isActive;
     
     return matchesSearch && matchesCountry && matchesCurrency && matchesPaymentMethod && matchesActiveFilter;
@@ -76,13 +76,13 @@ export default function Suppliers() {
   // Clear all filters
   const clearAllFilters = () => {
     setSearchTerm("");
-    setCountryFilter("");
-    setCurrencyFilter("");
-    setPaymentMethodFilter("");
+    setCountryFilter("all");
+    setCurrencyFilter("all");
+    setPaymentMethodFilter("all");
     setShowActiveOnly(false);
   };
 
-  const hasActiveFilters = searchTerm || countryFilter || currencyFilter || paymentMethodFilter || showActiveOnly;
+  const hasActiveFilters = searchTerm || countryFilter !== "all" || currencyFilter !== "all" || paymentMethodFilter !== "all" || showActiveOnly;
 
   const handleExport = () => {
     const success = exportSuppliers(filteredSuppliers);
@@ -165,7 +165,7 @@ export default function Suppliers() {
                   <SelectValue placeholder="All countries" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All countries</SelectItem>
+                  <SelectItem value="all">All countries</SelectItem>
                   {uniqueCountries.map((country) => (
                     <SelectItem key={country} value={country}>
                       {country}
@@ -183,7 +183,7 @@ export default function Suppliers() {
                   <SelectValue placeholder="All currencies" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All currencies</SelectItem>
+                  <SelectItem value="all">All currencies</SelectItem>
                   {uniqueCurrencies.map((currency) => (
                     <SelectItem key={currency} value={currency}>
                       {currency}
@@ -201,7 +201,7 @@ export default function Suppliers() {
                   <SelectValue placeholder="All methods" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All methods</SelectItem>
+                  <SelectItem value="all">All methods</SelectItem>
                   {uniquePaymentMethods.map((method) => (
                     <SelectItem key={method} value={method}>
                       {method.charAt(0).toUpperCase() + method.slice(1)}

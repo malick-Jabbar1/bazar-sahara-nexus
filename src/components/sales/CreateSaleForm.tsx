@@ -122,6 +122,16 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
   };
 
   const onCustomerSelect = (customerId: string) => {
+    if (customerId === "walk-in") {
+      setCustomerInfo({
+        customerId: '',
+        customerName: '',
+        customerEmail: '',
+        customerPhone: '',
+      });
+      return;
+    }
+    
     const customer = customers.find(c => c.id === customerId);
     if (customer) {
       setCustomerInfo({
@@ -284,12 +294,15 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
               <CardContent className="space-y-4">
                 <div>
                   <Label>Select Customer</Label>
-                  <Select onValueChange={onCustomerSelect} value={customerInfo.customerId}>
+                  <Select 
+                    onValueChange={onCustomerSelect} 
+                    value={customerInfo.customerId || "walk-in"}
+                  >
                     <SelectTrigger>
                       <SelectValue placeholder="Choose existing customer" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">Walk-in Customer</SelectItem>
+                      <SelectItem value="walk-in">Walk-in Customer</SelectItem>
                       {customers.map((customer) => (
                         <SelectItem key={customer.id} value={customer.id}>
                           {customer.name}

@@ -78,7 +78,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
       stock: 0,
       minStock: 5,
       unit: 'piece',
-      supplierId: '',
+      supplierId: 'none',
       isActive: true,
     },
   });
@@ -101,7 +101,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
         setValue('stock', product.stock);
         setValue('minStock', product.minStock);
         setValue('unit', product.unit);
-        setValue('supplierId', product.supplierId || '');
+        setValue('supplierId', product.supplierId || 'none');
         setValue('isActive', product.isActive);
         setTags(product.tags || []);
       } else {
@@ -117,6 +117,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
     try {
       const productData = {
         ...data,
+        supplierId: data.supplierId === 'none' ? undefined : data.supplierId,
         tags,
       };
 
@@ -360,7 +361,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
                       <SelectValue placeholder="Select supplier" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">No Supplier</SelectItem>
+                      <SelectItem value="none">No Supplier</SelectItem>
                       {suppliers.map((supplier) => (
                         <SelectItem key={supplier.id} value={supplier.id}>
                           {supplier.name}
