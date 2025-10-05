@@ -78,7 +78,7 @@ export const migrateStorage = (): void => {
       const migratedSuppliers: Supplier[] = oldSuppliers.map((supplier: any) => ({
         ...supplier,
         id: supplier.id || generateId(),
-        currency: supplier.currency || 'USD',
+        currency: supplier.currency || 'PKR',
         paymentMethod: supplier.paymentMethod || 'cash',
         isActive: supplier.isActive !== undefined ? supplier.isActive : true,
         createdAt: supplier.createdAt || new Date().toISOString(),
@@ -348,10 +348,10 @@ export const customerStorage = {
 export const settingsStorage = {
   get: (): AppSettings => {
     return storage.get(STORAGE_KEYS.SETTINGS, {
-      currency: 'USD',
-      dateFormat: 'MM/dd/yyyy',
+      currency: 'PKR',
+      dateFormat: 'dd/MM/yyyy',
       theme: 'system' as const,
-      taxRate: 10,
+      taxRate: 18,
       businessName: 'Bazar Sahara',
       lowStockThreshold: 10,
     });

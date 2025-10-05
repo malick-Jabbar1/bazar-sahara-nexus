@@ -122,5 +122,5 @@ export interface AppSettings {
   lowStockThreshold: number;
 }
 
-export type Currency = 'USD' | 'EUR' | 'GBP' | 'JPY' | 'AUD' | 'CAD' | 'CHF' | 'CNY' | 'INR' | 'BRL';
-export type Country = 'US' | 'GB' | 'DE' | 'FR' | 'JP' | 'AU' | 'CA' | 'CH' | 'CN' | 'IN' | 'BR' | 'Other';
+// Currency type is now exported from currencies.ts
+export type Country = 'US' | 'GB' | 'DE' | 'FR' | 'JP' | 'AU' | 'CA' | 'CH' | 'CN' | 'IN' | 'BR' | 'PK' | 'Other';

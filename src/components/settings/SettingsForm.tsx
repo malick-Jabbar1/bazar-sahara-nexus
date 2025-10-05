@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { settingsStorage } from "@/lib/storage";
+import { CURRENCIES, CURRENCY_REGIONS } from "@/lib/currencies";
 import { AppSettings } from "@/types";
 import { Settings, Save } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
@@ -14,10 +15,10 @@ import { Textarea } from "@/components/ui/textarea";
 export function SettingsForm() {
   const { toast } = useToast();
   const [settings, setSettings] = useState<AppSettings>({
-    currency: "USD",
-    dateFormat: "MM/dd/yyyy",
+    currency: "PKR",
+    dateFormat: "dd/MM/yyyy",
     theme: "system",
-    taxRate: 10,
+    taxRate: 18,
     businessName: "Bazar Sahara",
     lowStockThreshold: 10,
   });
@@ -124,14 +125,24 @@ export function SettingsForm() {
                   <SelectTrigger id="currency">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="USD">USD ($)</SelectItem>
-                    <SelectItem value="EUR">EUR (€)</SelectItem>
-                    <SelectItem value="GBP">GBP (£)</SelectItem>
-                    <SelectItem value="MAD">MAD (د.م.)</SelectItem>
-                    <SelectItem value="JPY">JPY (¥)</SelectItem>
+                  <SelectContent className="max-h-[400px]">
+                    {Object.entries(CURRENCY_REGIONS).map(([region, currencies]) => (
+                      <div key={region}>
+                        <div className="px-2 py-1.5 text-sm font-semibold text-muted-foreground">
+                          {region}
+                        </div>
+                        {currencies.map((currency) => (
+                          <SelectItem key={currency.code} value={currency.code}>
+                            {currency.code} - {currency.name} ({currency.symbol})
+                          </SelectItem>
+                        ))}
+                      </div>
+                    ))}
                   </SelectContent>
                 </Select>
+                <p className="text-xs text-muted-foreground">
+                  Currency used throughout the application
+                </p>
               </div>
 
               <div className="space-y-2">

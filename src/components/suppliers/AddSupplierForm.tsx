@@ -30,6 +30,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Supplier } from "@/types";
 import { supplierStorage } from "@/lib/storage";
+import { CURRENCIES, CURRENCY_REGIONS } from "@/lib/currencies";
 import { useToast } from "@/hooks/use-toast";
 
 const supplierSchema = z.object({
@@ -50,11 +51,6 @@ interface AddSupplierFormProps {
   supplier?: Supplier;
   onSupplierSaved: () => void;
 }
-
-const CURRENCIES = [
-  "USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "CNY", "SEK", "NZD",
-  "MXN", "SGD", "HKD", "NOK", "ZAR", "TRY", "BRL", "INR", "RUB", "KRW",
-];
 
 const PAYMENT_METHODS = [
   { value: "cash", label: "Cash" },
@@ -80,7 +76,7 @@ export function AddSupplierForm({
       email: "",
       phone: "",
       country: "",
-      currency: "USD",
+      currency: "PKR",
       paymentMethod: "cash",
       isActive: true,
     },
@@ -105,7 +101,7 @@ export function AddSupplierForm({
           email: "",
           phone: "",
           country: "",
-          currency: "USD",
+          currency: "PKR",
           paymentMethod: "cash",
           isActive: true,
         });
@@ -247,11 +243,18 @@ export function AddSupplierForm({
                           <SelectValue placeholder="Select currency" />
                         </SelectTrigger>
                       </FormControl>
-                      <SelectContent>
-                        {CURRENCIES.map((currency) => (
-                          <SelectItem key={currency} value={currency}>
-                            {currency}
-                          </SelectItem>
+                      <SelectContent className="max-h-[400px]">
+                        {Object.entries(CURRENCY_REGIONS).map(([region, currencies]) => (
+                          <div key={region}>
+                            <div className="px-2 py-1.5 text-sm font-semibold text-muted-foreground">
+                              {region}
+                            </div>
+                            {currencies.map((currency) => (
+                              <SelectItem key={currency.code} value={currency.code}>
+                                {currency.code} - {currency.name} ({currency.symbol})
+                              </SelectItem>
+                            ))}
+                          </div>
                         ))}
                       </SelectContent>
                     </Select>
