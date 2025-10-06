@@ -101,7 +101,7 @@ export default function Suppliers() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 bg-gradient-suppliers p-6 rounded-xl backdrop-blur-sm">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -111,7 +111,7 @@ export default function Suppliers() {
         <div className="flex gap-2">
           <Button 
             variant="outline" 
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 bg-background/50 backdrop-blur-sm"
             onClick={handleExport}
             disabled={filteredSuppliers.length === 0}
           >
@@ -120,7 +120,7 @@ export default function Suppliers() {
           </Button>
           <Button 
             variant="business" 
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 shadow-info"
             onClick={() => setIsAddFormOpen(true)}
           >
             <Plus className="w-4 h-4" />
@@ -138,7 +138,7 @@ export default function Suppliers() {
               placeholder="Search suppliers..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="pl-10"
+              className="pl-10 bg-background/50 backdrop-blur-sm"
             />
           </div>
           
@@ -146,7 +146,7 @@ export default function Suppliers() {
             <Button 
               variant="outline" 
               onClick={clearAllFilters}
-              className="flex items-center gap-2"
+              className="flex items-center gap-2 bg-background/50 backdrop-blur-sm"
             >
               <X className="w-4 h-4" />
               Clear Filters
@@ -155,7 +155,7 @@ export default function Suppliers() {
         </div>
 
         {/* Filter Controls */}
-        <Card className="p-4">
+        <Card className="p-4 bg-card/80 backdrop-blur-sm border-border/50">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4">
             {/* Country Filter */}
             <div className="space-y-2">
@@ -243,7 +243,7 @@ export default function Suppliers() {
 
       {/* Empty State */}
       {filteredSuppliers.length === 0 && (
-        <Card className="p-8 text-center">
+        <Card className="p-8 text-center bg-card/80 backdrop-blur-sm border-border/50">
           <CardContent>
             <p className="text-muted-foreground mb-4">
               {searchTerm ? "No suppliers match your search." : "No suppliers added yet."}

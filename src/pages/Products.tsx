@@ -65,7 +65,7 @@ export default function Products() {
   };
 
   return (
-    <div className="container mx-auto p-6 space-y-6 animate-fade-in">
+    <div className="container mx-auto p-6 space-y-6 animate-fade-in bg-gradient-products rounded-xl backdrop-blur-sm">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Products</h1>
@@ -76,7 +76,7 @@ export default function Products() {
             variant="outline" 
             onClick={handleExport}
             disabled={filteredProducts.length === 0}
-            className="gap-2"
+            className="gap-2 bg-background/50 backdrop-blur-sm"
           >
             <Download className="h-4 w-4" />
             Export
@@ -85,19 +85,19 @@ export default function Products() {
             variant="outline" 
             onClick={handleExportInventory}
             disabled={products.length === 0}
-            className="gap-2"
+            className="gap-2 bg-background/50 backdrop-blur-sm"
           >
             <Download className="h-4 w-4" />
             Inventory Report
           </Button>
-          <Button onClick={() => setIsFormOpen(true)} className="bg-gradient-primary hover:opacity-90 hover-scale">
+          <Button onClick={() => setIsFormOpen(true)} className="bg-gradient-primary hover:opacity-90 hover-scale shadow-info">
             <Plus className="mr-2 h-4 w-4" />
             Add Product
           </Button>
         </div>
       </div>
 
-      <Card>
+      <Card className="bg-card/80 backdrop-blur-sm border-border/50 shadow-info">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Search className="h-5 w-5" />
@@ -111,7 +111,7 @@ export default function Products() {
                 placeholder="Search products..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="max-w-md"
+                className="max-w-md bg-background/50"
               />
             </div>
           </div>

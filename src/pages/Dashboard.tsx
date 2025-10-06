@@ -113,7 +113,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 bg-gradient-dashboard p-6 rounded-xl backdrop-blur-sm">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -127,7 +127,7 @@ export default function Dashboard() {
           <Button 
             variant="outline" 
             onClick={handleRefreshData}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 bg-background/50 backdrop-blur-sm"
           >
             <RefreshCw className="w-4 h-4" />
             Refresh
@@ -136,7 +136,7 @@ export default function Dashboard() {
           <Button 
             variant="business"
             onClick={() => navigate('/suppliers')}
-            className="flex items-center gap-2"
+            className="flex items-center gap-2 shadow-glow"
           >
             <Plus className="w-4 h-4" />
             Add Supplier
@@ -156,7 +156,7 @@ export default function Dashboard() {
         <TopProducts />
 
         {/* Low Stock Alerts */}
-        <Card className="shadow-card-custom">
+        <Card className="shadow-card-custom bg-card/80 backdrop-blur-sm border-border/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-warning" />
@@ -175,7 +175,7 @@ export default function Dashboard() {
       {/* Quick Actions & Recent Activity */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Quick Actions */}
-        <Card className="shadow-card-custom">
+        <Card className="shadow-card-custom bg-card/80 backdrop-blur-sm border-border/50">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Activity className="w-5 h-5" />
@@ -189,7 +189,7 @@ export default function Dashboard() {
             <div className="grid grid-cols-2 gap-3">
               <Button 
                 variant="outline" 
-                className="h-20 flex flex-col gap-2"
+                className="h-20 flex flex-col gap-2 bg-background/50 backdrop-blur-sm"
                 onClick={() => navigate('/suppliers')}
               >
                 <Plus className="w-6 h-6" />
@@ -198,7 +198,7 @@ export default function Dashboard() {
               
               <Button 
                 variant="outline" 
-                className="h-20 flex flex-col gap-2"
+                className="h-20 flex flex-col gap-2 bg-background/50 backdrop-blur-sm"
                 onClick={() => navigate('/sales')}
               >
                 <Activity className="w-6 h-6" />
@@ -207,7 +207,7 @@ export default function Dashboard() {
               
               <Button 
                 variant="outline" 
-                className="h-20 flex flex-col gap-2"
+                className="h-20 flex flex-col gap-2 bg-background/50 backdrop-blur-sm"
                 onClick={() => navigate('/reports')}
               >
                 <TrendingUp className="w-6 h-6" />
@@ -216,7 +216,7 @@ export default function Dashboard() {
               
               <Button 
                 variant="outline" 
-                className="h-20 flex flex-col gap-2"
+                className="h-20 flex flex-col gap-2 bg-background/50 backdrop-blur-sm"
                 onClick={() => navigate('/products')}
               >
                 <Package className="w-6 h-6" />
@@ -227,7 +227,7 @@ export default function Dashboard() {
         </Card>
 
         {/* Recent Orders */}
-        <Card className="shadow-card-custom">
+        <Card className="shadow-card-custom bg-card/80 backdrop-blur-sm border-border/50">
           <CardHeader>
             <CardTitle>Recent Orders</CardTitle>
             <CardDescription>

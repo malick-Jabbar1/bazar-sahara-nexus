@@ -2,7 +2,7 @@ import { SettingsForm } from "@/components/settings/SettingsForm";
 
 export default function Settings() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 bg-gradient-settings p-6 rounded-xl backdrop-blur-sm">
       <div>
         <h1 className="text-3xl font-bold">Settings</h1>
         <p className="text-muted-foreground">Configure your application preferences</p>

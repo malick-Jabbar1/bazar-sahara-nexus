@@ -34,7 +34,7 @@ export default function Customers() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 bg-gradient-customers p-6 rounded-xl backdrop-blur-sm">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-2">
@@ -50,12 +50,12 @@ export default function Customers() {
             variant="outline" 
             onClick={handleExport}
             disabled={customerStorage.getAll().length === 0}
-            className="gap-2"
+            className="gap-2 bg-background/50 backdrop-blur-sm"
           >
             <Download className="h-4 w-4" />
             Export CSV
           </Button>
-          <Button onClick={() => setIsDialogOpen(true)} className="gap-2">
+          <Button onClick={() => setIsDialogOpen(true)} className="gap-2 bg-gradient-primary shadow-elegant">
             <UserPlus className="h-4 w-4" />
             Add Customer
           </Button>
