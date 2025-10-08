@@ -57,20 +57,20 @@ export function SalesTrendChart() {
   const avgRevenue = chartData.length > 0 ? totalRevenue / chartData.length : 0;
 
   return (
-    <Card className="shadow-card-custom">
+    <Card className="shadow-elegant bg-gradient-to-br from-[hsl(300,80%,25%/0.5)] to-[hsl(320,75%,30%/0.6)] backdrop-blur-sm border-primary/30">
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-white">
               <TrendingUp className="w-5 h-5" />
               Sales Trend
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-white/80">
               Revenue over time
             </CardDescription>
           </div>
           <Select value={timeRange} onValueChange={(value: TimeRange) => setTimeRange(value)}>
-            <SelectTrigger className="w-32">
+            <SelectTrigger className="w-32 bg-white/10 border-white/20 text-white">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -84,12 +84,12 @@ export function SalesTrendChart() {
       <CardContent>
         <div className="mb-4 grid gap-4 md:grid-cols-2">
           <div>
-            <p className="text-sm text-muted-foreground">Total Revenue</p>
-            <p className="text-2xl font-bold">{formatCurrency(totalRevenue)}</p>
+            <p className="text-sm text-white/70">Total Revenue</p>
+            <p className="text-2xl font-bold text-white">{formatCurrency(totalRevenue)}</p>
           </div>
           <div>
-            <p className="text-sm text-muted-foreground">Average Daily</p>
-            <p className="text-2xl font-bold">{formatCurrency(avgRevenue)}</p>
+            <p className="text-sm text-white/70">Average Daily</p>
+            <p className="text-2xl font-bold text-white">{formatCurrency(avgRevenue)}</p>
           </div>
         </div>
         

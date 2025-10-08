@@ -74,29 +74,29 @@ export function AppSidebar() {
 
   const getNavCls = ({ isActive }: { isActive: boolean }) =>
     isActive 
-      ? "bg-primary text-primary-foreground shadow-md font-medium" 
-      : "hover:bg-muted text-muted-foreground hover:text-foreground";
+      ? "bg-gradient-to-r from-[hsl(220,80%,55%)] to-[hsl(240,85%,65%)] text-white shadow-glow font-semibold" 
+      : "hover:bg-white/10 text-white/70 hover:text-white font-medium";
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarContent className="bg-card border-r">
+      <SidebarContent className="bg-gradient-to-b from-[hsl(220,60%,15%)] to-[hsl(220,70%,10%)] border-r border-sidebar-border shadow-elegant">
         {/* App Header */}
-        <div className="p-4 border-b">
+        <div className="p-4 border-b border-sidebar-border/50">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-business flex items-center justify-center">
-              <Store className="w-5 h-5 text-white" />
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[hsl(220,80%,55%)] to-[hsl(240,85%,65%)] flex items-center justify-center shadow-glow">
+              <Store className="w-5 h-5 text-white drop-shadow-lg" />
             </div>
             {!isCollapsed && (
               <div>
-                <h2 className="font-bold text-lg text-foreground">Bazar Sahara</h2>
-                <p className="text-xs text-muted-foreground">POS System</p>
+                <h2 className="font-bold text-lg text-white drop-shadow-md">Bazar Sahara</h2>
+                <p className="text-xs text-white/80 font-medium">POS System</p>
               </div>
             )}
           </div>
         </div>
 
         <SidebarGroup>
-          <SidebarGroupLabel>Main Navigation</SidebarGroupLabel>
+          <SidebarGroupLabel className="text-white/90 font-semibold">Main Navigation</SidebarGroupLabel>
           
           <SidebarGroupContent>
             <SidebarMenu>
@@ -126,11 +126,11 @@ export function AppSidebar() {
         </SidebarGroup>
 
         {/* Status indicator */}
-        <div className="mt-auto p-4 border-t">
+        <div className="mt-auto p-4 border-t border-sidebar-border/50">
           <div className="flex items-center gap-2">
-            <div className="w-2 h-2 bg-success rounded-full animate-pulse" />
+            <div className="w-2 h-2 bg-success rounded-full animate-pulse shadow-success" />
             {!isCollapsed && (
-              <span className="text-xs text-muted-foreground">System Online</span>
+              <span className="text-xs text-white/80 font-medium">System Online</span>
             )}
           </div>
         </div>

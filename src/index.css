@@ -82,82 +82,83 @@ All colors MUST be HSL.
   }
 
   .dark {
-    /* Professional Dark Theme - Dark Mode (DEFAULT) */
-    --background: 240 15% 12%;
-    --foreground: 220 17% 97%;
+    /* Vibrant Dark Theme with Colorful Gradients */
+    --background: 220 25% 10%;
+    --foreground: 0 0% 98%;
 
-    --card: 240 15% 14%;
-    --card-foreground: 220 17% 97%;
+    --card: 220 20% 12%;
+    --card-foreground: 0 0% 98%;
 
-    --popover: 240 15% 16%;
-    --popover-foreground: 220 17% 97%;
+    --popover: 220 20% 12%;
+    --popover-foreground: 0 0% 98%;
 
-    --primary: 262 83% 58%;
+    --primary: 262 90% 65%;
     --primary-foreground: 0 0% 100%;
-    --primary-glow: 270 91% 65%;
+    --primary-glow: 270 95% 70%;
 
-    --secondary: 220 17% 18%;
-    --secondary-foreground: 220 17% 97%;
+    --secondary: 220 20% 15%;
+    --secondary-foreground: 0 0% 98%;
 
-    --muted: 220 17% 18%;
-    --muted-foreground: 220 9% 65%;
+    --muted: 220 20% 15%;
+    --muted-foreground: 220 15% 70%;
 
-    --accent: 199 89% 48%;
+    --accent: 195 100% 55%;
     --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 72% 51%;
+    --destructive: 0 85% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 142 71% 45%;
+    --success: 145 80% 50%;
     --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 50%;
+    --warning: 38 100% 55%;
     --warning-foreground: 0 0% 100%;
 
-    --info: 199 89% 48%;
+    --info: 195 100% 55%;
     --info-foreground: 0 0% 100%;
 
-    --border: 240 12% 22%;
-    --input: 240 12% 22%;
-    --ring: 262 83% 58%;
+    --border: 220 20% 20%;
+    --input: 220 20% 20%;
+    --ring: 262 90% 65%;
 
-    /* Dark mode business tokens */
-    --business-primary: 262 83% 58%;
-    --business-secondary: 199 89% 48%;
-    --business-neutral: 220 9% 65%;
+    /* Vibrant business tokens */
+    --business-primary: 262 90% 65%;
+    --business-secondary: 195 100% 55%;
+    --business-neutral: 220 15% 70%;
 
-    /* Premium Dark Gradients - Varied for each feature */
-    --gradient-primary: linear-gradient(135deg, hsl(262 83% 58% / 0.95), hsl(199 89% 48% / 0.95));
-    --gradient-success: linear-gradient(135deg, hsl(142 71% 45% / 0.95), hsl(158 64% 52% / 0.95));
-    --gradient-business: linear-gradient(135deg, hsl(262 83% 58% / 0.9), hsl(270 91% 65% / 0.9));
-    --gradient-hero: linear-gradient(180deg, hsl(240 20% 15%), hsl(260 25% 18%));
-    --gradient-card: linear-gradient(145deg, hsl(240 15% 14% / 0.6), hsl(240 20% 18% / 0.8));
+    /* Vibrant Dark Gradients with Rich Colors */
+    --gradient-primary: linear-gradient(135deg, hsl(262 90% 55% / 0.85), hsl(195 100% 50% / 0.85));
+    --gradient-success: linear-gradient(135deg, hsl(145 80% 45% / 0.85), hsl(165 75% 50% / 0.85));
+    --gradient-business: linear-gradient(135deg, hsl(262 90% 55% / 0.85), hsl(280 85% 60% / 0.85));
+    --gradient-hero: linear-gradient(180deg, hsl(220 30% 12%), hsl(240 35% 15%));
+    --gradient-card: linear-gradient(145deg, hsl(220 25% 12% / 0.7), hsl(230 30% 15% / 0.9));
     
-    /* Feature-specific gradients */
-    --gradient-dashboard: linear-gradient(135deg, hsl(262 60% 20% / 0.4), hsl(240 50% 18% / 0.6));
-    --gradient-sales: linear-gradient(135deg, hsl(142 50% 20% / 0.4), hsl(158 45% 18% / 0.6));
-    --gradient-products: linear-gradient(135deg, hsl(199 60% 20% / 0.4), hsl(210 50% 18% / 0.6));
-    --gradient-customers: linear-gradient(135deg, hsl(270 55% 20% / 0.4), hsl(280 50% 18% / 0.6));
-    --gradient-reports: linear-gradient(135deg, hsl(38 60% 20% / 0.4), hsl(45 50% 18% / 0.6));
-    --gradient-suppliers: linear-gradient(135deg, hsl(180 50% 20% / 0.4), hsl(190 45% 18% / 0.6));
-    --gradient-settings: linear-gradient(135deg, hsl(220 50% 20% / 0.4), hsl(230 45% 18% / 0.6));
+    /* Feature-specific vibrant gradients - NO BLACK */
+    --gradient-dashboard: linear-gradient(135deg, hsl(262 85% 35% / 0.6), hsl(280 80% 40% / 0.7));
+    --gradient-sales: linear-gradient(135deg, hsl(145 75% 30% / 0.6), hsl(160 70% 35% / 0.7));
+    --gradient-products: linear-gradient(135deg, hsl(195 90% 35% / 0.6), hsl(210 85% 40% / 0.7));
+    --gradient-customers: linear-gradient(135deg, hsl(300 80% 35% / 0.6), hsl(320 75% 40% / 0.7));
+    --gradient-reports: linear-gradient(135deg, hsl(38 95% 35% / 0.6), hsl(45 90% 40% / 0.7));
+    --gradient-suppliers: linear-gradient(135deg, hsl(180 75% 30% / 0.6), hsl(195 70% 35% / 0.7));
+    --gradient-settings: linear-gradient(135deg, hsl(220 70% 30% / 0.6), hsl(235 65% 35% / 0.7));
 
-    /* Premium Dark Shadows with color tints */
-    --shadow-elegant: 0 20px 50px -12px hsl(262 83% 20% / 0.4);
-    --shadow-card: 0 8px 30px -6px hsl(240 50% 10% / 0.5);
-    --shadow-business: 0 12px 40px -10px hsl(262 83% 58% / 0.3);
-    --shadow-glow: 0 0 60px hsl(262 83% 58% / 0.2);
-    --shadow-success: 0 8px 25px -6px hsl(142 71% 45% / 0.3);
-    --shadow-info: 0 8px 25px -6px hsl(199 89% 48% / 0.3);
+    /* Vibrant colored shadows */
+    --shadow-elegant: 0 20px 50px -12px hsl(262 90% 40% / 0.5);
+    --shadow-card: 0 8px 30px -6px hsl(220 50% 20% / 0.6);
+    --shadow-business: 0 12px 40px -10px hsl(262 90% 50% / 0.4);
+    --shadow-glow: 0 0 60px hsl(262 90% 60% / 0.3);
+    --shadow-success: 0 8px 25px -6px hsl(145 80% 45% / 0.4);
+    --shadow-info: 0 8px 25px -6px hsl(195 100% 50% / 0.4);
 
-    --sidebar-background: 240 20% 13%;
-    --sidebar-foreground: 220 17% 97%;
-    --sidebar-primary: 262 83% 58%;
+    /* Professional Dark Blue Gradient Sidebar */
+    --sidebar-background: 220 50% 12%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 220 80% 55%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 18% 17%;
-    --sidebar-accent-foreground: 220 17% 97%;
-    --sidebar-border: 240 15% 20%;
-    --sidebar-ring: 262 83% 58%;
+    --sidebar-accent: 220 60% 18%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 220 50% 20%;
+    --sidebar-ring: 220 80% 55%;
   }
 }
 

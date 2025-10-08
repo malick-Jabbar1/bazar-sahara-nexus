@@ -156,13 +156,13 @@ export default function Dashboard() {
         <TopProducts />
 
         {/* Low Stock Alerts */}
-        <Card className="shadow-card-custom bg-card/80 backdrop-blur-sm border-border/50">
+        <Card className="shadow-info bg-gradient-to-br from-[hsl(0,85%,25%/0.4)] to-[hsl(15,80%,30%/0.5)] backdrop-blur-sm border-destructive/30">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-white">
               <AlertTriangle className="w-5 h-5 text-warning" />
               Low Stock Alerts
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-white/80">
               Products that need restocking
             </CardDescription>
           </CardHeader>
@@ -175,13 +175,13 @@ export default function Dashboard() {
       {/* Quick Actions & Recent Activity */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Quick Actions */}
-        <Card className="shadow-card-custom bg-card/80 backdrop-blur-sm border-border/50">
+        <Card className="shadow-elegant bg-gradient-to-br from-[hsl(262,85%,30%/0.5)] to-[hsl(280,80%,35%/0.6)] backdrop-blur-sm border-primary/30">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-white">
               <Activity className="w-5 h-5" />
               Quick Actions
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-white/80">
               Common business operations
             </CardDescription>
           </CardHeader>
@@ -189,7 +189,7 @@ export default function Dashboard() {
             <div className="grid grid-cols-2 gap-3">
               <Button 
                 variant="outline" 
-                className="h-20 flex flex-col gap-2 bg-background/50 backdrop-blur-sm"
+                className="h-20 flex flex-col gap-2 bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20"
                 onClick={() => navigate('/suppliers')}
               >
                 <Plus className="w-6 h-6" />
@@ -198,7 +198,7 @@ export default function Dashboard() {
               
               <Button 
                 variant="outline" 
-                className="h-20 flex flex-col gap-2 bg-background/50 backdrop-blur-sm"
+                className="h-20 flex flex-col gap-2 bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20"
                 onClick={() => navigate('/sales')}
               >
                 <Activity className="w-6 h-6" />
@@ -207,7 +207,7 @@ export default function Dashboard() {
               
               <Button 
                 variant="outline" 
-                className="h-20 flex flex-col gap-2 bg-background/50 backdrop-blur-sm"
+                className="h-20 flex flex-col gap-2 bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20"
                 onClick={() => navigate('/reports')}
               >
                 <TrendingUp className="w-6 h-6" />
@@ -216,7 +216,7 @@ export default function Dashboard() {
               
               <Button 
                 variant="outline" 
-                className="h-20 flex flex-col gap-2 bg-background/50 backdrop-blur-sm"
+                className="h-20 flex flex-col gap-2 bg-white/10 backdrop-blur-sm border-white/20 text-white hover:bg-white/20"
                 onClick={() => navigate('/products')}
               >
                 <Package className="w-6 h-6" />
@@ -227,10 +227,10 @@ export default function Dashboard() {
         </Card>
 
         {/* Recent Orders */}
-        <Card className="shadow-card-custom bg-card/80 backdrop-blur-sm border-border/50">
+        <Card className="shadow-success bg-gradient-to-br from-[hsl(195,90%,25%/0.5)] to-[hsl(210,85%,30%/0.6)] backdrop-blur-sm border-info/30">
           <CardHeader>
-            <CardTitle>Recent Orders</CardTitle>
-            <CardDescription>
+            <CardTitle className="text-white">Recent Orders</CardTitle>
+            <CardDescription className="text-white/80">
               Latest customer orders
             </CardDescription>
           </CardHeader>

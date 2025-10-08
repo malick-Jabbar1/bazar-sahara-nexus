@@ -4,6 +4,7 @@ import { StatCard } from "./StatCard";
 import { supplierStorage, salesStorage, settingsStorage, productStorage, orderStorage, customerStorage } from "@/lib/storage";
 import { subscribeToWebSocket } from "@/lib/websocket";
 import { WebSocketMessage } from "@/types";
+import { cn } from "@/lib/utils";
 
 export function DashboardStats() {
   const [stats, setStats] = useState({
@@ -92,6 +93,7 @@ export function DashboardStats() {
         value={stats.totalCustomers}
         icon={<Users className="w-4 h-4" />}
         description="Registered customers"
+        className="shadow-info bg-gradient-to-br from-[hsl(195,90%,30%/0.6)] to-[hsl(210,85%,35%/0.7)] backdrop-blur-sm border-info/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
       />
 
       <StatCard
@@ -99,6 +101,7 @@ export function DashboardStats() {
         value={stats.totalProducts}
         icon={<Package className="w-4 h-4" />}
         description="In inventory"
+        className="shadow-elegant bg-gradient-to-br from-[hsl(262,85%,30%/0.6)] to-[hsl(280,80%,35%/0.7)] backdrop-blur-sm border-primary/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
       />
 
       <StatCard
@@ -106,7 +109,10 @@ export function DashboardStats() {
         value={stats.lowStockProducts}
         icon={<TrendingUp className="w-4 h-4 text-warning" />}
         description="Need restocking"
-        className={stats.lowStockProducts > 0 ? "border-warning/20" : ""}
+        className={cn(
+          "shadow-info bg-gradient-to-br from-[hsl(38,95%,30%/0.6)] to-[hsl(45,90%,35%/0.7)] backdrop-blur-sm text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white",
+          stats.lowStockProducts > 0 ? "border-warning/40" : "border-warning/20"
+        )}
       />
 
       <StatCard
@@ -114,6 +120,7 @@ export function DashboardStats() {
         value={stats.totalOrders}
         icon={<ShoppingCart className="w-4 h-4" />}
         description="All time"
+        className="shadow-success bg-gradient-to-br from-[hsl(180,75%,25%/0.6)] to-[hsl(195,70%,30%/0.7)] backdrop-blur-sm border-accent/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
       />
 
       <StatCard
@@ -125,6 +132,7 @@ export function DashboardStats() {
         }}
         icon={<DollarSign className="w-4 h-4" />}
         description="This month's total"
+        className="shadow-success bg-gradient-to-br from-[hsl(145,75%,25%/0.6)] to-[hsl(160,70%,30%/0.7)] backdrop-blur-sm border-success/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
       />
     </div>
   );

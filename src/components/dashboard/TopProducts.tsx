@@ -59,18 +59,18 @@ export function TopProducts() {
 
   if (topProducts.length === 0) {
     return (
-      <Card className="shadow-card-custom">
+      <Card className="shadow-success bg-gradient-to-br from-[hsl(145,75%,25%/0.5)] to-[hsl(160,70%,30%/0.6)] backdrop-blur-sm border-success/30">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
+          <CardTitle className="flex items-center gap-2 text-white">
             <Award className="w-5 h-5" />
             Top Selling Products
           </CardTitle>
-          <CardDescription>
+          <CardDescription className="text-white/80">
             Best performers by revenue
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="text-center py-8 text-muted-foreground">
+          <div className="text-center py-8 text-white/70">
             <Package className="w-8 h-8 mx-auto mb-2 opacity-50" />
             <p className="text-sm">No sales data yet</p>
           </div>
@@ -80,13 +80,13 @@ export function TopProducts() {
   }
 
   return (
-    <Card className="shadow-card-custom">
+    <Card className="shadow-success bg-gradient-to-br from-[hsl(145,75%,25%/0.5)] to-[hsl(160,70%,30%/0.6)] backdrop-blur-sm border-success/30">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle className="flex items-center gap-2 text-white">
           <Award className="w-5 h-5" />
           Top Selling Products
         </CardTitle>
-        <CardDescription>
+        <CardDescription className="text-white/80">
           Best performers by revenue
         </CardDescription>
       </CardHeader>
