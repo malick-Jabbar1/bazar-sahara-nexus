@@ -20,6 +20,7 @@ import { Product, Order, OrderItem, Customer } from "@/types";
 import { productStorage, orderStorage, customerStorage, settingsStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 import { PrintReceipt } from "./PrintReceipt";
+import { syncManager } from "@/lib/syncManager";
 
 interface CreateSaleFormProps {
   open: boolean;
@@ -210,6 +211,13 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
       }
 
       setCreatedOrder(order);
+
+      // Sync data across devices
+      syncManager.syncOrders();
+      syncManager.syncProducts();
+      if (customerInfo.customerId) {
+        syncManager.syncCustomers();
+      }
 
       toast({
         title: "Sale Created",

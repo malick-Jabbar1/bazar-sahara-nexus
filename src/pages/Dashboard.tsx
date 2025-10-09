@@ -6,10 +6,11 @@ import { SalesTrendChart } from "@/components/dashboard/SalesTrendChart";
 import { TopProducts } from "@/components/dashboard/TopProducts";
 import { Plus, RefreshCw, Activity, TrendingUp, Package, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { websocketManager } from "@/lib/websocket";
 import { useToast } from "@/hooks/use-toast";
 import { orderStorage, productStorage } from "@/lib/storage";
 import { useState, useEffect } from "react";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { syncManager } from "@/lib/syncManager";
 
 function RecentOrders() {
   const [orders, setOrders] = useState(orderStorage.getAll().slice(-5).reverse());
@@ -97,18 +98,20 @@ function LowStockAlert() {
 export default function Dashboard() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  // Subscribe to realtime sync updates
+  useRealtimeSync('dashboard', () => {
+    setRefreshKey(prev => prev + 1);
+  });
 
   const handleRefreshData = () => {
-    // Trigger a refresh via WebSocket
-    websocketManager.send({
-      type: 'DASHBOARD_REFRESH',
-      data: {},
-      timestamp: new Date().toISOString(),
-    });
+    // Trigger a refresh via sync manager
+    syncManager.requestDashboardRefresh();
 
     toast({
       title: "Dashboard Refreshed",
-      description: "All data has been updated from the server.",
+      description: "All data has been updated across devices.",
     });
   };
 

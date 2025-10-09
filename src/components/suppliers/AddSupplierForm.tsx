@@ -32,6 +32,7 @@ import { Supplier } from "@/types";
 import { supplierStorage } from "@/lib/storage";
 import { CURRENCIES, CURRENCY_REGIONS } from "@/lib/currencies";
 import { useToast } from "@/hooks/use-toast";
+import { syncManager } from "@/lib/syncManager";
 
 const supplierSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(100, "Name must be less than 100 characters"),
@@ -141,7 +142,9 @@ export function AddSupplierForm({
           description: `${data.name} has been added successfully.`,
         });
       }
-      
+
+      // Sync data across devices
+      syncManager.syncSuppliers();
       onSupplierSaved();
       onOpenChange(false);
     } catch (error) {

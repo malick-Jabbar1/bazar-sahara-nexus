@@ -15,6 +15,7 @@ import { Customer } from "@/types";
 import { customerStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 import { UserPlus } from "lucide-react";
+import { syncManager } from "@/lib/syncManager";
 
 interface AddCustomerFormProps {
   open: boolean;
@@ -87,6 +88,9 @@ export function AddCustomerForm({
           description: `${formData.name} has been added successfully`,
         });
       }
+
+      // Sync data across devices
+      syncManager.syncCustomers();
 
       onCustomerSaved();
       onOpenChange(false);

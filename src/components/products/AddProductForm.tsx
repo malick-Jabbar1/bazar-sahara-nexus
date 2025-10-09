@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
+import { syncManager } from "@/lib/syncManager";
 
 const productSchema = z.object({
   name: z.string().min(1, "Product name is required").max(100),
@@ -136,6 +137,9 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
           description: `${data.name} has been added successfully.`,
         });
       }
+
+      // Sync data across devices
+      syncManager.syncProducts();
 
       onProductSaved();
       onOpenChange(false);
