@@ -59,7 +59,7 @@ export function TopProducts() {
 
   if (topProducts.length === 0) {
     return (
-      <Card className="shadow-success bg-gradient-to-br from-[hsl(145,75%,25%/0.5)] to-[hsl(160,70%,30%/0.6)] backdrop-blur-sm border-success/30">
+      <Card className="shadow-success bg-gradient-to-br from-[hsl(140,100%,15%)] to-[hsl(150,95%,25%)] backdrop-blur-sm border-green-500/40">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-white">
             <Award className="w-5 h-5" />
@@ -80,7 +80,7 @@ export function TopProducts() {
   }
 
   return (
-    <Card className="shadow-success bg-gradient-to-br from-[hsl(145,75%,25%/0.5)] to-[hsl(160,70%,30%/0.6)] backdrop-blur-sm border-success/30">
+    <Card className="shadow-success bg-gradient-to-br from-[hsl(140,100%,15%)] to-[hsl(150,95%,25%)] backdrop-blur-sm border-green-500/40">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-white">
           <Award className="w-5 h-5" />

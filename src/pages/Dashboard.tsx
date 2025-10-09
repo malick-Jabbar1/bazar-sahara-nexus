@@ -159,10 +159,10 @@ export default function Dashboard() {
         <TopProducts />
 
         {/* Low Stock Alerts */}
-        <Card className="shadow-info bg-gradient-to-br from-[hsl(0,85%,25%/0.4)] to-[hsl(15,80%,30%/0.5)] backdrop-blur-sm border-destructive/30">
+        <Card className="shadow-info bg-gradient-to-br from-[hsl(0,100%,20%)] to-[hsl(10,95%,30%)] backdrop-blur-sm border-red-500/40">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-white">
-              <AlertTriangle className="w-5 h-5 text-warning" />
+              <AlertTriangle className="w-5 h-5 text-yellow-400" />
               Low Stock Alerts
             </CardTitle>
             <CardDescription className="text-white/80">
@@ -178,7 +178,7 @@ export default function Dashboard() {
       {/* Quick Actions & Recent Activity */}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Quick Actions */}
-        <Card className="shadow-elegant bg-gradient-to-br from-[hsl(262,85%,30%/0.5)] to-[hsl(280,80%,35%/0.6)] backdrop-blur-sm border-primary/30">
+        <Card className="shadow-elegant bg-gradient-to-br from-[hsl(25,100%,18%)] to-[hsl(35,95%,28%)] backdrop-blur-sm border-orange-500/40">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-white">
               <Activity className="w-5 h-5" />
@@ -230,7 +230,7 @@ export default function Dashboard() {
         </Card>
 
         {/* Recent Orders */}
-        <Card className="shadow-success bg-gradient-to-br from-[hsl(195,90%,25%/0.5)] to-[hsl(210,85%,30%/0.6)] backdrop-blur-sm border-info/30">
+        <Card className="shadow-success bg-gradient-to-br from-[hsl(45,100%,18%)] to-[hsl(55,95%,28%)] backdrop-blur-sm border-yellow-500/40">
           <CardHeader>
             <CardTitle className="text-white">Recent Orders</CardTitle>
             <CardDescription className="text-white/80">

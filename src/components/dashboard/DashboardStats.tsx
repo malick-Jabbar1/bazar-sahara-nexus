@@ -93,7 +93,7 @@ export function DashboardStats() {
         value={stats.totalCustomers}
         icon={<Users className="w-4 h-4" />}
         description="Registered customers"
-        className="shadow-info bg-gradient-to-br from-[hsl(195,90%,30%/0.6)] to-[hsl(210,85%,35%/0.7)] backdrop-blur-sm border-info/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
+        className="shadow-info bg-gradient-to-br from-[hsl(210,100%,15%)] to-[hsl(220,90%,25%)] backdrop-blur-sm border-blue-500/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
       />
 
       <StatCard
@@ -101,17 +101,17 @@ export function DashboardStats() {
         value={stats.totalProducts}
         icon={<Package className="w-4 h-4" />}
         description="In inventory"
-        className="shadow-elegant bg-gradient-to-br from-[hsl(262,85%,30%/0.6)] to-[hsl(280,80%,35%/0.7)] backdrop-blur-sm border-primary/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
+        className="shadow-elegant bg-gradient-to-br from-[hsl(140,100%,15%)] to-[hsl(150,90%,25%)] backdrop-blur-sm border-green-500/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
       />
 
       <StatCard
         title="Low Stock Items"
         value={stats.lowStockProducts}
-        icon={<TrendingUp className="w-4 h-4 text-warning" />}
+        icon={<TrendingUp className="w-4 h-4 text-yellow-400" />}
         description="Need restocking"
         className={cn(
-          "shadow-info bg-gradient-to-br from-[hsl(38,95%,30%/0.6)] to-[hsl(45,90%,35%/0.7)] backdrop-blur-sm text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white",
-          stats.lowStockProducts > 0 ? "border-warning/40" : "border-warning/20"
+          "shadow-info bg-gradient-to-br from-[hsl(45,100%,18%)] to-[hsl(55,95%,28%)] backdrop-blur-sm text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white",
+          stats.lowStockProducts > 0 ? "border-yellow-500/40" : "border-yellow-500/20"
         )}
       />
 
@@ -120,7 +120,7 @@ export function DashboardStats() {
         value={stats.totalOrders}
         icon={<ShoppingCart className="w-4 h-4" />}
         description="All time"
-        className="shadow-success bg-gradient-to-br from-[hsl(180,75%,25%/0.6)] to-[hsl(195,70%,30%/0.7)] backdrop-blur-sm border-accent/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
+        className="shadow-success bg-gradient-to-br from-[hsl(25,100%,18%)] to-[hsl(35,95%,28%)] backdrop-blur-sm border-orange-500/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
       />
 
       <StatCard
@@ -132,7 +132,7 @@ export function DashboardStats() {
         }}
         icon={<DollarSign className="w-4 h-4" />}
         description="This month's total"
-        className="shadow-success bg-gradient-to-br from-[hsl(145,75%,25%/0.6)] to-[hsl(160,70%,30%/0.7)] backdrop-blur-sm border-success/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
+        className="shadow-success bg-gradient-to-br from-[hsl(0,100%,20%)] to-[hsl(10,90%,30%)] backdrop-blur-sm border-red-500/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
       />
     </div>
   );

@@ -57,7 +57,7 @@ export function SalesTrendChart() {
   const avgRevenue = chartData.length > 0 ? totalRevenue / chartData.length : 0;
 
   return (
-    <Card className="shadow-elegant bg-gradient-to-br from-[hsl(300,80%,25%/0.5)] to-[hsl(320,75%,30%/0.6)] backdrop-blur-sm border-primary/30">
+    <Card className="shadow-elegant bg-gradient-to-br from-[hsl(210,100%,15%)] to-[hsl(220,95%,25%)] backdrop-blur-sm border-blue-500/40">
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
