@@ -8,6 +8,7 @@ import {
   Settings,
   Store,
   UserCircle,
+  RotateCcw,
 } from "lucide-react";
 
 import {
@@ -47,6 +48,11 @@ const menuItems = [
     title: "Customers",
     url: "/customers",
     icon: UserCircle,
+  },
+  {
+    title: "Returns",
+    url: "/returns",
+    icon: RotateCcw,
   },
   {
     title: "Reports",

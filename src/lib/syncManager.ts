@@ -44,6 +44,7 @@ class SyncManager {
     subscribeToWebSocket('PRODUCT_UPDATE', this.handleProductUpdate);
     subscribeToWebSocket('ORDER_UPDATE', this.handleOrderUpdate);
     subscribeToWebSocket('CUSTOMER_UPDATE', this.handleCustomerUpdate);
+    subscribeToWebSocket('RETURN_UPDATE', this.handleReturnUpdate);
     subscribeToWebSocket('DASHBOARD_REFRESH', this.handleDashboardRefresh);
 
     // Monitor connection status
@@ -115,6 +116,11 @@ class SyncManager {
   private handleCustomerUpdate = (message: WebSocketMessage) => {
     console.log('📥 Received customer update:', message.data);
     customerStorage.save(message.data);
+    this.notifySyncComplete();
+  };
+
+  private handleReturnUpdate = (message: WebSocketMessage) => {
+    console.log('📥 Received return update:', message.data);
     this.notifySyncComplete();
   };
 

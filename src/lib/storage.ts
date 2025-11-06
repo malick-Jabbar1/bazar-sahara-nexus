@@ -1,6 +1,6 @@
 // localStorage utilities with graceful migration support
 
-import { Supplier, SalesData, AppSettings, Product, Order, Customer } from '@/types';
+import { Supplier, SalesData, AppSettings, Product, Order, Customer, Return } from '@/types';
 
 const STORAGE_KEYS = {
   SUPPLIERS: 'bazar-sahara-suppliers',
@@ -8,6 +8,7 @@ const STORAGE_KEYS = {
   PRODUCTS: 'bazar-sahara-products',
   ORDERS: 'bazar-sahara-orders',
   CUSTOMERS: 'bazar-sahara-customers',
+  RETURNS: 'bazar-sahara-returns',
   SETTINGS: 'bazar-sahara-settings',
   VERSION: 'bazar-sahara-version',
 } as const;
@@ -366,6 +367,58 @@ export const settingsStorage = {
     const updated = { ...current, ...updates };
     settingsStorage.save(updated);
     return updated;
+  }
+};
+
+// Return storage functions
+export const returnStorage = {
+  getAll: (): Return[] => {
+    return storage.get(STORAGE_KEYS.RETURNS, []);
+  },
+
+  save: (returns: Return[]): boolean => {
+    return storage.set(STORAGE_KEYS.RETURNS, returns);
+  },
+
+  add: (returnData: Omit<Return, 'id' | 'returnNumber' | 'createdAt'>): Return => {
+    const returns = returnStorage.getAll();
+    const returnNumber = `RET-${Date.now().toString().slice(-6)}`;
+    const newReturn: Return = {
+      ...returnData,
+      id: generateId(),
+      returnNumber,
+      createdAt: new Date().toISOString(),
+    };
+    
+    returns.push(newReturn);
+    returnStorage.save(returns);
+    return newReturn;
+  },
+
+  update: (id: string, updates: Partial<Return>): Return | null => {
+    const returns = returnStorage.getAll();
+    const index = returns.findIndex(r => r.id === id);
+    
+    if (index === -1) return null;
+    
+    const updatedReturn = {
+      ...returns[index],
+      ...updates,
+    };
+    
+    returns[index] = updatedReturn;
+    returnStorage.save(returns);
+    return updatedReturn;
+  },
+
+  delete: (id: string): boolean => {
+    const returns = returnStorage.getAll();
+    const filtered = returns.filter(r => r.id !== id);
+    
+    if (filtered.length === returns.length) return false;
+    
+    returnStorage.save(filtered);
+    return true;
   }
 };
 

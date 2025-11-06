@@ -103,8 +103,33 @@ export interface Customer {
   updatedAt: string;
 }
 
+export interface Return {
+  id: string;
+  returnNumber: string;
+  orderId: string;
+  orderNumber: string;
+  customerId?: string;
+  customerName: string;
+  items: ReturnItem[];
+  reason: string;
+  refundAmount: number;
+  refundMethod: 'cash' | 'card' | 'bank' | 'store_credit';
+  status: 'pending' | 'approved' | 'rejected';
+  notes?: string;
+  createdAt: string;
+  processedBy?: string;
+}
+
+export interface ReturnItem {
+  productId: string;
+  productName: string;
+  quantity: number;
+  price: number;
+  total: number;
+}
+
 export interface WebSocketMessage {
-  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'PRODUCT_UPDATE' | 'ORDER_UPDATE' | 'CUSTOMER_UPDATE' | 'DASHBOARD_REFRESH';
+  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'PRODUCT_UPDATE' | 'ORDER_UPDATE' | 'CUSTOMER_UPDATE' | 'RETURN_UPDATE' | 'DASHBOARD_REFRESH';
   data: any;
   timestamp: string;
 }
