@@ -141,8 +141,33 @@ export interface StockAdjustment {
   createdBy: string;
 }
 
+export interface PurchaseOrder {
+  id: string;
+  poNumber: string;
+  supplierId: string;
+  supplierName: string;
+  items: PurchaseOrderItem[];
+  subtotal: number;
+  tax: number;
+  total: number;
+  status: 'draft' | 'sent' | 'confirmed' | 'received' | 'cancelled';
+  expectedDate?: string;
+  receivedDate?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PurchaseOrderItem {
+  productId: string;
+  productName: string;
+  quantity: number;
+  cost: number;
+  total: number;
+}
+
 export interface WebSocketMessage {
-  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'PRODUCT_UPDATE' | 'ORDER_UPDATE' | 'CUSTOMER_UPDATE' | 'RETURN_UPDATE' | 'STOCK_ADJUSTMENT_UPDATE' | 'DASHBOARD_REFRESH';
+  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'PRODUCT_UPDATE' | 'ORDER_UPDATE' | 'CUSTOMER_UPDATE' | 'RETURN_UPDATE' | 'STOCK_ADJUSTMENT_UPDATE' | 'PURCHASE_ORDER_UPDATE' | 'DASHBOARD_REFRESH';
   data: any;
   timestamp: string;
 }

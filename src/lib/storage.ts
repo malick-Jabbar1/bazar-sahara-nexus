@@ -1,6 +1,6 @@
 // localStorage utilities with graceful migration support
 
-import { Supplier, SalesData, AppSettings, Product, Order, Customer, Return, StockAdjustment } from '@/types';
+import { Supplier, SalesData, AppSettings, Product, Order, Customer, Return, StockAdjustment, PurchaseOrder } from '@/types';
 
 const STORAGE_KEYS = {
   SUPPLIERS: 'bazar-sahara-suppliers',
@@ -10,6 +10,7 @@ const STORAGE_KEYS = {
   CUSTOMERS: 'bazar-sahara-customers',
   RETURNS: 'bazar-sahara-returns',
   STOCK_ADJUSTMENTS: 'bazar-sahara-stock-adjustments',
+  PURCHASE_ORDERS: 'bazar-sahara-purchase-orders',
   SETTINGS: 'bazar-sahara-settings',
   VERSION: 'bazar-sahara-version',
 } as const;
@@ -458,6 +459,68 @@ export const adjustmentStorage = {
 
   getByProduct: (productId: string): StockAdjustment[] => {
     return adjustmentStorage.getAll().filter(a => a.productId === productId);
+  }
+};
+
+// Purchase order storage functions
+export const purchaseOrderStorage = {
+  getAll: (): PurchaseOrder[] => {
+    return storage.get(STORAGE_KEYS.PURCHASE_ORDERS, []);
+  },
+
+  save: (purchaseOrders: PurchaseOrder[]): boolean => {
+    return storage.set(STORAGE_KEYS.PURCHASE_ORDERS, purchaseOrders);
+  },
+
+  add: (purchaseOrder: Omit<PurchaseOrder, 'id' | 'poNumber' | 'createdAt' | 'updatedAt'>): PurchaseOrder => {
+    const purchaseOrders = purchaseOrderStorage.getAll();
+    const poNumber = `PO-${Date.now().toString().slice(-6)}`;
+    const newPurchaseOrder: PurchaseOrder = {
+      ...purchaseOrder,
+      id: generateId(),
+      poNumber,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    purchaseOrders.push(newPurchaseOrder);
+    purchaseOrderStorage.save(purchaseOrders);
+    return newPurchaseOrder;
+  },
+
+  update: (id: string, updates: Partial<PurchaseOrder>): PurchaseOrder | null => {
+    const purchaseOrders = purchaseOrderStorage.getAll();
+    const index = purchaseOrders.findIndex(po => po.id === id);
+
+    if (index === -1) return null;
+
+    const updatedPurchaseOrder = {
+      ...purchaseOrders[index],
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+
+    purchaseOrders[index] = updatedPurchaseOrder;
+    purchaseOrderStorage.save(purchaseOrders);
+    return updatedPurchaseOrder;
+  },
+
+  delete: (id: string): boolean => {
+    const purchaseOrders = purchaseOrderStorage.getAll();
+    const filtered = purchaseOrders.filter(po => po.id !== id);
+
+    if (filtered.length === purchaseOrders.length) return false;
+
+    purchaseOrderStorage.save(filtered);
+    return true;
+  },
+
+  getById: (id: string): PurchaseOrder | undefined => {
+    return purchaseOrderStorage.getAll().find(po => po.id === id);
+  },
+
+  getBySupplier: (supplierId: string): PurchaseOrder[] => {
+    return purchaseOrderStorage.getAll().filter(po => po.supplierId === supplierId);
   }
 };
 

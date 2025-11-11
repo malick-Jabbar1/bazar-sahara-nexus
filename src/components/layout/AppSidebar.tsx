@@ -10,6 +10,7 @@ import {
   UserCircle,
   RotateCcw,
   ClipboardList,
+  FileText,
 } from "lucide-react";
 
 import {
@@ -59,6 +60,11 @@ const menuItems = [
     title: "Stock Adjustments",
     url: "/stock-adjustments",
     icon: ClipboardList,
+  },
+  {
+    title: "Purchase Orders",
+    url: "/purchase-orders",
+    icon: FileText,
   },
   {
     title: "Reports",
