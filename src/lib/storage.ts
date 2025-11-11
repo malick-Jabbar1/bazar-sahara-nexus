@@ -1,6 +1,6 @@
 // localStorage utilities with graceful migration support
 
-import { Supplier, SalesData, AppSettings, Product, Order, Customer, Return } from '@/types';
+import { Supplier, SalesData, AppSettings, Product, Order, Customer, Return, StockAdjustment } from '@/types';
 
 const STORAGE_KEYS = {
   SUPPLIERS: 'bazar-sahara-suppliers',
@@ -9,6 +9,7 @@ const STORAGE_KEYS = {
   ORDERS: 'bazar-sahara-orders',
   CUSTOMERS: 'bazar-sahara-customers',
   RETURNS: 'bazar-sahara-returns',
+  STOCK_ADJUSTMENTS: 'bazar-sahara-stock-adjustments',
   SETTINGS: 'bazar-sahara-settings',
   VERSION: 'bazar-sahara-version',
 } as const;
@@ -234,6 +235,10 @@ export const productStorage = {
     if (!product) return null;
     
     return productStorage.update(id, { stock: Math.max(0, product.stock + quantity) });
+  },
+
+  getById: (id: string): Product | undefined => {
+    return productStorage.getAll().find(p => p.id === id);
   }
 };
 
@@ -419,6 +424,40 @@ export const returnStorage = {
     
     returnStorage.save(filtered);
     return true;
+  }
+};
+
+// Stock adjustment storage functions
+export const adjustmentStorage = {
+  getAll: (): StockAdjustment[] => {
+    return storage.get(STORAGE_KEYS.STOCK_ADJUSTMENTS, []);
+  },
+
+  save: (adjustments: StockAdjustment[]): boolean => {
+    return storage.set(STORAGE_KEYS.STOCK_ADJUSTMENTS, adjustments);
+  },
+
+  add: (adjustment: Omit<StockAdjustment, 'id' | 'adjustmentNumber' | 'createdAt'>): StockAdjustment => {
+    const adjustments = adjustmentStorage.getAll();
+    const adjustmentNumber = `ADJ-${Date.now().toString().slice(-6)}`;
+    const newAdjustment: StockAdjustment = {
+      ...adjustment,
+      id: generateId(),
+      adjustmentNumber,
+      createdAt: new Date().toISOString(),
+    };
+
+    adjustments.push(newAdjustment);
+    adjustmentStorage.save(adjustments);
+    return newAdjustment;
+  },
+
+  getById: (id: string): StockAdjustment | undefined => {
+    return adjustmentStorage.getAll().find(a => a.id === id);
+  },
+
+  getByProduct: (productId: string): StockAdjustment[] => {
+    return adjustmentStorage.getAll().filter(a => a.productId === productId);
   }
 };
 

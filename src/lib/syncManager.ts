@@ -11,7 +11,8 @@ import {
   productStorage,
   orderStorage,
   customerStorage,
-  settingsStorage
+  settingsStorage,
+  adjustmentStorage
 } from './storage';
 import type { WebSocketMessage } from '@/types';
 
@@ -45,6 +46,7 @@ class SyncManager {
     subscribeToWebSocket('ORDER_UPDATE', this.handleOrderUpdate);
     subscribeToWebSocket('CUSTOMER_UPDATE', this.handleCustomerUpdate);
     subscribeToWebSocket('RETURN_UPDATE', this.handleReturnUpdate);
+    subscribeToWebSocket('STOCK_ADJUSTMENT_UPDATE', this.handleStockAdjustmentUpdate);
     subscribeToWebSocket('DASHBOARD_REFRESH', this.handleDashboardRefresh);
 
     // Monitor connection status
@@ -124,6 +126,12 @@ class SyncManager {
     this.notifySyncComplete();
   };
 
+  private handleStockAdjustmentUpdate = (message: WebSocketMessage) => {
+    console.log('📥 Received stock adjustment update:', message.data);
+    adjustmentStorage.save(message.data);
+    this.notifySyncComplete();
+  };
+
   private handleDashboardRefresh = () => {
     console.log('📥 Dashboard refresh requested');
     this.notifySyncComplete();
@@ -168,6 +176,11 @@ class SyncManager {
   public syncCustomers() {
     const customers = customerStorage.getAll();
     this.broadcastChange('CUSTOMER_UPDATE', customers);
+  }
+
+  public syncStockAdjustments() {
+    const adjustments = adjustmentStorage.getAll();
+    this.broadcastChange('STOCK_ADJUSTMENT_UPDATE', adjustments);
   }
 
   public requestDashboardRefresh() {

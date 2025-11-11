@@ -128,8 +128,21 @@ export interface ReturnItem {
   total: number;
 }
 
+export interface StockAdjustment {
+  id: string;
+  adjustmentNumber: string;
+  productId: string;
+  productName: string;
+  type: 'increase' | 'decrease';
+  quantity: number;
+  reason: 'damaged' | 'theft' | 'loss' | 'found' | 'correction' | 'other';
+  notes?: string;
+  createdAt: string;
+  createdBy: string;
+}
+
 export interface WebSocketMessage {
-  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'PRODUCT_UPDATE' | 'ORDER_UPDATE' | 'CUSTOMER_UPDATE' | 'RETURN_UPDATE' | 'DASHBOARD_REFRESH';
+  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'PRODUCT_UPDATE' | 'ORDER_UPDATE' | 'CUSTOMER_UPDATE' | 'RETURN_UPDATE' | 'STOCK_ADJUSTMENT_UPDATE' | 'DASHBOARD_REFRESH';
   data: any;
   timestamp: string;
 }
