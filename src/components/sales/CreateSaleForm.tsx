@@ -14,12 +14,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Plus, Minus, X, ShoppingCart, User, Printer } from "lucide-react";
+import { Plus, Minus, X, ShoppingCart, User, Printer, CreditCard } from "lucide-react";
 import { useState, useEffect } from "react";
-import { Product, Order, OrderItem, Customer } from "@/types";
+import { Product, Order, OrderItem, Customer, PaymentSplit } from "@/types";
 import { productStorage, orderStorage, customerStorage, settingsStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 import { PrintReceipt } from "./PrintReceipt";
+import { SplitPaymentDialog } from "./SplitPaymentDialog";
 import { syncManager } from "@/lib/syncManager";
 
 interface CreateSaleFormProps {
@@ -44,6 +45,9 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
   const [notes, setNotes] = useState('');
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
+  const [isSplitPaymentOpen, setIsSplitPaymentOpen] = useState(false);
+  const [paymentSplits, setPaymentSplits] = useState<PaymentSplit[]>([]);
+  const [useSplitPayment, setUseSplitPayment] = useState(false);
   
   const settings = settingsStorage.get();
   const taxRate = settings.taxRate / 100;
@@ -63,6 +67,8 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
       setDiscount(0);
       setNotes('');
       setPaymentMethod('cash');
+      setUseSplitPayment(false);
+      setPaymentSplits([]);
     }
   }, [open]);
 
@@ -174,6 +180,16 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
       return;
     }
 
+    // Validate split payment if enabled
+    if (useSplitPayment && paymentSplits.length === 0) {
+      toast({
+        title: "Split Payment Required",
+        description: "Please configure split payment or disable it.",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       // Create the order
       const orderData = {
@@ -188,7 +204,8 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
         total,
         status: 'confirmed' as const,
         paymentStatus: 'paid' as const,
-        paymentMethod,
+        paymentMethod: useSplitPayment ? 'cash' : paymentMethod, // Use primary method for single payment
+        paymentSplits: useSplitPayment ? paymentSplits : undefined,
         notes: notes || undefined,
       };
 
@@ -428,20 +445,45 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
                     </div>
                     <div>
                       <Label>Payment Method</Label>
-                      <Select value={paymentMethod} onValueChange={(value) => setPaymentMethod(value as typeof paymentMethod)}>
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="cash">Cash</SelectItem>
-                          <SelectItem value="card">Card</SelectItem>
-                          <SelectItem value="bank">Bank Transfer</SelectItem>
-                          <SelectItem value="mobile">Mobile Payment</SelectItem>
-                          <SelectItem value="credit">Credit</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      {!useSplitPayment ? (
+                        <Select value={paymentMethod} onValueChange={(value) => setPaymentMethod(value as typeof paymentMethod)} disabled={useSplitPayment}>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="cash">Cash</SelectItem>
+                            <SelectItem value="card">Card</SelectItem>
+                            <SelectItem value="bank">Bank Transfer</SelectItem>
+                            <SelectItem value="mobile">Mobile Payment</SelectItem>
+                            <SelectItem value="credit">Credit</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          onClick={() => setIsSplitPaymentOpen(true)}
+                          className="w-full justify-start"
+                        >
+                          <CreditCard className="h-4 w-4 mr-2" />
+                          {paymentSplits.length > 0 ? `${paymentSplits.length} Methods` : 'Configure Split'}
+                        </Button>
+                      )}
                     </div>
                   </div>
+
+                  <Button
+                    variant={useSplitPayment ? "default" : "outline"}
+                    onClick={() => {
+                      setUseSplitPayment(!useSplitPayment);
+                      if (useSplitPayment) {
+                        setPaymentSplits([]);
+                      }
+                    }}
+                    className="w-full"
+                  >
+                    <CreditCard className="h-4 w-4 mr-2" />
+                    {useSplitPayment ? 'Use Single Payment' : 'Use Split Payment'}
+                  </Button>
 
                   <div>
                     <Label>Notes</Label>
@@ -503,6 +545,20 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
           order={createdOrder}
         />
       )}
+
+      <SplitPaymentDialog
+        open={isSplitPaymentOpen}
+        onOpenChange={setIsSplitPaymentOpen}
+        totalAmount={total}
+        currency={settings.currency}
+        onConfirm={(splits) => {
+          setPaymentSplits(splits);
+          toast({
+            title: 'Split Payment Configured',
+            description: `Payment split across ${splits.length} methods`,
+          });
+        }}
+      />
     </Dialog>
   );
 }

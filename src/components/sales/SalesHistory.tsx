@@ -546,9 +546,30 @@ export function SalesHistory() {
                       <div className="flex justify-between items-center pt-2">
                         <span className="text-muted-foreground">Payment Method:</span>
                         <Badge variant={getPaymentBadgeVariant(selectedOrder.paymentMethod)}>
-                          {selectedOrder.paymentMethod}
+                          {selectedOrder.paymentSplits && selectedOrder.paymentSplits.length > 1 
+                            ? `Split (${selectedOrder.paymentSplits.length} methods)` 
+                            : selectedOrder.paymentMethod}
                         </Badge>
                       </div>
+                      
+                      {/* Split Payment Details */}
+                      {selectedOrder.paymentSplits && selectedOrder.paymentSplits.length > 0 && (
+                        <div className="space-y-2 pt-2 border-t">
+                          <span className="text-sm font-medium">Payment Breakdown:</span>
+                          {selectedOrder.paymentSplits.map((split, idx) => (
+                            <div key={split.id} className="flex justify-between items-center text-sm pl-4">
+                              <div className="flex flex-col">
+                                <span className="text-muted-foreground capitalize">{split.method}</span>
+                                {split.reference && (
+                                  <span className="text-xs text-muted-foreground">Ref: {split.reference}</span>
+                                )}
+                              </div>
+                              <span className="font-medium">{formatCurrency(split.amount)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
                       <div className="flex justify-between items-center">
                         <span className="text-muted-foreground">Status:</span>
                         <Badge variant={getStatusBadgeVariant(selectedOrder.status)}>
