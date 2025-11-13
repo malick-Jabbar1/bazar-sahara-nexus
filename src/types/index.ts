@@ -166,8 +166,26 @@ export interface PurchaseOrderItem {
   total: number;
 }
 
+export interface Expense {
+  id: string;
+  expenseNumber: string;
+  category: 'rent' | 'utilities' | 'salaries' | 'supplies' | 'marketing' | 'transport' | 'maintenance' | 'taxes' | 'other';
+  amount: number;
+  currency: string;
+  description: string;
+  supplierId?: string;
+  supplierName?: string;
+  paymentMethod: 'cash' | 'bank' | 'card' | 'credit';
+  status: 'paid' | 'pending' | 'approved';
+  receiptUrl?: string;
+  notes?: string;
+  date: string;
+  createdAt: string;
+  createdBy?: string;
+}
+
 export interface WebSocketMessage {
-  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'PRODUCT_UPDATE' | 'ORDER_UPDATE' | 'CUSTOMER_UPDATE' | 'RETURN_UPDATE' | 'STOCK_ADJUSTMENT_UPDATE' | 'PURCHASE_ORDER_UPDATE' | 'DASHBOARD_REFRESH';
+  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'PRODUCT_UPDATE' | 'ORDER_UPDATE' | 'CUSTOMER_UPDATE' | 'RETURN_UPDATE' | 'STOCK_ADJUSTMENT_UPDATE' | 'PURCHASE_ORDER_UPDATE' | 'EXPENSE_UPDATE' | 'DASHBOARD_REFRESH';
   data: any;
   timestamp: string;
 }
