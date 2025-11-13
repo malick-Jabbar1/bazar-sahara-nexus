@@ -51,6 +51,13 @@ export interface Product {
   updatedAt: string;
 }
 
+export interface PaymentSplit {
+  id: string;
+  method: 'cash' | 'card' | 'bank' | 'mobile' | 'credit';
+  amount: number;
+  reference?: string;
+}
+
 export interface Order {
   id: string;
   orderNumber: string;
@@ -66,6 +73,7 @@ export interface Order {
   status: 'draft' | 'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
   paymentStatus: 'pending' | 'paid' | 'partial' | 'refunded';
   paymentMethod: 'cash' | 'card' | 'bank' | 'mobile' | 'credit';
+  paymentSplits?: PaymentSplit[];
   notes?: string;
   createdAt: string;
   updatedAt: string;
