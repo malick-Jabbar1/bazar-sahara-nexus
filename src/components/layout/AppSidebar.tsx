@@ -11,6 +11,7 @@ import {
   RotateCcw,
   ClipboardList,
   FileText,
+  Receipt,
 } from "lucide-react";
 
 import {
@@ -65,6 +66,11 @@ const menuItems = [
     title: "Purchase Orders",
     url: "/purchase-orders",
     icon: FileText,
+  },
+  {
+    title: "Expenses",
+    url: "/expenses",
+    icon: Receipt,
   },
   {
     title: "Reports",

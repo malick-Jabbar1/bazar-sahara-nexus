@@ -1,6 +1,6 @@
 // localStorage utilities with graceful migration support
 
-import { Supplier, SalesData, AppSettings, Product, Order, Customer, Return, StockAdjustment, PurchaseOrder } from '@/types';
+import { Supplier, SalesData, AppSettings, Product, Order, Customer, Return, StockAdjustment, PurchaseOrder, Expense } from '@/types';
 
 const STORAGE_KEYS = {
   SUPPLIERS: 'bazar-sahara-suppliers',
@@ -11,6 +11,7 @@ const STORAGE_KEYS = {
   RETURNS: 'bazar-sahara-returns',
   STOCK_ADJUSTMENTS: 'bazar-sahara-stock-adjustments',
   PURCHASE_ORDERS: 'bazar-sahara-purchase-orders',
+  EXPENSES: 'bazar-sahara-expenses',
   SETTINGS: 'bazar-sahara-settings',
   VERSION: 'bazar-sahara-version',
 } as const;
@@ -521,6 +522,73 @@ export const purchaseOrderStorage = {
 
   getBySupplier: (supplierId: string): PurchaseOrder[] => {
     return purchaseOrderStorage.getAll().filter(po => po.supplierId === supplierId);
+  }
+};
+
+// Expense storage functions
+export const expenseStorage = {
+  getAll: (): Expense[] => {
+    return storage.get(STORAGE_KEYS.EXPENSES, []);
+  },
+
+  save: (expenses: Expense[]): boolean => {
+    return storage.set(STORAGE_KEYS.EXPENSES, expenses);
+  },
+
+  add: (expense: Omit<Expense, 'id' | 'expenseNumber' | 'createdAt'>): Expense => {
+    const expenses = expenseStorage.getAll();
+    const expenseNumber = `EXP-${Date.now().toString().slice(-6)}`;
+    const newExpense: Expense = {
+      ...expense,
+      id: generateId(),
+      expenseNumber,
+      createdAt: new Date().toISOString(),
+    };
+
+    expenses.push(newExpense);
+    expenseStorage.save(expenses);
+    return newExpense;
+  },
+
+  update: (id: string, updates: Partial<Expense>): Expense | null => {
+    const expenses = expenseStorage.getAll();
+    const index = expenses.findIndex(e => e.id === id);
+
+    if (index === -1) return null;
+
+    const updatedExpense = {
+      ...expenses[index],
+      ...updates,
+    };
+
+    expenses[index] = updatedExpense;
+    expenseStorage.save(expenses);
+    return updatedExpense;
+  },
+
+  delete: (id: string): boolean => {
+    const expenses = expenseStorage.getAll();
+    const filtered = expenses.filter(e => e.id !== id);
+
+    if (filtered.length === expenses.length) return false;
+
+    expenseStorage.save(filtered);
+    return true;
+  },
+
+  getById: (id: string): Expense | undefined => {
+    return expenseStorage.getAll().find(e => e.id === id);
+  },
+
+  getBySupplier: (supplierId: string): Expense[] => {
+    return expenseStorage.getAll().filter(e => e.supplierId === supplierId);
+  },
+
+  getByDateRange: (startDate: string, endDate: string): Expense[] => {
+    return expenseStorage.getAll().filter(e => {
+      const expenseDate = new Date(e.date);
+      return expenseDate >= new Date(startDate) && expenseDate <= new Date(endDate);
+    });
   }
 };
 
