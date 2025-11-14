@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Plus, Minus, X, ShoppingCart, User, Printer, CreditCard } from "lucide-react";
+import { Plus, Minus, X, ShoppingCart, User, Printer, CreditCard, ScanLine } from "lucide-react";
 import { useState, useEffect } from "react";
 import { Product, Order, OrderItem, Customer, PaymentSplit } from "@/types";
 import { productStorage, orderStorage, customerStorage, settingsStorage } from "@/lib/storage";
@@ -22,6 +22,7 @@ import { couponStorage } from "@/lib/couponStorage";
 import { useToast } from "@/hooks/use-toast";
 import { PrintReceipt } from "./PrintReceipt";
 import { SplitPaymentDialog } from "./SplitPaymentDialog";
+import { BarcodeScanner } from "@/components/barcode/BarcodeScanner";
 import { syncManager } from "@/lib/syncManager";
 
 interface CreateSaleFormProps {
@@ -51,6 +52,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
   const [isSplitPaymentOpen, setIsSplitPaymentOpen] = useState(false);
   const [paymentSplits, setPaymentSplits] = useState<PaymentSplit[]>([]);
   const [useSplitPayment, setUseSplitPayment] = useState(false);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
   
   const settings = settingsStorage.get();
   const taxRate = settings.taxRate / 100;
@@ -221,6 +223,24 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
     });
   };
 
+  const handleBarcodeScanned = (barcode: string) => {
+    const product = products.find(p => p.barcode === barcode);
+    
+    if (product) {
+      addProduct(product);
+      toast({
+        title: "Product Added",
+        description: `${product.name} added to cart`,
+      });
+    } else {
+      toast({
+        title: "Product Not Found",
+        description: `No product found with barcode: ${barcode}`,
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleCreateSale = () => {
     if (selectedProducts.length === 0) {
       toast({
@@ -340,7 +360,18 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
           <div className="space-y-4">
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-lg">Select Products</CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg">Select Products</CardTitle>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setIsScannerOpen(true)}
+                    className="gap-2"
+                  >
+                    <ScanLine className="h-4 w-4" />
+                    Scan Barcode
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="max-h-60 overflow-y-auto space-y-2">
@@ -654,6 +685,12 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
             description: `Payment split across ${splits.length} methods`,
           });
         }}
+      />
+
+      <BarcodeScanner
+        open={isScannerOpen}
+        onOpenChange={setIsScannerOpen}
+        onScan={handleBarcodeScanned}
       />
     </Dialog>
   );
