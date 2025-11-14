@@ -12,6 +12,7 @@ import {
   ClipboardList,
   FileText,
   Receipt,
+  Ticket,
 } from "lucide-react";
 
 import {
@@ -71,6 +72,11 @@ const menuItems = [
     title: "Expenses",
     url: "/expenses",
     icon: Receipt,
+  },
+  {
+    title: "Coupons",
+    url: "/coupons",
+    icon: Ticket,
   },
   {
     title: "Reports",
