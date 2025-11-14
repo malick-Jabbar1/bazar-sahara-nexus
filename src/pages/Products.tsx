@@ -7,6 +7,7 @@ import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { ProductsTable } from "@/components/products/ProductsTable";
 import { AddProductForm } from "@/components/products/AddProductForm";
+import { QuickBarcodeLookup } from "@/components/products/QuickBarcodeLookup";
 import { exportProducts, exportInventoryReport } from "@/lib/export";
 import { useToast } from "@/hooks/use-toast";
 
@@ -117,6 +118,8 @@ export default function Products() {
           </div>
         </CardContent>
       </Card>
+
+      <QuickBarcodeLookup />
 
       <ProductsTable products={filteredProducts} suppliers={suppliers} onProductUpdate={loadData} />
 
