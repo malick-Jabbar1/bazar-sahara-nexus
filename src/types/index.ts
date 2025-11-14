@@ -69,6 +69,7 @@ export interface Order {
   subtotal: number;
   tax: number;
   discount: number;
+  couponCode?: string;
   total: number;
   status: 'draft' | 'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
   paymentStatus: 'pending' | 'paid' | 'partial' | 'refunded';
@@ -209,6 +210,23 @@ export interface AppSettings {
   businessEmail?: string;
   receiptFooter?: string;
   lowStockThreshold: number;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  type: 'percentage' | 'fixed';
+  value: number;
+  minPurchase?: number;
+  maxDiscount?: number;
+  validFrom: string;
+  validUntil: string;
+  usageLimit?: number;
+  usedCount: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // Currency type is now exported from currencies.ts

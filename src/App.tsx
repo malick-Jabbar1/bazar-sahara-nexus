@@ -14,6 +14,7 @@ import Returns from "./pages/Returns";
 import StockAdjustments from "./pages/StockAdjustments";
 import PurchaseOrders from "./pages/PurchaseOrders";
 import Expenses from "./pages/Expenses";
+import Coupons from "./pages/Coupons";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import NotFound from "./pages/NotFound";
@@ -191,6 +192,7 @@ const App = () => (
               <Route path="/stock-adjustments" element={<StockAdjustments />} />
               <Route path="/purchase-orders" element={<PurchaseOrders />} />
               <Route path="/expenses" element={<Expenses />} />
+              <Route path="/coupons" element={<Coupons />} />
               <Route path="/reports" element={<Reports />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="*" element={<NotFound />} />

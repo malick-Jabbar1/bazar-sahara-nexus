@@ -18,6 +18,7 @@ import { Plus, Minus, X, ShoppingCart, User, Printer, CreditCard } from "lucide-
 import { useState, useEffect } from "react";
 import { Product, Order, OrderItem, Customer, PaymentSplit } from "@/types";
 import { productStorage, orderStorage, customerStorage, settingsStorage } from "@/lib/storage";
+import { couponStorage } from "@/lib/couponStorage";
 import { useToast } from "@/hooks/use-toast";
 import { PrintReceipt } from "./PrintReceipt";
 import { SplitPaymentDialog } from "./SplitPaymentDialog";
@@ -42,6 +43,8 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
   });
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'bank' | 'mobile' | 'credit'>('cash');
   const [discount, setDiscount] = useState(0);
+  const [couponCode, setCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
   const [notes, setNotes] = useState('');
   const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
@@ -65,6 +68,8 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
         customerPhone: '',
       });
       setDiscount(0);
+      setCouponCode('');
+      setAppliedCoupon(null);
       setNotes('');
       setPaymentMethod('cash');
       setUseSplitPayment(false);
@@ -158,7 +163,15 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
   };
 
   const subtotal = selectedProducts.reduce((sum, item) => sum + item.total, 0);
-  const discountAmount = (subtotal * discount) / 100;
+  
+  // Calculate discount from coupon or manual discount
+  let discountAmount = 0;
+  if (appliedCoupon) {
+    discountAmount = couponStorage.calculateDiscount(appliedCoupon, subtotal);
+  } else if (discount > 0) {
+    discountAmount = (subtotal * discount) / 100;
+  }
+  
   const taxableAmount = subtotal - discountAmount;
   const tax = taxableAmount * taxRate;
   const total = taxableAmount + tax;
@@ -168,6 +181,44 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
       style: 'currency',
       currency: settings.currency,
     }).format(amount);
+  };
+
+  const handleApplyCoupon = () => {
+    if (!couponCode.trim()) {
+      toast({
+        title: "Error",
+        description: "Please enter a coupon code",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const validation = couponStorage.validateCoupon(couponCode, subtotal);
+    
+    if (!validation.valid) {
+      toast({
+        title: "Invalid Coupon",
+        description: validation.error,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setAppliedCoupon(validation.coupon);
+    setDiscount(0); // Clear manual discount when applying coupon
+    toast({
+      title: "Coupon Applied",
+      description: `${validation.coupon?.code} has been applied successfully`,
+    });
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponCode('');
+    toast({
+      title: "Coupon Removed",
+      description: "The coupon has been removed from this order",
+    });
   };
 
   const handleCreateSale = () => {
@@ -201,15 +252,21 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
         subtotal,
         tax,
         discount: discountAmount,
+        couponCode: appliedCoupon?.code,
         total,
         status: 'confirmed' as const,
         paymentStatus: 'paid' as const,
-        paymentMethod: useSplitPayment ? 'cash' : paymentMethod, // Use primary method for single payment
+        paymentMethod: useSplitPayment ? 'cash' : paymentMethod,
         paymentSplits: useSplitPayment ? paymentSplits : undefined,
         notes: notes || undefined,
       };
 
       const order = orderStorage.add(orderData);
+
+      // Increment coupon usage if applied
+      if (appliedCoupon) {
+        couponStorage.incrementUsage(appliedCoupon.id);
+      }
 
       // Update product stock
       selectedProducts.forEach(item => {
@@ -432,16 +489,55 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
             {selectedProducts.length > 0 && (
               <Card>
                 <CardContent className="pt-6 space-y-4">
+                  {/* Coupon Code Section */}
+                  <div className="space-y-2">
+                    <Label>Coupon Code</Label>
+                    <div className="flex gap-2">
+                      <Input
+                        value={couponCode}
+                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                        placeholder="Enter coupon code"
+                        disabled={!!appliedCoupon}
+                      />
+                      {appliedCoupon ? (
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          onClick={handleRemoveCoupon}
+                        >
+                          Remove
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={handleApplyCoupon}
+                        >
+                          Apply
+                        </Button>
+                      )}
+                    </div>
+                    {appliedCoupon && (
+                      <div className="text-sm text-success">
+                        ✓ Coupon {appliedCoupon.code} applied: {appliedCoupon.type === 'percentage' ? `${appliedCoupon.value}%` : formatCurrency(appliedCoupon.value)} off
+                      </div>
+                    )}
+                  </div>
+
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <Label>Discount (%)</Label>
+                      <Label>Manual Discount (%)</Label>
                       <Input
                         type="number"
                         min="0"
                         max="100"
                         value={discount}
                         onChange={(e) => setDiscount(Math.max(0, Math.min(100, parseFloat(e.target.value) || 0)))}
+                        disabled={!!appliedCoupon}
                       />
+                      {appliedCoupon && (
+                        <p className="text-xs text-muted-foreground mt-1">Remove coupon to use manual discount</p>
+                      )}
                     </div>
                     <div>
                       <Label>Payment Method</Label>
