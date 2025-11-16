@@ -14,6 +14,7 @@ import {
   Receipt,
   Ticket,
   UserCog,
+  Bell,
 } from "lucide-react";
 
 import {
@@ -83,6 +84,11 @@ const menuItems = [
     title: "Employees",
     url: "/employees",
     icon: UserCog,
+  },
+  {
+    title: "Inventory Alerts",
+    url: "/inventory-alerts",
+    icon: Bell,
   },
   {
     title: "Reports",
