@@ -194,7 +194,7 @@ export interface Expense {
 }
 
 export interface WebSocketMessage {
-  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'PRODUCT_UPDATE' | 'ORDER_UPDATE' | 'CUSTOMER_UPDATE' | 'RETURN_UPDATE' | 'STOCK_ADJUSTMENT_UPDATE' | 'PURCHASE_ORDER_UPDATE' | 'EXPENSE_UPDATE' | 'DASHBOARD_REFRESH';
+  type: 'SALES_UPDATE' | 'SUPPLIER_UPDATE' | 'PRODUCT_UPDATE' | 'ORDER_UPDATE' | 'CUSTOMER_UPDATE' | 'RETURN_UPDATE' | 'STOCK_ADJUSTMENT_UPDATE' | 'PURCHASE_ORDER_UPDATE' | 'EXPENSE_UPDATE' | 'EMPLOYEE_UPDATE' | 'DASHBOARD_REFRESH';
   data: any;
   timestamp: string;
 }
@@ -225,6 +225,21 @@ export interface Coupon {
   usageLimit?: number;
   usedCount: number;
   isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Employee {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: 'admin' | 'manager' | 'cashier' | 'stock_keeper';
+  salary?: number;
+  hireDate: string;
+  status: 'active' | 'inactive';
+  address?: string;
+  emergencyContact?: string;
   createdAt: string;
   updatedAt: string;
 }
