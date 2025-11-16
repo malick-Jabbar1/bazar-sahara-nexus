@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { DashboardStats } from "@/components/dashboard/DashboardStats";
 import { SalesTrendChart } from "@/components/dashboard/SalesTrendChart";
 import { TopProducts } from "@/components/dashboard/TopProducts";
+import { InventoryAlertsWidget } from "@/components/dashboard/InventoryAlertsWidget";
 import { Plus, RefreshCw, Activity, TrendingUp, Package, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
@@ -45,49 +46,6 @@ function RecentOrders() {
             <Badge variant={order.status === 'delivered' ? 'default' : order.status === 'cancelled' ? 'destructive' : 'secondary'} className="text-xs">
               {order.status}
             </Badge>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function LowStockAlert() {
-  const [lowStockProducts, setLowStockProducts] = useState(
-    productStorage.getAll().filter(p => p.stock <= p.minStock).slice(0, 5)
-  );
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setLowStockProducts(productStorage.getAll().filter(p => p.stock <= p.minStock).slice(0, 5));
-    }, 5000);
-    return () => clearInterval(interval);
-  }, []);
-
-  if (lowStockProducts.length === 0) {
-    return (
-      <div className="text-center py-8 text-muted-foreground">
-        <Package className="w-8 h-8 mx-auto mb-2 opacity-50" />
-        <p className="text-sm">All products well stocked</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      {lowStockProducts.map((product) => (
-        <div key={product.id} className="flex items-center justify-between p-3 rounded-lg border border-warning/20 bg-warning/5 hover:bg-warning/10 transition-colors cursor-pointer" onClick={() => navigate('/products')}>
-          <div className="flex items-center gap-3">
-            <AlertTriangle className="w-4 h-4 text-warning" />
-            <div>
-              <p className="text-sm font-medium">{product.name}</p>
-              <p className="text-xs text-muted-foreground">SKU: {product.sku}</p>
-            </div>
-          </div>
-          <div className="text-right">
-            <p className="text-sm font-semibold">{product.stock} {product.unit}</p>
-            <p className="text-xs text-muted-foreground">Min: {product.minStock}</p>
           </div>
         </div>
       ))}
@@ -158,21 +116,8 @@ export default function Dashboard() {
         {/* Top Products */}
         <TopProducts />
 
-        {/* Low Stock Alerts */}
-        <Card className="shadow-info bg-gradient-to-br from-[hsl(0,100%,20%)] to-[hsl(10,95%,30%)] backdrop-blur-sm border-red-500/40">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-white">
-              <AlertTriangle className="w-5 h-5 text-yellow-400" />
-              Low Stock Alerts
-            </CardTitle>
-            <CardDescription className="text-white/80">
-              Products that need restocking
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <LowStockAlert />
-          </CardContent>
-        </Card>
+        {/* Inventory Alerts Widget */}
+        <InventoryAlertsWidget />
       </div>
 
       {/* Quick Actions & Recent Activity */}
