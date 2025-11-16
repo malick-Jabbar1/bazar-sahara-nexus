@@ -16,6 +16,7 @@ import {
   purchaseOrderStorage,
   expenseStorage
 } from './storage';
+import { employeeStorage } from './employeeStorage';
 import type { WebSocketMessage } from '@/types';
 
 type SyncCallback = () => void;
@@ -207,6 +208,11 @@ class SyncManager {
   public syncExpenses() {
     const expenses = expenseStorage.getAll();
     this.broadcastChange('EXPENSE_UPDATE', expenses);
+  }
+
+  public syncEmployees() {
+    const employees = employeeStorage.getAll();
+    this.broadcastChange('EMPLOYEE_UPDATE', employees);
   }
 
   public requestDashboardRefresh() {

@@ -13,6 +13,7 @@ import {
   FileText,
   Receipt,
   Ticket,
+  UserCog,
 } from "lucide-react";
 
 import {
@@ -77,6 +78,11 @@ const menuItems = [
     title: "Coupons",
     url: "/coupons",
     icon: Ticket,
+  },
+  {
+    title: "Employees",
+    url: "/employees",
+    icon: UserCog,
   },
   {
     title: "Reports",
