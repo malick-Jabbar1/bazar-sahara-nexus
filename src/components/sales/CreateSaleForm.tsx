@@ -19,6 +19,7 @@ import { useState, useEffect } from "react";
 import { Product, Order, OrderItem, Customer, PaymentSplit } from "@/types";
 import { productStorage, orderStorage, customerStorage, settingsStorage } from "@/lib/storage";
 import { couponStorage } from "@/lib/couponStorage";
+import { loyaltyStorage } from "@/lib/loyaltyStorage";
 import { useToast } from "@/hooks/use-toast";
 import { PrintReceipt } from "./PrintReceipt";
 import { SplitPaymentDialog } from "./SplitPaymentDialog";
@@ -301,6 +302,20 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
             totalOrders: customer.totalOrders + 1,
             totalSpent: customer.totalSpent + total,
           });
+          
+          // Award loyalty points
+          const pointsEarned = loyaltyStorage.calculatePointsForSale(total);
+          loyaltyStorage.addTransaction({
+            customerId: customer.id,
+            points: pointsEarned,
+            type: 'earned',
+            description: `Purchase - Order ${order.orderNumber}`,
+          });
+          
+          toast({
+            title: "Loyalty Points Earned",
+            description: `Customer earned ${pointsEarned} points!`,
+          });
         }
       }
 
@@ -455,6 +470,46 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
                 </div>
               </CardContent>
             </Card>
+            
+            {/* Loyalty Program Info */}
+            {customerInfo.customerId && (() => {
+              const customerLoyalty = loyaltyStorage.getCustomerLoyalty(customerInfo.customerId);
+              const currentTier = loyaltyStorage.getTierByPoints(customerLoyalty.totalPoints);
+              const pointsToEarn = loyaltyStorage.calculatePointsForSale(total);
+              
+              return (
+                <Card className="border-primary/20 bg-primary/5">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <Badge 
+                        variant="outline" 
+                        style={{ 
+                          borderColor: currentTier.color,
+                          color: currentTier.color 
+                        }}
+                      >
+                        {currentTier.name}
+                      </Badge>
+                      Loyalty Status
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Current Points:</span>
+                      <span className="font-semibold">{customerLoyalty.totalPoints}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Points to Earn:</span>
+                      <span className="font-semibold text-primary">+{pointsToEarn}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Discount:</span>
+                      <span className="font-semibold">{currentTier.discount}% off</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })()}
           </div>
 
           {/* Order Summary */}
@@ -644,6 +699,15 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
                       <span>Total:</span>
                       <span>{formatCurrency(total)}</span>
                     </div>
+                    {customerInfo.customerId && (() => {
+                      const pointsToEarn = loyaltyStorage.calculatePointsForSale(total);
+                      return (
+                        <div className="flex justify-between text-sm text-primary font-medium pt-2 border-t">
+                          <span>Loyalty Points to Earn:</span>
+                          <span>+{pointsToEarn} points</span>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </CardContent>
               </Card>
