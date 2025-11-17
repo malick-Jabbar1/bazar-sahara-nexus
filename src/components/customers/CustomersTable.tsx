@@ -16,6 +16,7 @@ import { customerStorage } from "@/lib/storage";
 import { Search, Edit, Trash2, Mail, Phone, MapPin } from "lucide-react";
 import { AddCustomerForm } from "./AddCustomerForm";
 import { DeleteCustomerDialog } from "./DeleteCustomerDialog";
+import { CustomerLoyaltyBadge } from "@/components/loyalty/CustomerLoyaltyBadge";
 
 export function CustomersTable() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -97,6 +98,7 @@ export function CustomersTable() {
                     <TableHead>Customer</TableHead>
                     <TableHead>Contact</TableHead>
                     <TableHead>Location</TableHead>
+                    <TableHead>Loyalty</TableHead>
                     <TableHead className="text-right">Orders</TableHead>
                     <TableHead className="text-right">Total Spent</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -144,6 +146,9 @@ export function CustomersTable() {
                         ) : (
                           <span className="text-muted-foreground text-sm">-</span>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <CustomerLoyaltyBadge customerId={customer.id} />
                       </TableCell>
                       <TableCell className="text-right">
                         <Badge variant="secondary">{customer.totalOrders}</Badge>
