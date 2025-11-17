@@ -244,5 +244,29 @@ export interface Employee {
   updatedAt: string;
 }
 
+export interface LoyaltyTier {
+  id: string;
+  name: string;
+  minPoints: number;
+  discount: number;
+  color: string;
+}
+
+export interface LoyaltyTransaction {
+  id: string;
+  customerId: string;
+  points: number;
+  type: 'earned' | 'redeemed';
+  description: string;
+  createdAt: string;
+}
+
+export interface CustomerLoyalty {
+  customerId: string;
+  totalPoints: number;
+  currentTier: string;
+  lifetimePoints: number;
+}
+
 // Currency type is now exported from currencies.ts
 export type Country = 'US' | 'GB' | 'DE' | 'FR' | 'JP' | 'AU' | 'CA' | 'CH' | 'CN' | 'IN' | 'BR' | 'PK' | 'Other';
