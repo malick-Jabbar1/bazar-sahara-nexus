@@ -54,9 +54,13 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
   const [paymentSplits, setPaymentSplits] = useState<PaymentSplit[]>([]);
   const [useSplitPayment, setUseSplitPayment] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const [pointsToRedeem, setPointsToRedeem] = useState(0);
   
   const settings = settingsStorage.get();
   const taxRate = settings.taxRate / 100;
+  
+  // Points to currency conversion: 100 points = $1
+  const POINTS_TO_CURRENCY_RATE = 100;
 
   useEffect(() => {
     if (open) {
@@ -77,6 +81,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
       setPaymentMethod('cash');
       setUseSplitPayment(false);
       setPaymentSplits([]);
+      setPointsToRedeem(0);
     }
   }, [open]);
 
@@ -175,7 +180,11 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
     discountAmount = (subtotal * discount) / 100;
   }
   
-  const taxableAmount = subtotal - discountAmount;
+  // Calculate discount from loyalty points redemption
+  const pointsDiscount = pointsToRedeem / POINTS_TO_CURRENCY_RATE;
+  const totalDiscount = discountAmount + pointsDiscount;
+  
+  const taxableAmount = subtotal - totalDiscount;
   const tax = taxableAmount * taxRate;
   const total = taxableAmount + tax;
 
@@ -222,6 +231,19 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
       title: "Coupon Removed",
       description: "The coupon has been removed from this order",
     });
+  };
+
+  const handlePointsRedemption = (points: number) => {
+    if (!customerInfo.customerId) return;
+    
+    const customerLoyalty = loyaltyStorage.getCustomerLoyalty(customerInfo.customerId);
+    const maxPoints = Math.min(
+      customerLoyalty.totalPoints,
+      Math.floor(subtotal * POINTS_TO_CURRENCY_RATE) // Can't redeem more than subtotal worth
+    );
+    
+    const validPoints = Math.max(0, Math.min(points, maxPoints));
+    setPointsToRedeem(validPoints);
   };
 
   const handleBarcodeScanned = (barcode: string) => {
@@ -272,7 +294,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
         items: selectedProducts,
         subtotal,
         tax,
-        discount: discountAmount,
+        discount: totalDiscount,
         couponCode: appliedCoupon?.code,
         total,
         status: 'confirmed' as const,
@@ -303,6 +325,16 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
             totalSpent: customer.totalSpent + total,
           });
           
+          // Redeem loyalty points if any
+          if (pointsToRedeem > 0) {
+            loyaltyStorage.addTransaction({
+              customerId: customer.id,
+              points: pointsToRedeem,
+              type: 'redeemed',
+              description: `Redeemed for Order ${order.orderNumber}`,
+            });
+          }
+          
           // Award loyalty points
           const pointsEarned = loyaltyStorage.calculatePointsForSale(total);
           loyaltyStorage.addTransaction({
@@ -312,10 +344,15 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
             description: `Purchase - Order ${order.orderNumber}`,
           });
           
-          toast({
-            title: "Loyalty Points Earned",
-            description: `Customer earned ${pointsEarned} points!`,
-          });
+          const netPoints = pointsEarned - pointsToRedeem;
+          if (netPoints !== 0) {
+            toast({
+              title: "Loyalty Points Updated",
+              description: pointsToRedeem > 0 
+                ? `Redeemed ${pointsToRedeem} points, earned ${pointsEarned} points (Net: ${netPoints > 0 ? '+' : ''}${netPoints})`
+                : `Customer earned ${pointsEarned} points!`,
+            });
+          }
         }
       }
 
@@ -476,6 +513,10 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
               const customerLoyalty = loyaltyStorage.getCustomerLoyalty(customerInfo.customerId);
               const currentTier = loyaltyStorage.getTierByPoints(customerLoyalty.totalPoints);
               const pointsToEarn = loyaltyStorage.calculatePointsForSale(total);
+              const maxRedeemablePoints = Math.min(
+                customerLoyalty.totalPoints,
+                Math.floor(subtotal * POINTS_TO_CURRENCY_RATE)
+              );
               
               return (
                 <Card className="border-primary/20 bg-primary/5">
@@ -493,17 +534,47 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
                       Loyalty Status
                     </CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-2">
+                  <CardContent className="space-y-3">
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Current Points:</span>
+                      <span className="text-muted-foreground">Available Points:</span>
                       <span className="font-semibold">{customerLoyalty.totalPoints}</span>
                     </div>
+                    
+                    {maxRedeemablePoints > 0 && (
+                      <div className="space-y-2">
+                        <Label className="text-sm">Redeem Points (100 pts = {formatCurrency(1)})</Label>
+                        <div className="flex gap-2">
+                          <Input
+                            type="number"
+                            min="0"
+                            max={maxRedeemablePoints}
+                            value={pointsToRedeem}
+                            onChange={(e) => handlePointsRedemption(parseInt(e.target.value) || 0)}
+                            placeholder="0"
+                            className="flex-1"
+                          />
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handlePointsRedemption(maxRedeemablePoints)}
+                          >
+                            Max
+                          </Button>
+                        </div>
+                        {pointsToRedeem > 0 && (
+                          <div className="text-xs text-success">
+                            ✓ Redeeming {pointsToRedeem} points = {formatCurrency(pointsToRedeem / POINTS_TO_CURRENCY_RATE)} discount
+                          </div>
+                        )}
+                      </div>
+                    )}
+                    
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Points to Earn:</span>
                       <span className="font-semibold text-primary">+{pointsToEarn}</span>
                     </div>
                     <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Discount:</span>
+                      <span className="text-muted-foreground">Tier Discount:</span>
                       <span className="font-semibold">{currentTier.discount}% off</span>
                     </div>
                   </CardContent>
@@ -688,6 +759,12 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
                       <div className="flex justify-between text-success">
                         <span>Discount ({discount}%):</span>
                         <span>-{formatCurrency(discountAmount)}</span>
+                      </div>
+                    )}
+                    {pointsToRedeem > 0 && (
+                      <div className="flex justify-between text-success">
+                        <span>Points Redeemed ({pointsToRedeem} pts):</span>
+                        <span>-{formatCurrency(pointsDiscount)}</span>
                       </div>
                     )}
                     <div className="flex justify-between">
