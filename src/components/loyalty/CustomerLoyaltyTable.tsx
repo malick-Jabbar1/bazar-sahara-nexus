@@ -4,9 +4,10 @@ import { Button } from "@/components/ui/button";
 import { CustomerLoyalty } from "@/types";
 import { customerStorage } from "@/lib/storage";
 import { loyaltyStorage } from "@/lib/loyaltyStorage";
-import { Gift } from "lucide-react";
+import { Gift, QrCode } from "lucide-react";
 import { useState } from "react";
 import { RedeemPointsDialog } from "./RedeemPointsDialog";
+import { CustomerQRCode } from "./CustomerQRCode";
 
 interface CustomerLoyaltyTableProps {
   customerLoyalties: CustomerLoyalty[];
@@ -17,6 +18,7 @@ export function CustomerLoyaltyTable({ customerLoyalties, onUpdate }: CustomerLo
   const customers = customerStorage.getAll();
   const tiers = loyaltyStorage.getTiers();
   const [selectedCustomer, setSelectedCustomer] = useState<string | null>(null);
+  const [qrCustomer, setQrCustomer] = useState<{ id: string; name: string } | null>(null);
 
   const getCustomerName = (customerId: string) => {
     const customer = customers.find(c => c.id === customerId);
@@ -81,15 +83,24 @@ export function CustomerLoyaltyTable({ customerLoyalties, onUpdate }: CustomerLo
                         <Badge variant="secondary">{tier?.discount}% off</Badge>
                       </TableCell>
                       <TableCell>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setSelectedCustomer(loyalty.customerId)}
-                          disabled={loyalty.totalPoints === 0}
-                        >
-                          <Gift className="h-4 w-4 mr-1" />
-                          Redeem
-                        </Button>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setQrCustomer({ id: loyalty.customerId, name: getCustomerName(loyalty.customerId) })}
+                          >
+                            <QrCode className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setSelectedCustomer(loyalty.customerId)}
+                            disabled={loyalty.totalPoints === 0}
+                          >
+                            <Gift className="h-4 w-4 mr-1" />
+                            Redeem
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   );
@@ -105,6 +116,15 @@ export function CustomerLoyaltyTable({ customerLoyalties, onUpdate }: CustomerLo
           open={!!selectedCustomer}
           onOpenChange={(open) => !open && setSelectedCustomer(null)}
           onSuccess={onUpdate}
+        />
+      )}
+
+      {qrCustomer && (
+        <CustomerQRCode
+          customerId={qrCustomer.id}
+          customerName={qrCustomer.name}
+          open={!!qrCustomer}
+          onOpenChange={(open) => !open && setQrCustomer(null)}
         />
       )}
     </>

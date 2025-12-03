@@ -268,5 +268,18 @@ export interface CustomerLoyalty {
   lifetimePoints: number;
 }
 
+export interface RedemptionRequest {
+  id: string;
+  customerId: string;
+  customerName: string;
+  pointsToRedeem: number;
+  currencyValue: number;
+  status: 'pending' | 'approved' | 'rejected';
+  notes?: string;
+  createdAt: string;
+  processedAt?: string;
+  processedBy?: string;
+}
+
 // Currency type is now exported from currencies.ts
 export type Country = 'US' | 'GB' | 'DE' | 'FR' | 'JP' | 'AU' | 'CA' | 'CH' | 'CN' | 'IN' | 'BR' | 'PK' | 'Other';
