@@ -20,6 +20,7 @@ import InventoryAlerts from "./pages/InventoryAlerts";
 import Loyalty from "./pages/Loyalty";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
+import CustomerPortal from "./pages/CustomerPortal";
 import NotFound from "./pages/NotFound";
 import { initializeStorage, supplierStorage, productStorage, customerStorage } from "./lib/storage";
 import { Supplier, Product, Customer } from "./types";
@@ -184,26 +185,34 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <AppLayout>
-            <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/suppliers" element={<Suppliers />} />
-              <Route path="/products" element={<Products />} />
-              <Route path="/sales" element={<Sales />} />
-              <Route path="/customers" element={<Customers />} />
-              <Route path="/returns" element={<Returns />} />
-              <Route path="/stock-adjustments" element={<StockAdjustments />} />
-              <Route path="/purchase-orders" element={<PurchaseOrders />} />
-              <Route path="/expenses" element={<Expenses />} />
-              <Route path="/coupons" element={<Coupons />} />
-              <Route path="/employees" element={<Employees />} />
-              <Route path="/inventory-alerts" element={<InventoryAlerts />} />
-              <Route path="/loyalty" element={<Loyalty />} />
-              <Route path="/reports" element={<Reports />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </AppLayout>
+          <Routes>
+            {/* Customer Portal - No AppLayout */}
+            <Route path="/portal/:customerId" element={<CustomerPortal />} />
+            
+            {/* Main App Routes */}
+            <Route path="/*" element={
+              <AppLayout>
+                <Routes>
+                  <Route path="/" element={<Dashboard />} />
+                  <Route path="/suppliers" element={<Suppliers />} />
+                  <Route path="/products" element={<Products />} />
+                  <Route path="/sales" element={<Sales />} />
+                  <Route path="/customers" element={<Customers />} />
+                  <Route path="/returns" element={<Returns />} />
+                  <Route path="/stock-adjustments" element={<StockAdjustments />} />
+                  <Route path="/purchase-orders" element={<PurchaseOrders />} />
+                  <Route path="/expenses" element={<Expenses />} />
+                  <Route path="/coupons" element={<Coupons />} />
+                  <Route path="/employees" element={<Employees />} />
+                  <Route path="/inventory-alerts" element={<InventoryAlerts />} />
+                  <Route path="/loyalty" element={<Loyalty />} />
+                  <Route path="/reports" element={<Reports />} />
+                  <Route path="/settings" element={<Settings />} />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </AppLayout>
+            } />
+          </Routes>
         </BrowserRouter>
       </TooltipProvider>
     </ThemeProvider>
