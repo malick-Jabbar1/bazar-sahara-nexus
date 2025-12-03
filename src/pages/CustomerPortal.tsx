@@ -1,11 +1,11 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Award, Gift, Receipt, History, ArrowLeft, Store } from "lucide-react";
+import { Award, Gift, Receipt, History, Store, Eye } from "lucide-react";
 import { customerStorage, orderStorage } from "@/lib/storage";
 import { loyaltyStorage } from "@/lib/loyaltyStorage";
 import { redemptionStorage } from "@/lib/redemptionStorage";
@@ -13,6 +13,7 @@ import { settingsStorage } from "@/lib/storage";
 import { Customer, Order, CustomerLoyalty, LoyaltyTier, LoyaltyTransaction, RedemptionRequest } from "@/types";
 import { format } from "date-fns";
 import { toast } from "sonner";
+import { DigitalReceipt } from "@/components/loyalty/DigitalReceipt";
 
 const POINTS_TO_CURRENCY_RATE = 100;
 
@@ -25,7 +26,9 @@ export default function CustomerPortal() {
   const [transactions, setTransactions] = useState<LoyaltyTransaction[]>([]);
   const [redemptions, setRedemptions] = useState<RedemptionRequest[]>([]);
   const [pointsToRedeem, setPointsToRedeem] = useState<string>("");
-  const [settings, setSettings] = useState(settingsStorage.get());
+  const [settings] = useState(settingsStorage.get());
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   useEffect(() => {
     if (customerId) {
@@ -318,8 +321,22 @@ export default function CustomerPortal() {
                             </Badge>
                           </div>
                         </div>
-                        <div className="text-sm text-muted-foreground">
-                          {order.items.length} item{order.items.length > 1 ? 's' : ''}
+                        <div className="flex justify-between items-center">
+                          <span className="text-sm text-muted-foreground">
+                            {order.items.length} item{order.items.length > 1 ? 's' : ''}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 text-purple-400 hover:text-purple-300 hover:bg-purple-500/10"
+                            onClick={() => {
+                              setSelectedOrder(order);
+                              setReceiptOpen(true);
+                            }}
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            View Receipt
+                          </Button>
                         </div>
                       </div>
                     ))}
@@ -357,6 +374,13 @@ export default function CustomerPortal() {
           </CardContent>
         </Card>
       </div>
+
+      <DigitalReceipt
+        order={selectedOrder}
+        settings={settings}
+        open={receiptOpen}
+        onOpenChange={setReceiptOpen}
+      />
     </div>
   );
 }
