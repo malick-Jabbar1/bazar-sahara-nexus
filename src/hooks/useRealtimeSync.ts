@@ -1,7 +1,7 @@
 import { useEffect, useCallback } from 'react';
 import { syncManager } from '@/lib/syncManager';
 
-type SyncType = 'sales' | 'suppliers' | 'products' | 'orders' | 'customers' | 'expenses' | 'dashboard' | 'employees';
+type SyncType = 'sales' | 'suppliers' | 'products' | 'orders' | 'customers' | 'expenses' | 'dashboard' | 'employees' | 'locations' | 'transfers';
 
 export const useRealtimeSync = (type: SyncType, onSync?: () => void) => {
   useEffect(() => {
@@ -38,6 +38,10 @@ export const useRealtimeSync = (type: SyncType, onSync?: () => void) => {
         break;
       case 'employees':
         syncManager.syncEmployees();
+        break;
+      case 'locations':
+      case 'transfers':
+        syncManager.requestDashboardRefresh();
         break;
     }
   }, [type]);
