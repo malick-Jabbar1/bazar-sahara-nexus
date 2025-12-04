@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { BarChart3, Users, Package, TrendingUp, Award, Receipt } from "lucide-react";
+import { BarChart3, Users, Package, TrendingUp, Award, Receipt, MapPin } from "lucide-react";
 import { SalesReports } from "./SalesReports";
 import { InventoryReport } from "./InventoryReport";
 import { CustomerReport } from "./CustomerReport";
 import { LoyaltyReport } from "./LoyaltyReport";
 import { ExpenseReport } from "./ExpenseReport";
+import { LocationReport } from "./LocationReport";
 
 export function AdvancedReports() {
   const [activeTab, setActiveTab] = useState("sales");
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-      <TabsList className="grid w-full grid-cols-2 lg:grid-cols-5 h-auto gap-2">
+      <TabsList className="grid w-full grid-cols-2 lg:grid-cols-6 h-auto gap-2">
         <TabsTrigger value="sales" className="gap-2 py-3">
           <BarChart3 className="h-4 w-4" />
           <span className="hidden sm:inline">Sales</span>
@@ -32,6 +33,10 @@ export function AdvancedReports() {
         <TabsTrigger value="expenses" className="gap-2 py-3">
           <Receipt className="h-4 w-4" />
           <span className="hidden sm:inline">Expenses</span>
+        </TabsTrigger>
+        <TabsTrigger value="locations" className="gap-2 py-3">
+          <MapPin className="h-4 w-4" />
+          <span className="hidden sm:inline">Locations</span>
         </TabsTrigger>
       </TabsList>
 
@@ -53,6 +58,10 @@ export function AdvancedReports() {
 
       <TabsContent value="expenses" className="space-y-4">
         <ExpenseReport />
+      </TabsContent>
+
+      <TabsContent value="locations" className="space-y-4">
+        <LocationReport />
       </TabsContent>
     </Tabs>
   );

@@ -16,6 +16,7 @@ import {
   UserCog,
   Bell,
   Award,
+  MapPin,
 } from "lucide-react";
 
 import {
@@ -95,6 +96,11 @@ const menuItems = [
     title: "Loyalty Program",
     url: "/loyalty",
     icon: Award,
+  },
+  {
+    title: "Locations",
+    url: "/locations",
+    icon: MapPin,
   },
   {
     title: "Reports",

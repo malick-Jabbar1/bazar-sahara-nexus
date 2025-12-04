@@ -281,5 +281,33 @@ export interface RedemptionRequest {
   processedBy?: string;
 }
 
+export interface Location {
+  id: string;
+  name: string;
+  address?: string;
+  phone?: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StockTransfer {
+  id: string;
+  transferNumber: string;
+  fromLocationId: string;
+  fromLocationName: string;
+  toLocationId: string;
+  toLocationName: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  status: 'pending' | 'approved' | 'rejected';
+  notes?: string;
+  requestedBy: string;
+  createdAt: string;
+  processedAt?: string;
+  processedBy?: string;
+}
+
 // Currency type is now exported from currencies.ts
 export type Country = 'US' | 'GB' | 'DE' | 'FR' | 'JP' | 'AU' | 'CA' | 'CH' | 'CN' | 'IN' | 'BR' | 'PK' | 'Other';

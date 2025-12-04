@@ -1,0 +1,166 @@
+import { useState, useEffect } from "react";
+import { StockTransfer } from "@/types";
+import { transferStorage } from "@/lib/locationStorage";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Search, ArrowRight, Check, X, Package } from "lucide-react";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import { sendWebSocketMessage } from "@/lib/websocket";
+
+interface TransferRequestsTableProps {
+  showAll?: boolean;
+}
+
+export function TransferRequestsTable({ showAll = false }: TransferRequestsTableProps) {
+  const [transfers, setTransfers] = useState<StockTransfer[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const loadTransfers = () => {
+    const allTransfers = transferStorage.getAll();
+    setTransfers(showAll ? allTransfers : allTransfers.filter(t => t.status === 'pending'));
+  };
+
+  useRealtimeSync("transfers", loadTransfers);
+
+  useEffect(() => {
+    loadTransfers();
+  }, [showAll]);
+
+  const filteredTransfers = transfers.filter(transfer =>
+    transfer.transferNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    transfer.productName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    transfer.fromLocationName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    transfer.toLocationName.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const handleApprove = (transfer: StockTransfer) => {
+    const result = transferStorage.approve(transfer.id, "Admin");
+    if (result) {
+      sendWebSocketMessage({
+        type: "DASHBOARD_REFRESH",
+        data: { entity: "transfers" },
+        timestamp: new Date().toISOString(),
+      });
+      toast.success(`Transfer ${transfer.transferNumber} approved`);
+      loadTransfers();
+    } else {
+      toast.error("Failed to approve transfer");
+    }
+  };
+
+  const handleReject = (transfer: StockTransfer) => {
+    const result = transferStorage.reject(transfer.id, "Admin");
+    if (result) {
+      sendWebSocketMessage({
+        type: "DASHBOARD_REFRESH",
+        data: { entity: "transfers" },
+        timestamp: new Date().toISOString(),
+      });
+      toast.success(`Transfer ${transfer.transferNumber} rejected`);
+      loadTransfers();
+    } else {
+      toast.error("Failed to reject transfer");
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'pending':
+        return <Badge variant="outline" className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">Pending</Badge>;
+      case 'approved':
+        return <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">Approved</Badge>;
+      case 'rejected':
+        return <Badge variant="outline" className="bg-red-500/10 text-red-500 border-red-500/20">Rejected</Badge>;
+      default:
+        return <Badge variant="secondary">{status}</Badge>;
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Search transfers..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="pl-10"
+        />
+      </div>
+
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Transfer #</TableHead>
+              <TableHead>Product</TableHead>
+              <TableHead>From → To</TableHead>
+              <TableHead>Quantity</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Requested</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredTransfers.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center py-8">
+                  <Package className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
+                  <p className="text-muted-foreground">No transfer requests found</p>
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredTransfers.map((transfer) => (
+                <TableRow key={transfer.id}>
+                  <TableCell className="font-mono text-sm">{transfer.transferNumber}</TableCell>
+                  <TableCell className="font-medium">{transfer.productName}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2 text-sm">
+                      <span>{transfer.fromLocationName}</span>
+                      <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                      <span>{transfer.toLocationName}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>{transfer.quantity}</TableCell>
+                  <TableCell>{getStatusBadge(transfer.status)}</TableCell>
+                  <TableCell>{format(new Date(transfer.createdAt), "dd/MM/yyyy HH:mm")}</TableCell>
+                  <TableCell className="text-right">
+                    {transfer.status === 'pending' && (
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-green-500 hover:text-green-600 hover:bg-green-500/10"
+                          onClick={() => handleApprove(transfer)}
+                        >
+                          <Check className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-red-500 hover:text-red-600 hover:bg-red-500/10"
+                          onClick={() => handleReject(transfer)}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
+                    {transfer.status !== 'pending' && transfer.processedBy && (
+                      <span className="text-xs text-muted-foreground">
+                        By {transfer.processedBy}
+                      </span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}
