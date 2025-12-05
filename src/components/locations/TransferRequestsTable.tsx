@@ -6,10 +6,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Search, ArrowRight, Check, X, Package } from "lucide-react";
+import { Search, ArrowRight, Check, X, Package, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import { sendWebSocketMessage } from "@/lib/websocket";
+import { supabase } from "@/integrations/supabase/client";
 
 interface TransferRequestsTableProps {
   showAll?: boolean;
@@ -18,6 +19,7 @@ interface TransferRequestsTableProps {
 export function TransferRequestsTable({ showAll = false }: TransferRequestsTableProps) {
   const [transfers, setTransfers] = useState<StockTransfer[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [processingId, setProcessingId] = useState<string | null>(null);
 
   const loadTransfers = () => {
     const allTransfers = transferStorage.getAll();
@@ -37,7 +39,33 @@ export function TransferRequestsTable({ showAll = false }: TransferRequestsTable
     transfer.toLocationName.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const handleApprove = (transfer: StockTransfer) => {
+  const sendNotification = async (transfer: StockTransfer, status: "approved" | "rejected") => {
+    try {
+      const { data, error } = await supabase.functions.invoke("send-transfer-notification", {
+        body: {
+          transferNumber: transfer.transferNumber,
+          productName: transfer.productName,
+          quantity: transfer.quantity,
+          fromLocation: transfer.fromLocationName,
+          toLocation: transfer.toLocationName,
+          status,
+          processedBy: "Admin",
+          recipientEmail: "manager@example.com", // In production, get from location or user settings
+        },
+      });
+
+      if (error) {
+        console.error("Notification error:", error);
+      } else {
+        console.log("Notification sent:", data);
+      }
+    } catch (err) {
+      console.error("Failed to send notification:", err);
+    }
+  };
+
+  const handleApprove = async (transfer: StockTransfer) => {
+    setProcessingId(transfer.id);
     const result = transferStorage.approve(transfer.id, "Admin");
     if (result) {
       sendWebSocketMessage({
@@ -45,14 +73,20 @@ export function TransferRequestsTable({ showAll = false }: TransferRequestsTable
         data: { entity: "transfers" },
         timestamp: new Date().toISOString(),
       });
+      
+      // Send notification asynchronously
+      sendNotification(transfer, "approved");
+      
       toast.success(`Transfer ${transfer.transferNumber} approved`);
       loadTransfers();
     } else {
       toast.error("Failed to approve transfer");
     }
+    setProcessingId(null);
   };
 
-  const handleReject = (transfer: StockTransfer) => {
+  const handleReject = async (transfer: StockTransfer) => {
+    setProcessingId(transfer.id);
     const result = transferStorage.reject(transfer.id, "Admin");
     if (result) {
       sendWebSocketMessage({
@@ -60,11 +94,16 @@ export function TransferRequestsTable({ showAll = false }: TransferRequestsTable
         data: { entity: "transfers" },
         timestamp: new Date().toISOString(),
       });
+      
+      // Send notification asynchronously
+      sendNotification(transfer, "rejected");
+      
       toast.success(`Transfer ${transfer.transferNumber} rejected`);
       loadTransfers();
     } else {
       toast.error("Failed to reject transfer");
     }
+    setProcessingId(null);
   };
 
   const getStatusBadge = (status: string) => {
@@ -136,16 +175,26 @@ export function TransferRequestsTable({ showAll = false }: TransferRequestsTable
                           size="icon"
                           className="text-green-500 hover:text-green-600 hover:bg-green-500/10"
                           onClick={() => handleApprove(transfer)}
+                          disabled={processingId === transfer.id}
                         >
-                          <Check className="h-4 w-4" />
+                          {processingId === transfer.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Check className="h-4 w-4" />
+                          )}
                         </Button>
                         <Button
                           variant="ghost"
                           size="icon"
                           className="text-red-500 hover:text-red-600 hover:bg-red-500/10"
                           onClick={() => handleReject(transfer)}
+                          disabled={processingId === transfer.id}
                         >
-                          <X className="h-4 w-4" />
+                          {processingId === transfer.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <X className="h-4 w-4" />
+                          )}
                         </Button>
                       </div>
                     )}
