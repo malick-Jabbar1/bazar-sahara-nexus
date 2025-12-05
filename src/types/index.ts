@@ -286,6 +286,7 @@ export interface Location {
   name: string;
   address?: string;
   phone?: string;
+  notificationEmail?: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
