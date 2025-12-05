@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { StockTransfer } from "@/types";
-import { transferStorage } from "@/lib/locationStorage";
+import { transferStorage, locationStorage } from "@/lib/locationStorage";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -41,23 +41,41 @@ export function TransferRequestsTable({ showAll = false }: TransferRequestsTable
 
   const sendNotification = async (transfer: StockTransfer, status: "approved" | "rejected") => {
     try {
-      const { data, error } = await supabase.functions.invoke("send-transfer-notification", {
-        body: {
-          transferNumber: transfer.transferNumber,
-          productName: transfer.productName,
-          quantity: transfer.quantity,
-          fromLocation: transfer.fromLocationName,
-          toLocation: transfer.toLocationName,
-          status,
-          processedBy: "Admin",
-          recipientEmail: "manager@example.com", // In production, get from location or user settings
-        },
-      });
+      // Get notification emails from both locations
+      const fromLocation = locationStorage.getById(transfer.fromLocationId);
+      const toLocation = locationStorage.getById(transfer.toLocationId);
+      
+      const recipients: string[] = [];
+      if (fromLocation?.notificationEmail) recipients.push(fromLocation.notificationEmail);
+      if (toLocation?.notificationEmail && toLocation.notificationEmail !== fromLocation?.notificationEmail) {
+        recipients.push(toLocation.notificationEmail);
+      }
 
-      if (error) {
-        console.error("Notification error:", error);
-      } else {
-        console.log("Notification sent:", data);
+      if (recipients.length === 0) {
+        console.log("No notification emails configured for locations");
+        return;
+      }
+
+      // Send notification to each recipient
+      for (const recipientEmail of recipients) {
+        const { data, error } = await supabase.functions.invoke("send-transfer-notification", {
+          body: {
+            transferNumber: transfer.transferNumber,
+            productName: transfer.productName,
+            quantity: transfer.quantity,
+            fromLocation: transfer.fromLocationName,
+            toLocation: transfer.toLocationName,
+            status,
+            processedBy: "Admin",
+            recipientEmail,
+          },
+        });
+
+        if (error) {
+          console.error("Notification error:", error);
+        } else {
+          console.log("Notification sent to:", recipientEmail, data);
+        }
       }
     } catch (err) {
       console.error("Failed to send notification:", err);

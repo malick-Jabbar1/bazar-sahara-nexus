@@ -15,6 +15,7 @@ const formSchema = z.object({
   name: z.string().min(1, "Name is required"),
   address: z.string().optional(),
   phone: z.string().optional(),
+  notificationEmail: z.string().email("Invalid email").optional().or(z.literal("")),
   isActive: z.boolean(),
 });
 
@@ -32,6 +33,7 @@ export function EditLocationForm({ location, onSuccess }: EditLocationFormProps)
       name: location.name,
       address: location.address || "",
       phone: location.phone || "",
+      notificationEmail: location.notificationEmail || "",
       isActive: location.isActive,
     },
   });
@@ -43,6 +45,7 @@ export function EditLocationForm({ location, onSuccess }: EditLocationFormProps)
         name: values.name,
         address: values.address || undefined,
         phone: values.phone || undefined,
+        notificationEmail: values.notificationEmail || undefined,
         isActive: values.isActive,
       });
 
@@ -102,6 +105,23 @@ export function EditLocationForm({ location, onSuccess }: EditLocationFormProps)
                 <Input placeholder="+1-555-0123" {...field} />
               </FormControl>
               <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="notificationEmail"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Notification Email</FormLabel>
+              <FormControl>
+                <Input placeholder="manager@example.com" type="email" {...field} />
+              </FormControl>
+              <FormMessage />
+              <p className="text-xs text-muted-foreground">
+                Receives transfer request notifications for this location
+              </p>
             </FormItem>
           )}
         />
