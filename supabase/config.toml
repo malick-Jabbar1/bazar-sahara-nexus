@@ -1,1 +1,4 @@
 project_id = "hytqibfznqxpbgeejqoi"
+
+[functions.send-transfer-notification]
+verify_jwt = false
