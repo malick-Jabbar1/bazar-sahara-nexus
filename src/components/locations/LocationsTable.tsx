@@ -68,6 +68,7 @@ export function LocationsTable() {
               <TableHead>Name</TableHead>
               <TableHead>Address</TableHead>
               <TableHead>Phone</TableHead>
+              <TableHead>Notification Email</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Created</TableHead>
               <TableHead className="text-right">Actions</TableHead>
@@ -76,7 +77,7 @@ export function LocationsTable() {
           <TableBody>
             {filteredLocations.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8">
+                <TableCell colSpan={7} className="text-center py-8">
                   <MapPin className="h-8 w-8 mx-auto text-muted-foreground mb-2" />
                   <p className="text-muted-foreground">No locations found</p>
                 </TableCell>
@@ -87,6 +88,11 @@ export function LocationsTable() {
                   <TableCell className="font-medium">{location.name}</TableCell>
                   <TableCell>{location.address || "-"}</TableCell>
                   <TableCell>{location.phone || "-"}</TableCell>
+                  <TableCell>
+                    <Badge variant={location.notificationEmail ? "default" : "outline"}>
+                      {location.notificationEmail ? "Configured" : "Not configured"}
+                    </Badge>
+                  </TableCell>
                   <TableCell>
                     <Badge
                       variant={location.isActive ? "default" : "secondary"}
