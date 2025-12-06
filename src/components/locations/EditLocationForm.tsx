@@ -16,6 +16,7 @@ const formSchema = z.object({
   address: z.string().optional(),
   phone: z.string().optional(),
   notificationEmail: z.string().email("Invalid email").optional().or(z.literal("")),
+  notificationPhone: z.string().optional(),
   isActive: z.boolean(),
 });
 
@@ -34,6 +35,7 @@ export function EditLocationForm({ location, onSuccess }: EditLocationFormProps)
       address: location.address || "",
       phone: location.phone || "",
       notificationEmail: location.notificationEmail || "",
+      notificationPhone: location.notificationPhone || "",
       isActive: location.isActive,
     },
   });
@@ -46,6 +48,7 @@ export function EditLocationForm({ location, onSuccess }: EditLocationFormProps)
         address: values.address || undefined,
         phone: values.phone || undefined,
         notificationEmail: values.notificationEmail || undefined,
+        notificationPhone: values.notificationPhone || undefined,
         isActive: values.isActive,
       });
 
@@ -120,7 +123,24 @@ export function EditLocationForm({ location, onSuccess }: EditLocationFormProps)
               </FormControl>
               <FormMessage />
               <p className="text-xs text-muted-foreground">
-                Receives transfer request notifications for this location
+                Receives email notifications for transfer requests
+              </p>
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="notificationPhone"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Notification Phone (SMS)</FormLabel>
+              <FormControl>
+                <Input placeholder="+1-555-0123" {...field} />
+              </FormControl>
+              <FormMessage />
+              <p className="text-xs text-muted-foreground">
+                Receives SMS notifications for transfer requests
               </p>
             </FormItem>
           )}

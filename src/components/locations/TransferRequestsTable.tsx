@@ -41,25 +41,33 @@ export function TransferRequestsTable({ showAll = false }: TransferRequestsTable
 
   const sendNotification = async (transfer: StockTransfer, status: "approved" | "rejected") => {
     try {
-      // Get notification emails from both locations
+      // Get notification details from both locations
       const fromLocation = locationStorage.getById(transfer.fromLocationId);
       const toLocation = locationStorage.getById(transfer.toLocationId);
       
-      const recipients: string[] = [];
-      if (fromLocation?.notificationEmail) recipients.push(fromLocation.notificationEmail);
+      const emailRecipients: string[] = [];
+      const phoneRecipients: string[] = [];
+      
+      if (fromLocation?.notificationEmail) emailRecipients.push(fromLocation.notificationEmail);
       if (toLocation?.notificationEmail && toLocation.notificationEmail !== fromLocation?.notificationEmail) {
-        recipients.push(toLocation.notificationEmail);
+        emailRecipients.push(toLocation.notificationEmail);
+      }
+      
+      if (fromLocation?.notificationPhone) phoneRecipients.push(fromLocation.notificationPhone);
+      if (toLocation?.notificationPhone && toLocation.notificationPhone !== fromLocation?.notificationPhone) {
+        phoneRecipients.push(toLocation.notificationPhone);
       }
 
-      if (recipients.length === 0) {
-        console.log("No notification emails configured for locations");
+      if (emailRecipients.length === 0 && phoneRecipients.length === 0) {
+        console.log("No notification contacts configured for locations");
         return;
       }
 
-      // Send notification to each recipient
-      for (const recipientEmail of recipients) {
+      // Send notification to each email recipient
+      for (const recipientEmail of emailRecipients) {
         const { data, error } = await supabase.functions.invoke("send-transfer-notification", {
           body: {
+            transferId: transfer.id,
             transferNumber: transfer.transferNumber,
             productName: transfer.productName,
             quantity: transfer.quantity,
@@ -72,9 +80,32 @@ export function TransferRequestsTable({ showAll = false }: TransferRequestsTable
         });
 
         if (error) {
-          console.error("Notification error:", error);
+          console.error("Email notification error:", error);
         } else {
-          console.log("Notification sent to:", recipientEmail, data);
+          console.log("Email notification sent to:", recipientEmail, data);
+        }
+      }
+
+      // Send SMS notification to each phone recipient
+      for (const recipientPhone of phoneRecipients) {
+        const { data, error } = await supabase.functions.invoke("send-transfer-notification", {
+          body: {
+            transferId: transfer.id,
+            transferNumber: transfer.transferNumber,
+            productName: transfer.productName,
+            quantity: transfer.quantity,
+            fromLocation: transfer.fromLocationName,
+            toLocation: transfer.toLocationName,
+            status,
+            processedBy: "Admin",
+            recipientPhone,
+          },
+        });
+
+        if (error) {
+          console.error("SMS notification error:", error);
+        } else {
+          console.log("SMS notification sent to:", recipientPhone, data);
         }
       }
     } catch (err) {

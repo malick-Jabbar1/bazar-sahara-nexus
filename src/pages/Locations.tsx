@@ -4,11 +4,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, ArrowLeftRight, Plus, Package } from "lucide-react";
+import { MapPin, ArrowLeftRight, Plus, Package, Bell } from "lucide-react";
 import { LocationsTable } from "@/components/locations/LocationsTable";
 import { AddLocationForm } from "@/components/locations/AddLocationForm";
 import { TransferRequestsTable } from "@/components/locations/TransferRequestsTable";
 import { CreateTransferForm } from "@/components/locations/CreateTransferForm";
+import { NotificationHistoryTable } from "@/components/locations/NotificationHistoryTable";
 import { locationStorage, transferStorage } from "@/lib/locationStorage";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
@@ -131,6 +132,10 @@ export default function Locations() {
             <Package className="h-4 w-4" />
             Transfer History
           </TabsTrigger>
+          <TabsTrigger value="notifications" className="gap-2">
+            <Bell className="h-4 w-4" />
+            Notifications
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="locations">
@@ -165,6 +170,18 @@ export default function Locations() {
             </CardHeader>
             <CardContent>
               <TransferRequestsTable showAll={true} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="notifications">
+          <Card>
+            <CardHeader>
+              <CardTitle>Notification History</CardTitle>
+              <CardDescription>Track all sent transfer notifications with delivery status</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <NotificationHistoryTable />
             </CardContent>
           </Card>
         </TabsContent>
