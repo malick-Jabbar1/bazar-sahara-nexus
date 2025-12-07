@@ -2,12 +2,13 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { Location } from "@/types";
+import { Location, NotificationPreference } from "@/types";
 import { locationStorage } from "@/lib/locationStorage";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { sendWebSocketMessage } from "@/lib/websocket";
 
@@ -17,6 +18,7 @@ const formSchema = z.object({
   phone: z.string().optional(),
   notificationEmail: z.string().email("Invalid email").optional().or(z.literal("")),
   notificationPhone: z.string().optional(),
+  notificationPreference: z.enum(["email", "sms", "both"]),
   isActive: z.boolean(),
 });
 
@@ -36,6 +38,7 @@ export function EditLocationForm({ location, onSuccess }: EditLocationFormProps)
       phone: location.phone || "",
       notificationEmail: location.notificationEmail || "",
       notificationPhone: location.notificationPhone || "",
+      notificationPreference: location.notificationPreference || "both",
       isActive: location.isActive,
     },
   });
@@ -49,6 +52,7 @@ export function EditLocationForm({ location, onSuccess }: EditLocationFormProps)
         phone: values.phone || undefined,
         notificationEmail: values.notificationEmail || undefined,
         notificationPhone: values.notificationPhone || undefined,
+        notificationPreference: values.notificationPreference as NotificationPreference,
         isActive: values.isActive,
       });
 
@@ -141,6 +145,32 @@ export function EditLocationForm({ location, onSuccess }: EditLocationFormProps)
               <FormMessage />
               <p className="text-xs text-muted-foreground">
                 Receives SMS notifications for transfer requests
+              </p>
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="notificationPreference"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Notification Preference</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select notification type" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="email">Email Only</SelectItem>
+                  <SelectItem value="sms">SMS Only</SelectItem>
+                  <SelectItem value="both">Both Email & SMS</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+              <p className="text-xs text-muted-foreground">
+                Choose how to receive transfer notifications
               </p>
             </FormItem>
           )}

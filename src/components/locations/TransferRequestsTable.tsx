@@ -45,26 +45,36 @@ export function TransferRequestsTable({ showAll = false }: TransferRequestsTable
       const fromLocation = locationStorage.getById(transfer.fromLocationId);
       const toLocation = locationStorage.getById(transfer.toLocationId);
       
-      const emailRecipients: string[] = [];
-      const phoneRecipients: string[] = [];
+      const emailRecipients: { email: string; preference: string }[] = [];
+      const phoneRecipients: { phone: string; preference: string }[] = [];
       
-      if (fromLocation?.notificationEmail) emailRecipients.push(fromLocation.notificationEmail);
-      if (toLocation?.notificationEmail && toLocation.notificationEmail !== fromLocation?.notificationEmail) {
-        emailRecipients.push(toLocation.notificationEmail);
+      // Check from location preferences
+      const fromPref = fromLocation?.notificationPreference || "both";
+      if (fromLocation?.notificationEmail && (fromPref === "email" || fromPref === "both")) {
+        emailRecipients.push({ email: fromLocation.notificationEmail, preference: fromPref });
+      }
+      if (fromLocation?.notificationPhone && (fromPref === "sms" || fromPref === "both")) {
+        phoneRecipients.push({ phone: fromLocation.notificationPhone, preference: fromPref });
       }
       
-      if (fromLocation?.notificationPhone) phoneRecipients.push(fromLocation.notificationPhone);
-      if (toLocation?.notificationPhone && toLocation.notificationPhone !== fromLocation?.notificationPhone) {
-        phoneRecipients.push(toLocation.notificationPhone);
+      // Check to location preferences
+      const toPref = toLocation?.notificationPreference || "both";
+      if (toLocation?.notificationEmail && (toPref === "email" || toPref === "both") && 
+          toLocation.notificationEmail !== fromLocation?.notificationEmail) {
+        emailRecipients.push({ email: toLocation.notificationEmail, preference: toPref });
+      }
+      if (toLocation?.notificationPhone && (toPref === "sms" || toPref === "both") && 
+          toLocation.notificationPhone !== fromLocation?.notificationPhone) {
+        phoneRecipients.push({ phone: toLocation.notificationPhone, preference: toPref });
       }
 
       if (emailRecipients.length === 0 && phoneRecipients.length === 0) {
-        console.log("No notification contacts configured for locations");
+        console.log("No notification contacts configured for locations based on preferences");
         return;
       }
 
       // Send notification to each email recipient
-      for (const recipientEmail of emailRecipients) {
+      for (const { email: recipientEmail } of emailRecipients) {
         const { data, error } = await supabase.functions.invoke("send-transfer-notification", {
           body: {
             transferId: transfer.id,
@@ -87,7 +97,7 @@ export function TransferRequestsTable({ showAll = false }: TransferRequestsTable
       }
 
       // Send SMS notification to each phone recipient
-      for (const recipientPhone of phoneRecipients) {
+      for (const { phone: recipientPhone } of phoneRecipients) {
         const { data, error } = await supabase.functions.invoke("send-transfer-notification", {
           body: {
             transferId: transfer.id,
