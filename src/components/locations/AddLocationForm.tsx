@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { sendWebSocketMessage } from "@/lib/websocket";
+import { NotificationPreference } from "@/types";
 
 const formSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -16,6 +18,7 @@ const formSchema = z.object({
   phone: z.string().optional(),
   notificationEmail: z.string().email("Invalid email").optional().or(z.literal("")),
   notificationPhone: z.string().optional(),
+  notificationPreference: z.enum(["email", "sms", "both"]),
   isActive: z.boolean(),
 });
 
@@ -34,6 +37,7 @@ export function AddLocationForm({ onSuccess }: AddLocationFormProps) {
       phone: "",
       notificationEmail: "",
       notificationPhone: "",
+      notificationPreference: "both" as NotificationPreference,
       isActive: true,
     },
   });
@@ -47,6 +51,7 @@ export function AddLocationForm({ onSuccess }: AddLocationFormProps) {
         phone: values.phone || undefined,
         notificationEmail: values.notificationEmail || undefined,
         notificationPhone: values.notificationPhone || undefined,
+        notificationPreference: values.notificationPreference as NotificationPreference,
         isActive: values.isActive,
       });
 
@@ -140,6 +145,32 @@ export function AddLocationForm({ onSuccess }: AddLocationFormProps) {
               <FormMessage />
               <p className="text-xs text-muted-foreground">
                 Receives SMS notifications for transfer requests
+              </p>
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="notificationPreference"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Notification Preference</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select notification type" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="email">Email Only</SelectItem>
+                  <SelectItem value="sms">SMS Only</SelectItem>
+                  <SelectItem value="both">Both Email & SMS</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+              <p className="text-xs text-muted-foreground">
+                Choose how to receive transfer notifications
               </p>
             </FormItem>
           )}

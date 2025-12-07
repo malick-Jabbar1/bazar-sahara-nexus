@@ -281,6 +281,8 @@ export interface RedemptionRequest {
   processedBy?: string;
 }
 
+export type NotificationPreference = 'email' | 'sms' | 'both';
+
 export interface Location {
   id: string;
   name: string;
@@ -288,6 +290,7 @@ export interface Location {
   phone?: string;
   notificationEmail?: string;
   notificationPhone?: string;
+  notificationPreference?: NotificationPreference;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
