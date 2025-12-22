@@ -42,7 +42,7 @@ export interface Product {
   barcode?: string;
   stock: number;
   minStock: number;
-  unit: 'piece' | 'kg' | 'liter' | 'meter' | 'box';
+  unit: 'piece' | 'kg' | 'liter' | 'meter' | 'box' | 'service';
   supplierId?: string;
   isActive: boolean;
   images?: string[];

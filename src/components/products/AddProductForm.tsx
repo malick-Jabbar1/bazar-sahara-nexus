@@ -33,7 +33,7 @@ const productSchema = z.object({
   barcode: z.string().optional(),
   stock: z.number().int().min(0, "Stock must be 0 or greater"),
   minStock: z.number().int().min(0, "Minimum stock must be 0 or greater"),
-  unit: z.enum(['piece', 'kg', 'liter', 'meter', 'box']),
+  unit: z.enum(['piece', 'kg', 'liter', 'meter', 'box', 'service']),
   supplierId: z.string().optional(),
   isActive: z.boolean(),
 });
@@ -53,11 +53,12 @@ const UNITS = [
   { value: 'liter', label: 'Liter' },
   { value: 'meter', label: 'Meter' },
   { value: 'box', label: 'Box' },
+  { value: 'service', label: 'Service' },
 ];
 
 const CATEGORIES = [
-  'Electronics', 'Clothing', 'Food & Beverage', 'Home & Garden', 'Books', 
-  'Sports', 'Beauty', 'Automotive', 'Office Supplies', 'Other'
+  'Services', 'Electronics', 'Clothing', 'Food & Beverage', 'Home & Garden', 'Books', 
+  'Sports', 'Beauty', 'Automotive', 'Office Supplies', 'Stationery', 'Other'
 ];
 
 export function AddProductForm({ open, onOpenChange, product, onProductSaved }: AddProductFormProps) {

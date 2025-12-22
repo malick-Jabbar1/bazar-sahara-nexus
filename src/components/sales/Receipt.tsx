@@ -137,8 +137,7 @@ export const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(({ order }, ref)
 
       {/* Footer */}
       <div className="text-center text-xs text-muted-foreground">
-        {settings.receiptFooter || 'Thank you for your business!'}
-        <p className="mt-2">Visit us again soon!</p>
+        {settings.receiptFooter || 'Thank you for visiting us get well soon!'}
       </div>
     </div>
   );
