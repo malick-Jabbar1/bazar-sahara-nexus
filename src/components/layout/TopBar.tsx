@@ -1,4 +1,4 @@
-import { Bell, Search, User, Wifi, WifiOff } from "lucide-react";
+import { Bell, Search, User, Wifi, WifiOff, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -12,11 +12,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { realtimeSyncManager } from "@/lib/realtimeSync";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 export function TopBar() {
   const [isOnline, setIsOnline] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
     const unsubscribe = realtimeSyncManager.onStatusChange((status) => {
@@ -24,6 +27,13 @@ export function TopBar() {
     });
     return () => { unsubscribe(); };
   }, []);
+
+  const handleSyncNow = () => {
+    setIsSyncing(true);
+    realtimeSyncManager.triggerManualSync();
+    toast.success("Sync initiated with all connected devices");
+    setTimeout(() => setIsSyncing(false), 1500);
+  };
 
   return (
     <header className="h-16 border-b bg-card flex items-center justify-between px-4 lg:px-6">
@@ -41,6 +51,24 @@ export function TopBar() {
       </div>
 
       <div className="flex items-center gap-3">
+        {/* Manual Sync Button */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button 
+              variant="ghost" 
+              size="icon" 
+              onClick={handleSyncNow}
+              disabled={!isOnline || isSyncing}
+              className="relative"
+            >
+              <RefreshCw className={`w-5 h-5 ${isSyncing ? 'animate-spin' : ''}`} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Sync Now</p>
+          </TooltipContent>
+        </Tooltip>
+
         {/* Connection Status */}
         <Badge 
           variant={isOnline ? "default" : "secondary"} 

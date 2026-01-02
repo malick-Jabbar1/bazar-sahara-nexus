@@ -53,6 +53,37 @@ interface SyncMessage {
   senderId: string;
 }
 
+// Conflict resolution: merge records by comparing updatedAt timestamps
+const mergeRecords = <T extends { id: string; updatedAt?: string }>(
+  local: T[],
+  remote: T[]
+): T[] => {
+  const merged = new Map<string, T>();
+  
+  // Add all local records
+  local.forEach(record => merged.set(record.id, record));
+  
+  // Merge remote records, keeping newer versions
+  remote.forEach(remoteRecord => {
+    const localRecord = merged.get(remoteRecord.id);
+    
+    if (!localRecord) {
+      // New record from remote
+      merged.set(remoteRecord.id, remoteRecord);
+    } else {
+      // Compare timestamps - keep the newer one
+      const localTime = new Date(localRecord.updatedAt || '1970-01-01').getTime();
+      const remoteTime = new Date(remoteRecord.updatedAt || '1970-01-01').getTime();
+      
+      if (remoteTime > localTime) {
+        merged.set(remoteRecord.id, remoteRecord);
+      }
+    }
+  });
+  
+  return Array.from(merged.values());
+};
+
 class RealtimeSyncManager {
   private channel: RealtimeChannel | null = null;
   private syncCallbacks = new Set<SyncCallback>();
@@ -178,62 +209,74 @@ class RealtimeSyncManager {
     switch (message.type) {
       case 'SALES_UPDATE':
         if (Array.isArray(message.data)) {
-          salesStorage.save(message.data);
+          const merged = mergeRecords(salesStorage.getAll(), message.data);
+          salesStorage.save(merged);
         }
         break;
       case 'SUPPLIER_UPDATE':
         if (Array.isArray(message.data)) {
-          supplierStorage.save(message.data);
+          const merged = mergeRecords(supplierStorage.getAll(), message.data);
+          supplierStorage.save(merged);
         }
         break;
       case 'PRODUCT_UPDATE':
         if (Array.isArray(message.data)) {
-          productStorage.save(message.data);
+          const merged = mergeRecords(productStorage.getAll(), message.data);
+          productStorage.save(merged);
         }
         break;
       case 'ORDER_UPDATE':
         if (Array.isArray(message.data)) {
-          orderStorage.save(message.data);
+          const merged = mergeRecords(orderStorage.getAll(), message.data);
+          orderStorage.save(merged);
         }
         break;
       case 'CUSTOMER_UPDATE':
         if (Array.isArray(message.data)) {
-          customerStorage.save(message.data);
+          const merged = mergeRecords(customerStorage.getAll(), message.data);
+          customerStorage.save(merged);
         }
         break;
       case 'RETURN_UPDATE':
         if (Array.isArray(message.data)) {
-          returnStorage.save(message.data);
+          const merged = mergeRecords(returnStorage.getAll(), message.data);
+          returnStorage.save(merged);
         }
         break;
       case 'STOCK_ADJUSTMENT_UPDATE':
         if (Array.isArray(message.data)) {
-          adjustmentStorage.save(message.data);
+          const merged = mergeRecords(adjustmentStorage.getAll(), message.data);
+          adjustmentStorage.save(merged);
         }
         break;
       case 'PURCHASE_ORDER_UPDATE':
         if (Array.isArray(message.data)) {
-          purchaseOrderStorage.save(message.data);
+          const merged = mergeRecords(purchaseOrderStorage.getAll(), message.data);
+          purchaseOrderStorage.save(merged);
         }
         break;
       case 'EXPENSE_UPDATE':
         if (Array.isArray(message.data)) {
-          expenseStorage.save(message.data);
+          const merged = mergeRecords(expenseStorage.getAll(), message.data);
+          expenseStorage.save(merged);
         }
         break;
       case 'EMPLOYEE_UPDATE':
         if (Array.isArray(message.data)) {
-          employeeStorage.save(message.data);
+          const merged = mergeRecords(employeeStorage.getAll(), message.data);
+          employeeStorage.save(merged);
         }
         break;
       case 'LOCATION_UPDATE':
         if (Array.isArray(message.data)) {
-          locationStorage.save(message.data);
+          const merged = mergeRecords(locationStorage.getAll(), message.data);
+          locationStorage.save(merged);
         }
         break;
       case 'TRANSFER_UPDATE':
         if (Array.isArray(message.data)) {
-          transferStorage.save(message.data);
+          const merged = mergeRecords(transferStorage.getAll(), message.data);
+          transferStorage.save(merged);
         }
         break;
       case 'COUPON_UPDATE':
@@ -320,21 +363,56 @@ class RealtimeSyncManager {
   }
 
   private applyFullSync(data: any) {
-    console.log('📦 Applying full sync data');
+    console.log('📦 Applying full sync data with conflict resolution');
     
-    if (data.sales?.length) salesStorage.save(data.sales);
-    if (data.suppliers?.length) supplierStorage.save(data.suppliers);
-    if (data.products?.length) productStorage.save(data.products);
-    if (data.orders?.length) orderStorage.save(data.orders);
-    if (data.customers?.length) customerStorage.save(data.customers);
-    if (data.returns?.length) returnStorage.save(data.returns);
-    if (data.adjustments?.length) adjustmentStorage.save(data.adjustments);
-    if (data.purchaseOrders?.length) purchaseOrderStorage.save(data.purchaseOrders);
-    if (data.expenses?.length) expenseStorage.save(data.expenses);
-    if (data.employees?.length) employeeStorage.save(data.employees);
-    if (data.locations?.length) locationStorage.save(data.locations);
-    if (data.transfers?.length) transferStorage.save(data.transfers);
+    // Merge with conflict resolution for each data type
+    if (data.sales?.length) {
+      salesStorage.save(mergeRecords(salesStorage.getAll(), data.sales));
+    }
+    if (data.suppliers?.length) {
+      supplierStorage.save(mergeRecords(supplierStorage.getAll(), data.suppliers));
+    }
+    if (data.products?.length) {
+      productStorage.save(mergeRecords(productStorage.getAll(), data.products));
+    }
+    if (data.orders?.length) {
+      orderStorage.save(mergeRecords(orderStorage.getAll(), data.orders));
+    }
+    if (data.customers?.length) {
+      customerStorage.save(mergeRecords(customerStorage.getAll(), data.customers));
+    }
+    if (data.returns?.length) {
+      returnStorage.save(mergeRecords(returnStorage.getAll(), data.returns));
+    }
+    if (data.adjustments?.length) {
+      adjustmentStorage.save(mergeRecords(adjustmentStorage.getAll(), data.adjustments));
+    }
+    if (data.purchaseOrders?.length) {
+      purchaseOrderStorage.save(mergeRecords(purchaseOrderStorage.getAll(), data.purchaseOrders));
+    }
+    if (data.expenses?.length) {
+      expenseStorage.save(mergeRecords(expenseStorage.getAll(), data.expenses));
+    }
+    if (data.employees?.length) {
+      employeeStorage.save(mergeRecords(employeeStorage.getAll(), data.employees));
+    }
+    if (data.locations?.length) {
+      locationStorage.save(mergeRecords(locationStorage.getAll(), data.locations));
+    }
+    if (data.transfers?.length) {
+      transferStorage.save(mergeRecords(transferStorage.getAll(), data.transfers));
+    }
     
+    this.notifySyncComplete();
+  }
+
+  // Manual sync trigger - broadcasts all data to other devices
+  public triggerManualSync() {
+    console.log('🔄 Manual sync triggered');
+    this.sendFullSync();
+    this.broadcast('FULL_SYNC_REQUEST', {});
+    this.status.lastSyncTime = new Date().toISOString();
+    this.notifyStatusChange();
     this.notifySyncComplete();
   }
 
