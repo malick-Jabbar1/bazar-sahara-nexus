@@ -12,19 +12,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
-import { websocketManager } from "@/lib/websocket";
+import { realtimeSyncManager } from "@/lib/realtimeSync";
 import { useEffect, useState } from "react";
 
 export function TopBar() {
-  const [isOnline, setIsOnline] = useState(websocketManager.isConnected());
+  const [isOnline, setIsOnline] = useState(false);
 
   useEffect(() => {
-    const checkConnection = () => {
-      setIsOnline(websocketManager.isConnected());
-    };
-
-    const interval = setInterval(checkConnection, 5000);
-    return () => clearInterval(interval);
+    const unsubscribe = realtimeSyncManager.onStatusChange((status) => {
+      setIsOnline(status.isOnline);
+    });
+    return () => { unsubscribe(); };
   }, []);
 
   return (

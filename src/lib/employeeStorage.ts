@@ -16,6 +16,16 @@ export const employeeStorage = {
     return getStorage();
   },
 
+  save: (employees: Employee[]): boolean => {
+    try {
+      saveStorage(employees);
+      return true;
+    } catch (error) {
+      console.error('Failed to save employees:', error);
+      return false;
+    }
+  },
+
   getById: (id: string): Employee | undefined => {
     const employees = getStorage();
     return employees.find((emp) => emp.id === id);

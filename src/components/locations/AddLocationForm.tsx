@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { sendWebSocketMessage } from "@/lib/websocket";
+import { realtimeSyncManager } from "@/lib/realtimeSync";
 import { NotificationPreference } from "@/types";
 
 const formSchema = z.object({
@@ -55,11 +55,7 @@ export function AddLocationForm({ onSuccess }: AddLocationFormProps) {
         isActive: values.isActive,
       });
 
-      sendWebSocketMessage({
-        type: "DASHBOARD_REFRESH",
-        data: { entity: "locations" },
-        timestamp: new Date().toISOString(),
-      });
+      realtimeSyncManager.syncLocations();
 
       toast.success("Location added successfully");
       form.reset();

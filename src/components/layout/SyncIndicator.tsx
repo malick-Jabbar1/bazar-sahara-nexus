@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Wifi, WifiOff, Clock } from 'lucide-react';
+import { Wifi, WifiOff, Clock, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { syncManager } from '@/lib/syncManager';
-import type { SyncStatus } from '@/lib/syncManager';
+import { realtimeSyncManager } from '@/lib/realtimeSync';
+import type { SyncStatus } from '@/lib/realtimeSync';
 
 export const SyncIndicator = () => {
-  const [status, setStatus] = useState<SyncStatus>(syncManager.getStatus());
+  const [status, setStatus] = useState<SyncStatus>(realtimeSyncManager.getStatus());
 
   useEffect(() => {
-    const unsubscribe = syncManager.onStatusChange(setStatus);
+    const unsubscribe = realtimeSyncManager.onStatusChange(setStatus);
     return () => {
       unsubscribe();
     };
@@ -35,7 +35,7 @@ export const SyncIndicator = () => {
           className="bg-success/10 text-success border-success/20 gap-1.5"
         >
           <Wifi className="h-3 w-3" />
-          <span className="text-xs font-medium">Live Sync Active</span>
+          <span className="text-xs font-medium">Live Sync</span>
         </Badge>
       ) : (
         <Badge 
@@ -43,7 +43,17 @@ export const SyncIndicator = () => {
           className="bg-destructive/10 text-destructive border-destructive/20 gap-1.5"
         >
           <WifiOff className="h-3 w-3" />
-          <span className="text-xs font-medium">Offline Mode</span>
+          <span className="text-xs font-medium">Offline</span>
+        </Badge>
+      )}
+      
+      {status.connectedDevices > 0 && (
+        <Badge 
+          variant="outline" 
+          className="bg-primary/10 text-primary border-primary/20 gap-1.5"
+        >
+          <Users className="h-3 w-3" />
+          <span className="text-xs">{status.connectedDevices}</span>
         </Badge>
       )}
       

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Search, ArrowRight, Check, X, Package, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { sendWebSocketMessage } from "@/lib/websocket";
+import { realtimeSyncManager } from "@/lib/realtimeSync";
 import { supabase } from "@/integrations/supabase/client";
 
 interface TransferRequestsTableProps {
@@ -127,11 +127,7 @@ export function TransferRequestsTable({ showAll = false }: TransferRequestsTable
     setProcessingId(transfer.id);
     const result = transferStorage.approve(transfer.id, "Admin");
     if (result) {
-      sendWebSocketMessage({
-        type: "DASHBOARD_REFRESH",
-        data: { entity: "transfers" },
-        timestamp: new Date().toISOString(),
-      });
+      realtimeSyncManager.syncTransfers();
       
       // Send notification asynchronously
       sendNotification(transfer, "approved");
@@ -148,11 +144,7 @@ export function TransferRequestsTable({ showAll = false }: TransferRequestsTable
     setProcessingId(transfer.id);
     const result = transferStorage.reject(transfer.id, "Admin");
     if (result) {
-      sendWebSocketMessage({
-        type: "DASHBOARD_REFRESH",
-        data: { entity: "transfers" },
-        timestamp: new Date().toISOString(),
-      });
+      realtimeSyncManager.syncTransfers();
       
       // Send notification asynchronously
       sendNotification(transfer, "rejected");
