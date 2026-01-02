@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { sendWebSocketMessage } from "@/lib/websocket";
+import { realtimeSyncManager } from "@/lib/realtimeSync";
 
 const formSchema = z.object({
   fromLocationId: z.string().min(1, "Source location is required"),
@@ -81,11 +81,7 @@ export function CreateTransferForm({ onSuccess }: CreateTransferFormProps) {
         requestedBy: "Admin",
       });
 
-      sendWebSocketMessage({
-        type: "DASHBOARD_REFRESH",
-        data: { entity: "transfers" },
-        timestamp: new Date().toISOString(),
-      });
+      realtimeSyncManager.syncTransfers();
 
       toast.success("Transfer request created successfully");
       form.reset();

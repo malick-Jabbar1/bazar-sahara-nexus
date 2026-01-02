@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import { sendWebSocketMessage } from "@/lib/websocket";
+import { realtimeSyncManager } from "@/lib/realtimeSync";
 
 const formSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -56,11 +56,7 @@ export function EditLocationForm({ location, onSuccess }: EditLocationFormProps)
         isActive: values.isActive,
       });
 
-      sendWebSocketMessage({
-        type: "DASHBOARD_REFRESH",
-        data: { entity: "locations" },
-        timestamp: new Date().toISOString(),
-      });
+      realtimeSyncManager.syncLocations();
 
       toast.success("Location updated successfully");
       onSuccess();

@@ -1,12 +1,27 @@
 import { useEffect, useCallback } from 'react';
-import { syncManager } from '@/lib/syncManager';
+import { realtimeSyncManager } from '@/lib/realtimeSync';
 
-type SyncType = 'sales' | 'suppliers' | 'products' | 'orders' | 'customers' | 'expenses' | 'dashboard' | 'employees' | 'locations' | 'transfers';
+type SyncType = 
+  | 'sales' 
+  | 'suppliers' 
+  | 'products' 
+  | 'orders' 
+  | 'customers' 
+  | 'expenses' 
+  | 'dashboard' 
+  | 'employees' 
+  | 'locations' 
+  | 'transfers'
+  | 'returns'
+  | 'adjustments'
+  | 'purchaseOrders'
+  | 'coupons'
+  | 'loyalty';
 
 export const useRealtimeSync = (type: SyncType, onSync?: () => void) => {
   useEffect(() => {
     if (onSync) {
-      const unsubscribe = syncManager.onSync(onSync);
+      const unsubscribe = realtimeSyncManager.onSync(onSync);
       return () => {
         unsubscribe();
       };
@@ -16,32 +31,47 @@ export const useRealtimeSync = (type: SyncType, onSync?: () => void) => {
   const triggerSync = useCallback(() => {
     switch (type) {
       case 'sales':
-        syncManager.syncSales();
+        realtimeSyncManager.syncSales();
         break;
       case 'suppliers':
-        syncManager.syncSuppliers();
+        realtimeSyncManager.syncSuppliers();
         break;
       case 'products':
-        syncManager.syncProducts();
+        realtimeSyncManager.syncProducts();
         break;
       case 'orders':
-        syncManager.syncOrders();
+        realtimeSyncManager.syncOrders();
         break;
       case 'customers':
-        syncManager.syncCustomers();
+        realtimeSyncManager.syncCustomers();
         break;
       case 'expenses':
-        syncManager.syncExpenses();
+        realtimeSyncManager.syncExpenses();
         break;
       case 'dashboard':
-        syncManager.requestDashboardRefresh();
+        realtimeSyncManager.requestDashboardRefresh();
         break;
       case 'employees':
-        syncManager.syncEmployees();
+        realtimeSyncManager.syncEmployees();
         break;
       case 'locations':
+        realtimeSyncManager.syncLocations();
+        break;
       case 'transfers':
-        syncManager.requestDashboardRefresh();
+        realtimeSyncManager.syncTransfers();
+        break;
+      case 'returns':
+        realtimeSyncManager.syncReturns();
+        break;
+      case 'adjustments':
+        realtimeSyncManager.syncStockAdjustments();
+        break;
+      case 'purchaseOrders':
+        realtimeSyncManager.syncPurchaseOrders();
+        break;
+      case 'coupons':
+      case 'loyalty':
+        realtimeSyncManager.requestDashboardRefresh();
         break;
     }
   }, [type]);

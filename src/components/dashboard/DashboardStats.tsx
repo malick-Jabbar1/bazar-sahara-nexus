@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { Users, DollarSign, TrendingUp, Package, ShoppingCart } from "lucide-react";
 import { StatCard } from "./StatCard";
 import { supplierStorage, salesStorage, settingsStorage, productStorage, orderStorage, customerStorage } from "@/lib/storage";
-import { subscribeToWebSocket } from "@/lib/websocket";
-import { WebSocketMessage } from "@/types";
+import { realtimeSyncManager } from "@/lib/realtimeSync";
 import { cn } from "@/lib/utils";
 
 export function DashboardStats() {
@@ -58,23 +57,16 @@ export function DashboardStats() {
   useEffect(() => {
     updateStats();
 
-    // Subscribe to WebSocket updates
-    const handleWebSocketMessage = (message: WebSocketMessage) => {
-      if (message.type === 'SUPPLIER_UPDATE' || message.type === 'SALES_UPDATE' || message.type === 'DASHBOARD_REFRESH') {
-        updateStats();
-      }
-    };
-
-    subscribeToWebSocket('SUPPLIER_UPDATE', handleWebSocketMessage);
-    subscribeToWebSocket('SALES_UPDATE', handleWebSocketMessage);
-    subscribeToWebSocket('PRODUCT_UPDATE', handleWebSocketMessage);
-    subscribeToWebSocket('ORDER_UPDATE', handleWebSocketMessage);
-    subscribeToWebSocket('DASHBOARD_REFRESH', handleWebSocketMessage);
+    // Subscribe to sync updates
+    const unsubscribe = realtimeSyncManager.onSync(() => {
+      updateStats();
+    });
 
     // Refresh stats every 30 seconds
     const interval = setInterval(updateStats, 30000);
 
     return () => {
+      unsubscribe();
       clearInterval(interval);
     };
   }, []);

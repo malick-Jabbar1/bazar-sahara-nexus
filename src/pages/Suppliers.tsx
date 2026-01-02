@@ -15,8 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { supplierStorage } from "@/lib/storage";
-import { subscribeToWebSocket } from "@/lib/websocket";
-import { Supplier, WebSocketMessage } from "@/types";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { Supplier } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { AddSupplierForm } from "@/components/suppliers/AddSupplierForm";
 import { SuppliersTable } from "@/components/suppliers/SuppliersTable";
@@ -36,22 +36,12 @@ export default function Suppliers() {
     setSuppliers(supplierStorage.getAll());
   };
 
+  // Use realtime sync
+  useRealtimeSync('suppliers', loadSuppliers);
+
   useEffect(() => {
     loadSuppliers();
-
-    // Subscribe to supplier updates via WebSocket
-    const handleSupplierUpdate = (message: WebSocketMessage) => {
-      if (message.type === 'SUPPLIER_UPDATE') {
-        loadSuppliers();
-        toast({
-          title: "Suppliers Updated",
-          description: "Supplier list has been refreshed from server.",
-        });
-      }
-    };
-
-    subscribeToWebSocket('SUPPLIER_UPDATE', handleSupplierUpdate);
-  }, [toast]);
+  }, []);
 
   // Get unique filter options
   const uniqueCountries = [...new Set(suppliers.map(s => s.country))].sort();
