@@ -16,6 +16,7 @@ import { employeeStorage } from './employeeStorage';
 import { locationStorage, transferStorage } from './locationStorage';
 import { couponStorage } from './couponStorage';
 import { loyaltyStorage } from './loyaltyStorage';
+import { syncHistoryManager } from './syncHistory';
 
 type SyncCallback = () => void;
 type SyncStatusCallback = (status: SyncStatus) => void;
@@ -206,77 +207,93 @@ class RealtimeSyncManager {
     console.log('📥 Received sync message:', message.type);
     this.status.lastSyncTime = message.timestamp;
 
+    const dataTypeFromEvent = (type: SyncEventType): string => {
+      return type.replace('_UPDATE', '').toLowerCase().replace(/_/g, ' ');
+    };
+
     switch (message.type) {
       case 'SALES_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(salesStorage.getAll(), message.data);
           salesStorage.save(merged);
+          this.trackReceivedSync('sales', message.data, message.senderId);
         }
         break;
       case 'SUPPLIER_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(supplierStorage.getAll(), message.data);
           supplierStorage.save(merged);
+          this.trackReceivedSync('suppliers', message.data, message.senderId);
         }
         break;
       case 'PRODUCT_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(productStorage.getAll(), message.data);
           productStorage.save(merged);
+          this.trackReceivedSync('products', message.data, message.senderId);
         }
         break;
       case 'ORDER_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(orderStorage.getAll(), message.data);
           orderStorage.save(merged);
+          this.trackReceivedSync('orders', message.data, message.senderId);
         }
         break;
       case 'CUSTOMER_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(customerStorage.getAll(), message.data);
           customerStorage.save(merged);
+          this.trackReceivedSync('customers', message.data, message.senderId);
         }
         break;
       case 'RETURN_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(returnStorage.getAll(), message.data);
           returnStorage.save(merged);
+          this.trackReceivedSync('returns', message.data, message.senderId);
         }
         break;
       case 'STOCK_ADJUSTMENT_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(adjustmentStorage.getAll(), message.data);
           adjustmentStorage.save(merged);
+          this.trackReceivedSync('adjustments', message.data, message.senderId);
         }
         break;
       case 'PURCHASE_ORDER_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(purchaseOrderStorage.getAll(), message.data);
           purchaseOrderStorage.save(merged);
+          this.trackReceivedSync('purchase orders', message.data, message.senderId);
         }
         break;
       case 'EXPENSE_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(expenseStorage.getAll(), message.data);
           expenseStorage.save(merged);
+          this.trackReceivedSync('expenses', message.data, message.senderId);
         }
         break;
       case 'EMPLOYEE_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(employeeStorage.getAll(), message.data);
           employeeStorage.save(merged);
+          this.trackReceivedSync('employees', message.data, message.senderId);
         }
         break;
       case 'LOCATION_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(locationStorage.getAll(), message.data);
           locationStorage.save(merged);
+          this.trackReceivedSync('locations', message.data, message.senderId);
         }
         break;
       case 'TRANSFER_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecords(transferStorage.getAll(), message.data);
           transferStorage.save(merged);
+          this.trackReceivedSync('transfers', message.data, message.senderId);
         }
         break;
       case 'COUPON_UPDATE':
@@ -289,7 +306,7 @@ class RealtimeSyncManager {
         this.sendFullSync();
         break;
       case 'FULL_SYNC_RESPONSE':
-        this.applyFullSync(message.data);
+        this.applyFullSync(message.data, message.senderId);
         break;
       case 'DASHBOARD_REFRESH':
         // Just trigger callbacks
@@ -298,6 +315,40 @@ class RealtimeSyncManager {
 
     this.notifySyncComplete();
     this.notifyStatusChange();
+  }
+
+  private trackReceivedSync(dataType: string, data: any[], senderId: string) {
+    syncHistoryManager.addEntry({
+      deviceId: senderId,
+      eventType: 'received',
+      dataType,
+      recordCount: data.length,
+      details: `Received ${data.length} ${dataType} from device`,
+    });
+
+    // Mark individual records as recently synced
+    data.forEach((record: { id?: string }) => {
+      if (record.id) {
+        syncHistoryManager.markRecordSynced(record.id, dataType, 'remote');
+      }
+    });
+  }
+
+  private trackSentSync(dataType: string, data: any[]) {
+    syncHistoryManager.addEntry({
+      deviceId: this.deviceId,
+      eventType: 'sent',
+      dataType,
+      recordCount: data.length,
+      details: `Sent ${data.length} ${dataType} to connected devices`,
+    });
+
+    // Mark individual records as recently synced
+    data.forEach((record: { id?: string }) => {
+      if (record.id) {
+        syncHistoryManager.markRecordSynced(record.id, dataType, 'local');
+      }
+    });
   }
 
   private broadcast(type: SyncEventType, data: any) {
@@ -359,49 +410,84 @@ class RealtimeSyncManager {
       transfers: transferStorage.getAll(),
     };
 
+    const totalRecords = Object.values(fullData).reduce(
+      (sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0),
+      0
+    );
+
+    syncHistoryManager.addEntry({
+      deviceId: this.deviceId,
+      eventType: 'full_sync',
+      dataType: 'all data',
+      recordCount: totalRecords,
+      details: 'Full sync data sent to connected devices',
+    });
+
     this.broadcast('FULL_SYNC_RESPONSE', fullData);
   }
 
-  private applyFullSync(data: any) {
+  private applyFullSync(data: any, senderId?: string) {
     console.log('📦 Applying full sync data with conflict resolution');
     
+    let totalRecords = 0;
+
     // Merge with conflict resolution for each data type
     if (data.sales?.length) {
       salesStorage.save(mergeRecords(salesStorage.getAll(), data.sales));
+      totalRecords += data.sales.length;
     }
     if (data.suppliers?.length) {
       supplierStorage.save(mergeRecords(supplierStorage.getAll(), data.suppliers));
+      totalRecords += data.suppliers.length;
     }
     if (data.products?.length) {
       productStorage.save(mergeRecords(productStorage.getAll(), data.products));
+      totalRecords += data.products.length;
     }
     if (data.orders?.length) {
       orderStorage.save(mergeRecords(orderStorage.getAll(), data.orders));
+      totalRecords += data.orders.length;
     }
     if (data.customers?.length) {
       customerStorage.save(mergeRecords(customerStorage.getAll(), data.customers));
+      totalRecords += data.customers.length;
     }
     if (data.returns?.length) {
       returnStorage.save(mergeRecords(returnStorage.getAll(), data.returns));
+      totalRecords += data.returns.length;
     }
     if (data.adjustments?.length) {
       adjustmentStorage.save(mergeRecords(adjustmentStorage.getAll(), data.adjustments));
+      totalRecords += data.adjustments.length;
     }
     if (data.purchaseOrders?.length) {
       purchaseOrderStorage.save(mergeRecords(purchaseOrderStorage.getAll(), data.purchaseOrders));
+      totalRecords += data.purchaseOrders.length;
     }
     if (data.expenses?.length) {
       expenseStorage.save(mergeRecords(expenseStorage.getAll(), data.expenses));
+      totalRecords += data.expenses.length;
     }
     if (data.employees?.length) {
       employeeStorage.save(mergeRecords(employeeStorage.getAll(), data.employees));
+      totalRecords += data.employees.length;
     }
     if (data.locations?.length) {
       locationStorage.save(mergeRecords(locationStorage.getAll(), data.locations));
+      totalRecords += data.locations.length;
     }
     if (data.transfers?.length) {
       transferStorage.save(mergeRecords(transferStorage.getAll(), data.transfers));
+      totalRecords += data.transfers.length;
     }
+
+    syncHistoryManager.addEntry({
+      deviceId: senderId || 'unknown',
+      eventType: 'full_sync',
+      dataType: 'all data',
+      recordCount: totalRecords,
+      details: 'Full sync data received and applied',
+    });
     
     this.notifySyncComplete();
   }
@@ -409,6 +495,15 @@ class RealtimeSyncManager {
   // Manual sync trigger - broadcasts all data to other devices
   public triggerManualSync() {
     console.log('🔄 Manual sync triggered');
+    
+    syncHistoryManager.addEntry({
+      deviceId: this.deviceId,
+      eventType: 'manual_sync',
+      dataType: 'all data',
+      recordCount: 0,
+      details: 'Manual sync initiated by user',
+    });
+    
     this.sendFullSync();
     this.broadcast('FULL_SYNC_REQUEST', {});
     this.status.lastSyncTime = new Date().toISOString();
@@ -418,51 +513,75 @@ class RealtimeSyncManager {
 
   // Public API for syncing specific data types
   public syncSales() {
-    this.broadcast('SALES_UPDATE', salesStorage.getAll());
+    const data = salesStorage.getAll();
+    this.broadcast('SALES_UPDATE', data);
+    this.trackSentSync('sales', data);
   }
 
   public syncSuppliers() {
-    this.broadcast('SUPPLIER_UPDATE', supplierStorage.getAll());
+    const data = supplierStorage.getAll();
+    this.broadcast('SUPPLIER_UPDATE', data);
+    this.trackSentSync('suppliers', data);
   }
 
   public syncProducts() {
-    this.broadcast('PRODUCT_UPDATE', productStorage.getAll());
+    const data = productStorage.getAll();
+    this.broadcast('PRODUCT_UPDATE', data);
+    this.trackSentSync('products', data);
   }
 
   public syncOrders() {
-    this.broadcast('ORDER_UPDATE', orderStorage.getAll());
+    const data = orderStorage.getAll();
+    this.broadcast('ORDER_UPDATE', data);
+    this.trackSentSync('orders', data);
   }
 
   public syncCustomers() {
-    this.broadcast('CUSTOMER_UPDATE', customerStorage.getAll());
+    const data = customerStorage.getAll();
+    this.broadcast('CUSTOMER_UPDATE', data);
+    this.trackSentSync('customers', data);
   }
 
   public syncReturns() {
-    this.broadcast('RETURN_UPDATE', returnStorage.getAll());
+    const data = returnStorage.getAll();
+    this.broadcast('RETURN_UPDATE', data);
+    this.trackSentSync('returns', data);
   }
 
   public syncStockAdjustments() {
-    this.broadcast('STOCK_ADJUSTMENT_UPDATE', adjustmentStorage.getAll());
+    const data = adjustmentStorage.getAll();
+    this.broadcast('STOCK_ADJUSTMENT_UPDATE', data);
+    this.trackSentSync('adjustments', data);
   }
 
   public syncPurchaseOrders() {
-    this.broadcast('PURCHASE_ORDER_UPDATE', purchaseOrderStorage.getAll());
+    const data = purchaseOrderStorage.getAll();
+    this.broadcast('PURCHASE_ORDER_UPDATE', data);
+    this.trackSentSync('purchase orders', data);
   }
 
   public syncExpenses() {
-    this.broadcast('EXPENSE_UPDATE', expenseStorage.getAll());
+    const data = expenseStorage.getAll();
+    this.broadcast('EXPENSE_UPDATE', data);
+    this.trackSentSync('expenses', data);
   }
 
   public syncEmployees() {
-    this.broadcast('EMPLOYEE_UPDATE', employeeStorage.getAll());
+    const data = employeeStorage.getAll();
+    this.broadcast('EMPLOYEE_UPDATE', data);
+    this.trackSentSync('employees', data);
   }
 
   public syncLocations() {
-    this.broadcast('LOCATION_UPDATE', locationStorage.getAll());
+    const data = locationStorage.getAll();
+    this.broadcast('LOCATION_UPDATE', data);
+    this.trackSentSync('locations', data);
   }
 
   public syncTransfers() {
-    this.broadcast('TRANSFER_UPDATE', transferStorage.getAll());
+    const data = transferStorage.getAll();
+    this.broadcast('TRANSFER_UPDATE', data);
+    this.trackSentSync('transfers', data);
   }
 
   public requestDashboardRefresh() {

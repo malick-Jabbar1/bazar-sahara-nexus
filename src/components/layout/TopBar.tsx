@@ -1,4 +1,4 @@
-import { Bell, Search, User, Wifi, WifiOff, RefreshCw } from "lucide-react";
+import { Bell, Search, User, Wifi, WifiOff, RefreshCw, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -16,14 +16,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { realtimeSyncManager } from "@/lib/realtimeSync";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { SyncHistoryPanel } from "@/components/sync/SyncHistoryPanel";
+import { PendingChangesIndicator } from "@/components/sync/PendingChangesIndicator";
 
 export function TopBar() {
   const [isOnline, setIsOnline] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [connectedDevices, setConnectedDevices] = useState(0);
 
   useEffect(() => {
     const unsubscribe = realtimeSyncManager.onStatusChange((status) => {
       setIsOnline(status.isOnline);
+      setConnectedDevices(status.connectedDevices);
     });
     return () => { unsubscribe(); };
   }, []);
@@ -51,6 +55,27 @@ export function TopBar() {
       </div>
 
       <div className="flex items-center gap-3">
+        {/* Pending Changes Indicator */}
+        <PendingChangesIndicator />
+
+        {/* Sync History */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span>
+              <SyncHistoryPanel 
+                trigger={
+                  <Button variant="ghost" size="icon" className="relative">
+                    <History className="w-5 h-5" />
+                  </Button>
+                }
+              />
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>Sync History</p>
+          </TooltipContent>
+        </Tooltip>
+
         {/* Manual Sync Button */}
         <Tooltip>
           <TooltipTrigger asChild>
@@ -79,7 +104,11 @@ export function TopBar() {
           ) : (
             <WifiOff className="w-3 h-3" />
           )}
-          {isOnline ? "Online" : "Offline"}
+          {isOnline ? (
+            <span>{connectedDevices > 0 ? `${connectedDevices} devices` : 'Online'}</span>
+          ) : (
+            'Offline'
+          )}
         </Badge>
 
         {/* Notifications */}
