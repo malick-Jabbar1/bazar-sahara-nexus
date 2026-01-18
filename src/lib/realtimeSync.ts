@@ -17,6 +17,8 @@ import { locationStorage, transferStorage } from './locationStorage';
 import { couponStorage } from './couponStorage';
 import { loyaltyStorage } from './loyaltyStorage';
 import { syncHistoryManager } from './syncHistory';
+import { pushNotificationManager } from './pushNotifications';
+import { offlineManager } from './offlineManager';
 
 type SyncCallback = () => void;
 type SyncStatusCallback = (status: SyncStatus) => void;
@@ -167,12 +169,21 @@ class RealtimeSyncManager {
             online_at: new Date().toISOString(),
           });
           
-          // Flush pending messages
+          // Flush pending messages from offline queue
           this.flushPendingMessages();
+          this.flushOfflineQueue();
+          
+          // Notify about coming back online
+          const pendingCount = offlineManager.getPendingCount();
+          if (pendingCount > 0) {
+            pushNotificationManager.notifyOnline(pendingCount);
+          }
+          
           this.notifyStatusChange();
         } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR') {
           console.log('❌ Disconnected from real-time sync channel');
           this.status.isOnline = false;
+          pushNotificationManager.notifyOffline();
           this.notifyStatusChange();
           
           // Attempt reconnection after delay
@@ -184,6 +195,64 @@ class RealtimeSyncManager {
       this.status.isOnline = false;
       this.notifyStatusChange();
     }
+  }
+
+  private flushOfflineQueue() {
+    const queue = offlineManager.getQueue();
+    if (queue.length === 0) return;
+
+    console.log(`📤 Flushing ${queue.length} offline changes`);
+    
+    const syncedIds: string[] = [];
+    
+    queue.forEach(change => {
+      try {
+        switch (change.dataType) {
+          case 'products':
+            this.syncProducts();
+            break;
+          case 'customers':
+            this.syncCustomers();
+            break;
+          case 'orders':
+            this.syncOrders();
+            break;
+          case 'sales':
+            this.syncSales();
+            break;
+          case 'suppliers':
+            this.syncSuppliers();
+            break;
+          case 'employees':
+            this.syncEmployees();
+            break;
+          case 'locations':
+            this.syncLocations();
+            break;
+          case 'transfers':
+            this.syncTransfers();
+            break;
+          case 'expenses':
+            this.syncExpenses();
+            break;
+          case 'returns':
+            this.syncReturns();
+            break;
+          case 'adjustments':
+            this.syncStockAdjustments();
+            break;
+          case 'purchaseOrders':
+            this.syncPurchaseOrders();
+            break;
+        }
+        syncedIds.push(change.id);
+      } catch (error) {
+        console.error(`Failed to sync offline change ${change.id}:`, error);
+        offlineManager.incrementRetry(change.id);
+      }
+    });
+
+    offlineManager.markAsSynced(syncedIds);
   }
 
   private async reconnect() {
@@ -325,6 +394,9 @@ class RealtimeSyncManager {
       recordCount: data.length,
       details: `Received ${data.length} ${dataType} from device`,
     });
+
+    // Send push notification for data synced from another device
+    pushNotificationManager.notifyDataSynced(dataType, data.length, senderId);
 
     // Mark individual records as recently synced
     data.forEach((record: { id?: string }) => {

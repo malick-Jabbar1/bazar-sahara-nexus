@@ -1,4 +1,4 @@
-import { Bell, Search, User, Wifi, WifiOff, RefreshCw, History } from "lucide-react";
+import { Search, User, Wifi, WifiOff, RefreshCw, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -18,6 +18,8 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { SyncHistoryPanel } from "@/components/sync/SyncHistoryPanel";
 import { PendingChangesIndicator } from "@/components/sync/PendingChangesIndicator";
+import { NotificationBell } from "@/components/sync/NotificationBell";
+import { OfflineIndicator } from "@/components/sync/OfflineIndicator";
 
 export function TopBar() {
   const [isOnline, setIsOnline] = useState(false);
@@ -55,6 +57,9 @@ export function TopBar() {
       </div>
 
       <div className="flex items-center gap-3">
+        {/* Offline Indicator */}
+        <OfflineIndicator />
+
         {/* Pending Changes Indicator */}
         <PendingChangesIndicator />
 
@@ -112,10 +117,7 @@ export function TopBar() {
         </Badge>
 
         {/* Notifications */}
-        <Button variant="ghost" size="icon" className="relative">
-          <Bell className="w-5 h-5" />
-          <span className="absolute -top-1 -right-1 w-2 h-2 bg-destructive rounded-full" />
-        </Button>
+        <NotificationBell />
 
         {/* User Menu */}
         <DropdownMenu>

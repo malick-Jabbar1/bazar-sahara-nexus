@@ -17,6 +17,7 @@ import { Search, Edit, Trash2, Mail, Phone, MapPin } from "lucide-react";
 import { AddCustomerForm } from "./AddCustomerForm";
 import { DeleteCustomerDialog } from "./DeleteCustomerDialog";
 import { CustomerLoyaltyBadge } from "@/components/loyalty/CustomerLoyaltyBadge";
+import { SyncStatusBadge } from "@/components/sync/SyncStatusBadge";
 
 export function CustomersTable() {
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -108,11 +109,14 @@ export function CustomersTable() {
                   {filteredCustomers.map((customer) => (
                     <TableRow key={customer.id}>
                       <TableCell>
-                        <div>
-                          <div className="font-medium">{customer.name}</div>
-                          <div className="text-xs text-muted-foreground">
-                            Customer ID: {customer.id.slice(0, 8)}
+                        <div className="flex items-start gap-2">
+                          <div>
+                            <div className="font-medium">{customer.name}</div>
+                            <div className="text-xs text-muted-foreground">
+                              Customer ID: {customer.id.slice(0, 8)}
+                            </div>
                           </div>
+                          <SyncStatusBadge recordId={customer.id} dataType="customers" />
                         </div>
                       </TableCell>
                       <TableCell>
