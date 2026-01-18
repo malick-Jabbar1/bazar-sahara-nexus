@@ -21,6 +21,7 @@ import { format, isToday, isThisWeek, isThisMonth, startOfDay, endOfDay } from "
 import { PrintReceipt } from "./PrintReceipt";
 import { exportOrders } from "@/lib/export";
 import { useToast } from "@/hooks/use-toast";
+import { SyncStatusBadge } from "@/components/sync/SyncStatusBadge";
 
 export function SalesHistory() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -317,7 +318,10 @@ export function SalesHistory() {
                     {filteredOrders.map((order) => (
                       <TableRow key={order.id}>
                         <TableCell className="font-medium">
-                          {order.orderNumber}
+                          <div className="flex items-center gap-2">
+                            {order.orderNumber}
+                            <SyncStatusBadge recordId={order.id} dataType="orders" />
+                          </div>
                         </TableCell>
                         <TableCell>
                           {format(new Date(order.createdAt), "MMM dd, yyyy")}
@@ -375,7 +379,10 @@ export function SalesHistory() {
                     <CardContent className="pt-6">
                       <div className="flex items-start justify-between mb-4">
                         <div>
-                          <p className="font-semibold">{order.orderNumber}</p>
+                          <div className="flex items-center gap-2">
+                            <p className="font-semibold">{order.orderNumber}</p>
+                            <SyncStatusBadge recordId={order.id} dataType="orders" />
+                          </div>
                           <p className="text-sm text-muted-foreground">
                             {format(new Date(order.createdAt), "MMM dd, yyyy")}
                           </p>

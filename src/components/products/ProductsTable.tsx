@@ -22,6 +22,7 @@ import { Product, Supplier } from "@/types";
 import { AddProductForm } from "./AddProductForm";
 import { DeleteProductDialog } from "./DeleteProductDialog";
 import { settingsStorage } from "@/lib/storage";
+import { SyncStatusBadge } from "@/components/sync/SyncStatusBadge";
 
 interface ProductsTableProps {
   products: Product[];
@@ -121,13 +122,16 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
               return (
                 <TableRow key={product.id} className="hover:bg-muted/50 transition-colors">
                   <TableCell>
-                    <div>
-                      <div className="font-medium">{product.name}</div>
-                      {product.description && (
-                        <div className="text-sm text-muted-foreground truncate max-w-[200px]">
-                          {product.description}
-                        </div>
-                      )}
+                    <div className="flex items-start gap-2">
+                      <div>
+                        <div className="font-medium">{product.name}</div>
+                        {product.description && (
+                          <div className="text-sm text-muted-foreground truncate max-w-[200px]">
+                            {product.description}
+                          </div>
+                        )}
+                      </div>
+                      <SyncStatusBadge recordId={product.id} dataType="products" />
                     </div>
                   </TableCell>
                   <TableCell>
@@ -195,7 +199,10 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
             <CardContent className="p-4">
               <div className="flex justify-between items-start mb-3">
                 <div className="flex-1">
-                  <h3 className="font-semibold text-lg">{product.name}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-semibold text-lg">{product.name}</h3>
+                    <SyncStatusBadge recordId={product.id} dataType="products" />
+                  </div>
                   <div className="flex items-center gap-2 mt-1">
                     <Badge variant="outline">{product.category}</Badge>
                     <Badge variant={stockStatus.variant} className="flex items-center gap-1">
