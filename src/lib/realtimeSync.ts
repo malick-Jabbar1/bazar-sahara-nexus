@@ -19,6 +19,7 @@ import { loyaltyStorage } from './loyaltyStorage';
 import { syncHistoryManager } from './syncHistory';
 import { pushNotificationManager } from './pushNotifications';
 import { offlineManager } from './offlineManager';
+import { conflictManager } from './conflictManager';
 
 type SyncCallback = () => void;
 type SyncStatusCallback = (status: SyncStatus) => void;
@@ -56,17 +57,23 @@ interface SyncMessage {
   senderId: string;
 }
 
+// Conflict detection window in milliseconds (records edited within this window are potential conflicts)
+const CONFLICT_WINDOW_MS = 60000; // 1 minute
+
 // Conflict resolution: merge records by comparing updatedAt timestamps
-const mergeRecords = <T extends { id: string; updatedAt?: string }>(
+// Also detects and registers conflicts for user resolution
+const mergeRecordsWithConflictDetection = <T extends { id: string; updatedAt?: string }>(
   local: T[],
-  remote: T[]
+  remote: T[],
+  dataType: string,
+  remoteDeviceId: string
 ): T[] => {
   const merged = new Map<string, T>();
   
   // Add all local records
   local.forEach(record => merged.set(record.id, record));
   
-  // Merge remote records, keeping newer versions
+  // Merge remote records with conflict detection
   remote.forEach(remoteRecord => {
     const localRecord = merged.get(remoteRecord.id);
     
@@ -74,7 +81,51 @@ const mergeRecords = <T extends { id: string; updatedAt?: string }>(
       // New record from remote
       merged.set(remoteRecord.id, remoteRecord);
     } else {
-      // Compare timestamps - keep the newer one
+      // Compare timestamps
+      const localTime = new Date(localRecord.updatedAt || '1970-01-01').getTime();
+      const remoteTime = new Date(remoteRecord.updatedAt || '1970-01-01').getTime();
+      const timeDiff = Math.abs(localTime - remoteTime);
+      
+      // Check for potential conflict (both edited within a short window)
+      const hasContentChanges = JSON.stringify(localRecord) !== JSON.stringify(remoteRecord);
+      
+      if (hasContentChanges && timeDiff < CONFLICT_WINDOW_MS && timeDiff > 0) {
+        // Register conflict for user resolution
+        conflictManager.addConflict(
+          remoteRecord.id,
+          dataType,
+          localRecord,
+          remoteRecord,
+          remoteDeviceId
+        );
+        // Keep local version until user resolves
+        // The merged map already has localRecord
+      } else if (remoteTime > localTime) {
+        // Remote is newer, use it
+        merged.set(remoteRecord.id, remoteRecord);
+      }
+      // If local is newer or same, keep local (already in map)
+    }
+  });
+  
+  return Array.from(merged.values());
+};
+
+// Simple merge without conflict detection (for backwards compatibility)
+const mergeRecords = <T extends { id: string; updatedAt?: string }>(
+  local: T[],
+  remote: T[]
+): T[] => {
+  const merged = new Map<string, T>();
+  
+  local.forEach(record => merged.set(record.id, record));
+  
+  remote.forEach(remoteRecord => {
+    const localRecord = merged.get(remoteRecord.id);
+    
+    if (!localRecord) {
+      merged.set(remoteRecord.id, remoteRecord);
+    } else {
       const localTime = new Date(localRecord.updatedAt || '1970-01-01').getTime();
       const remoteTime = new Date(remoteRecord.updatedAt || '1970-01-01').getTime();
       
@@ -283,84 +334,108 @@ class RealtimeSyncManager {
     switch (message.type) {
       case 'SALES_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(salesStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            salesStorage.getAll(), message.data, 'sales', message.senderId
+          );
           salesStorage.save(merged);
           this.trackReceivedSync('sales', message.data, message.senderId);
         }
         break;
       case 'SUPPLIER_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(supplierStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            supplierStorage.getAll(), message.data, 'suppliers', message.senderId
+          );
           supplierStorage.save(merged);
           this.trackReceivedSync('suppliers', message.data, message.senderId);
         }
         break;
       case 'PRODUCT_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(productStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            productStorage.getAll(), message.data, 'products', message.senderId
+          );
           productStorage.save(merged);
           this.trackReceivedSync('products', message.data, message.senderId);
         }
         break;
       case 'ORDER_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(orderStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            orderStorage.getAll(), message.data, 'orders', message.senderId
+          );
           orderStorage.save(merged);
           this.trackReceivedSync('orders', message.data, message.senderId);
         }
         break;
       case 'CUSTOMER_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(customerStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            customerStorage.getAll(), message.data, 'customers', message.senderId
+          );
           customerStorage.save(merged);
           this.trackReceivedSync('customers', message.data, message.senderId);
         }
         break;
       case 'RETURN_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(returnStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            returnStorage.getAll(), message.data, 'returns', message.senderId
+          );
           returnStorage.save(merged);
           this.trackReceivedSync('returns', message.data, message.senderId);
         }
         break;
       case 'STOCK_ADJUSTMENT_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(adjustmentStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            adjustmentStorage.getAll(), message.data, 'adjustments', message.senderId
+          );
           adjustmentStorage.save(merged);
           this.trackReceivedSync('adjustments', message.data, message.senderId);
         }
         break;
       case 'PURCHASE_ORDER_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(purchaseOrderStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            purchaseOrderStorage.getAll(), message.data, 'purchaseOrders', message.senderId
+          );
           purchaseOrderStorage.save(merged);
           this.trackReceivedSync('purchase orders', message.data, message.senderId);
         }
         break;
       case 'EXPENSE_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(expenseStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            expenseStorage.getAll(), message.data, 'expenses', message.senderId
+          );
           expenseStorage.save(merged);
           this.trackReceivedSync('expenses', message.data, message.senderId);
         }
         break;
       case 'EMPLOYEE_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(employeeStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            employeeStorage.getAll(), message.data, 'employees', message.senderId
+          );
           employeeStorage.save(merged);
           this.trackReceivedSync('employees', message.data, message.senderId);
         }
         break;
       case 'LOCATION_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(locationStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            locationStorage.getAll(), message.data, 'locations', message.senderId
+          );
           locationStorage.save(merged);
           this.trackReceivedSync('locations', message.data, message.senderId);
         }
         break;
       case 'TRANSFER_UPDATE':
         if (Array.isArray(message.data)) {
-          const merged = mergeRecords(transferStorage.getAll(), message.data);
+          const merged = mergeRecordsWithConflictDetection(
+            transferStorage.getAll(), message.data, 'transfers', message.senderId
+          );
           transferStorage.save(merged);
           this.trackReceivedSync('transfers', message.data, message.senderId);
         }
