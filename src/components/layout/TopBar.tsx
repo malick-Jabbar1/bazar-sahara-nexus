@@ -20,6 +20,7 @@ import { SyncHistoryPanel } from "@/components/sync/SyncHistoryPanel";
 import { PendingChangesIndicator } from "@/components/sync/PendingChangesIndicator";
 import { NotificationBell } from "@/components/sync/NotificationBell";
 import { OfflineIndicator } from "@/components/sync/OfflineIndicator";
+import { ConflictIndicator } from "@/components/sync/ConflictIndicator";
 
 export function TopBar() {
   const [isOnline, setIsOnline] = useState(false);
@@ -59,6 +60,9 @@ export function TopBar() {
       <div className="flex items-center gap-3">
         {/* Offline Indicator */}
         <OfflineIndicator />
+
+        {/* Conflict Indicator */}
+        <ConflictIndicator />
 
         {/* Pending Changes Indicator */}
         <PendingChangesIndicator />

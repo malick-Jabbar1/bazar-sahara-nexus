@@ -3,3 +3,5 @@ export { SyncHistoryPanel } from './SyncHistoryPanel';
 export { PendingChangesIndicator } from './PendingChangesIndicator';
 export { NotificationBell } from './NotificationBell';
 export { OfflineIndicator } from './OfflineIndicator';
+export { ConflictIndicator } from './ConflictIndicator';
+export { ConflictResolutionDialog } from './ConflictResolutionDialog';
