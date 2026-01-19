@@ -10,16 +10,18 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/ui/label';
 import { 
   AlertTriangle, 
   Check, 
   X, 
   Monitor, 
   Smartphone,
-  ArrowRight,
   Clock,
   ChevronDown,
   ChevronUp,
+  Merge,
 } from 'lucide-react';
 import { conflictManager, ConflictRecord } from '@/lib/conflictManager';
 import { format } from 'date-fns';
@@ -31,9 +33,15 @@ interface ConflictResolutionDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+interface FieldSelection {
+  [key: string]: 'local' | 'remote';
+}
+
 export function ConflictResolutionDialog({ open, onOpenChange }: ConflictResolutionDialogProps) {
   const [conflicts, setConflicts] = useState<ConflictRecord[]>([]);
   const [expandedConflicts, setExpandedConflicts] = useState<Set<string>>(new Set());
+  const [mergeMode, setMergeMode] = useState<Set<string>>(new Set());
+  const [fieldSelections, setFieldSelections] = useState<Record<string, FieldSelection>>({});
 
   useEffect(() => {
     const updateConflicts = () => {
@@ -55,6 +63,39 @@ export function ConflictResolutionDialog({ open, onOpenChange }: ConflictResolut
     setExpandedConflicts(newExpanded);
   };
 
+  const toggleMergeMode = (conflictId: string, diffs: { key: string; localVal: any; remoteVal: any }[]) => {
+    const newMergeMode = new Set(mergeMode);
+    if (newMergeMode.has(conflictId)) {
+      newMergeMode.delete(conflictId);
+    } else {
+      newMergeMode.add(conflictId);
+      // Initialize field selections with all fields set to 'local' by default
+      if (!fieldSelections[conflictId]) {
+        const initialSelections: FieldSelection = {};
+        diffs.forEach(diff => {
+          initialSelections[diff.key] = 'local';
+        });
+        setFieldSelections(prev => ({ ...prev, [conflictId]: initialSelections }));
+      }
+    }
+    setMergeMode(newMergeMode);
+    
+    // Auto-expand when entering merge mode
+    if (!expandedConflicts.has(conflictId)) {
+      setExpandedConflicts(new Set([...expandedConflicts, conflictId]));
+    }
+  };
+
+  const updateFieldSelection = (conflictId: string, fieldKey: string, value: 'local' | 'remote') => {
+    setFieldSelections(prev => ({
+      ...prev,
+      [conflictId]: {
+        ...prev[conflictId],
+        [fieldKey]: value
+      }
+    }));
+  };
+
   const handleResolve = (conflictId: string, resolution: 'local' | 'remote') => {
     const result = conflictManager.resolveConflict(conflictId, resolution);
     if (result) {
@@ -67,11 +108,67 @@ export function ConflictResolutionDialog({ open, onOpenChange }: ConflictResolut
       });
       toast.success(`Conflict resolved - kept ${resolution} version`);
     }
+    // Clean up merge state
+    setMergeMode(prev => {
+      const newSet = new Set(prev);
+      newSet.delete(conflictId);
+      return newSet;
+    });
+    setFieldSelections(prev => {
+      const { [conflictId]: _, ...rest } = prev;
+      return rest;
+    });
+  };
+
+  const handleMergeResolve = (conflict: ConflictRecord) => {
+    const selections = fieldSelections[conflict.id] || {};
+    
+    // Build merged data starting with local version
+    const mergedData = { ...conflict.localVersion };
+    
+    // Override with remote values for fields where remote was selected
+    Object.entries(selections).forEach(([key, source]) => {
+      if (source === 'remote') {
+        mergedData[key] = conflict.remoteVersion[key];
+      }
+    });
+    
+    // Update timestamp to now
+    mergedData.updatedAt = new Date().toISOString();
+    
+    const result = conflictManager.resolveConflict(conflict.id, 'merged', mergedData);
+    if (result) {
+      syncHistoryManager.addEntry({
+        deviceId: 'local',
+        eventType: 'conflict_resolved',
+        dataType: result.conflict.dataType,
+        recordCount: 1,
+        details: `Conflict resolved: merged ${Object.values(selections).filter(s => s === 'remote').length} remote + ${Object.values(selections).filter(s => s === 'local').length} local fields`,
+      });
+      toast.success('Conflict resolved with merged fields');
+    }
+    
+    // Clean up merge state
+    setMergeMode(prev => {
+      const newSet = new Set(prev);
+      newSet.delete(conflict.id);
+      return newSet;
+    });
+    setFieldSelections(prev => {
+      const { [conflict.id]: _, ...rest } = prev;
+      return rest;
+    });
   };
 
   const handleDismiss = (conflictId: string) => {
     conflictManager.dismissConflict(conflictId);
     toast.info('Conflict dismissed');
+    // Clean up merge state
+    setMergeMode(prev => {
+      const newSet = new Set(prev);
+      newSet.delete(conflictId);
+      return newSet;
+    });
   };
 
   const getRecordDisplayName = (record: any, dataType: string): string => {
@@ -109,6 +206,10 @@ export function ConflictResolutionDialog({ open, onOpenChange }: ConflictResolut
     return String(value);
   };
 
+  const formatFieldName = (key: string): string => {
+    return key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).trim();
+  };
+
   if (conflicts.length === 0) {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -139,7 +240,7 @@ export function ConflictResolutionDialog({ open, onOpenChange }: ConflictResolut
             </Badge>
           </DialogTitle>
           <DialogDescription>
-            These records were edited on multiple devices. Choose which version to keep.
+            Choose to keep one version entirely, or merge specific fields from both.
           </DialogDescription>
         </DialogHeader>
 
@@ -147,8 +248,10 @@ export function ConflictResolutionDialog({ open, onOpenChange }: ConflictResolut
           <div className="space-y-4">
             {conflicts.map((conflict) => {
               const isExpanded = expandedConflicts.has(conflict.id);
+              const isMergeMode = mergeMode.has(conflict.id);
               const diffs = getFieldDiffs(conflict.localVersion, conflict.remoteVersion);
               const displayName = getRecordDisplayName(conflict.localVersion, conflict.dataType);
+              const currentSelections = fieldSelections[conflict.id] || {};
 
               return (
                 <div
@@ -204,27 +307,116 @@ export function ConflictResolutionDialog({ open, onOpenChange }: ConflictResolut
                     </div>
                   </div>
 
-                  {/* Expanded Details */}
+                  {/* Expanded Details / Merge Mode */}
                   {isExpanded && diffs.length > 0 && (
                     <>
                       <Separator />
-                      <div className="space-y-2">
-                        <p className="text-sm font-medium">Changed Fields:</p>
-                        <div className="space-y-2">
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <p className="text-sm font-medium">
+                            {isMergeMode ? 'Select fields to merge:' : 'Changed Fields:'}
+                          </p>
+                          {isMergeMode && (
+                            <div className="flex gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-xs h-7"
+                                onClick={() => {
+                                  const allLocal: FieldSelection = {};
+                                  diffs.forEach(d => allLocal[d.key] = 'local');
+                                  setFieldSelections(prev => ({ ...prev, [conflict.id]: allLocal }));
+                                }}
+                              >
+                                <Monitor className="w-3 h-3 mr-1" />
+                                All Local
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="text-xs h-7"
+                                onClick={() => {
+                                  const allRemote: FieldSelection = {};
+                                  diffs.forEach(d => allRemote[d.key] = 'remote');
+                                  setFieldSelections(prev => ({ ...prev, [conflict.id]: allRemote }));
+                                }}
+                              >
+                                <Smartphone className="w-3 h-3 mr-1" />
+                                All Remote
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                        
+                        <div className="space-y-3">
                           {diffs.map(({ key, localVal, remoteVal }) => (
-                            <div key={key} className="text-sm">
-                              <span className="font-medium capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}:</span>
-                              <div className="flex items-center gap-2 ml-4 mt-1">
-                                <div className="flex-1 p-2 rounded bg-blue-500/10 text-xs">
-                                  <span className="text-muted-foreground">This device: </span>
-                                  <span className="font-mono">{formatValue(localVal)}</span>
+                            <div key={key} className="rounded-lg border p-3 space-y-2">
+                              <span className="font-medium text-sm">{formatFieldName(key)}</span>
+                              
+                              {isMergeMode ? (
+                                <RadioGroup
+                                  value={currentSelections[key] || 'local'}
+                                  onValueChange={(value) => updateFieldSelection(conflict.id, key, value as 'local' | 'remote')}
+                                  className="space-y-2"
+                                >
+                                  <div 
+                                    className={`flex items-start gap-3 p-2 rounded-md cursor-pointer transition-colors ${
+                                      currentSelections[key] === 'local' || !currentSelections[key]
+                                        ? 'bg-blue-500/20 border border-blue-500/40' 
+                                        : 'bg-muted/50 hover:bg-muted'
+                                    }`}
+                                    onClick={() => updateFieldSelection(conflict.id, key, 'local')}
+                                  >
+                                    <RadioGroupItem value="local" id={`${conflict.id}-${key}-local`} className="mt-0.5" />
+                                    <div className="flex-1 min-w-0">
+                                      <Label 
+                                        htmlFor={`${conflict.id}-${key}-local`}
+                                        className="flex items-center gap-2 text-xs font-medium text-blue-700 dark:text-blue-300 cursor-pointer"
+                                      >
+                                        <Monitor className="w-3 h-3 flex-shrink-0" />
+                                        This Device
+                                      </Label>
+                                      <p className="text-xs font-mono mt-1 break-all text-foreground">{formatValue(localVal)}</p>
+                                    </div>
+                                  </div>
+                                  
+                                  <div 
+                                    className={`flex items-start gap-3 p-2 rounded-md cursor-pointer transition-colors ${
+                                      currentSelections[key] === 'remote' 
+                                        ? 'bg-orange-500/20 border border-orange-500/40' 
+                                        : 'bg-muted/50 hover:bg-muted'
+                                    }`}
+                                    onClick={() => updateFieldSelection(conflict.id, key, 'remote')}
+                                  >
+                                    <RadioGroupItem value="remote" id={`${conflict.id}-${key}-remote`} className="mt-0.5" />
+                                    <div className="flex-1 min-w-0">
+                                      <Label 
+                                        htmlFor={`${conflict.id}-${key}-remote`}
+                                        className="flex items-center gap-2 text-xs font-medium text-orange-700 dark:text-orange-300 cursor-pointer"
+                                      >
+                                        <Smartphone className="w-3 h-3 flex-shrink-0" />
+                                        Other Device
+                                      </Label>
+                                      <p className="text-xs font-mono mt-1 break-all text-foreground">{formatValue(remoteVal)}</p>
+                                    </div>
+                                  </div>
+                                </RadioGroup>
+                              ) : (
+                                <div className="grid grid-cols-2 gap-2">
+                                  <div className="p-2 rounded bg-blue-500/10 text-xs">
+                                    <span className="text-muted-foreground flex items-center gap-1">
+                                      <Monitor className="w-3 h-3" /> This device:
+                                    </span>
+                                    <span className="font-mono block mt-1 break-all">{formatValue(localVal)}</span>
+                                  </div>
+                                  <div className="p-2 rounded bg-orange-500/10 text-xs">
+                                    <span className="text-muted-foreground flex items-center gap-1">
+                                      <Smartphone className="w-3 h-3" /> Other:
+                                    </span>
+                                    <span className="font-mono block mt-1 break-all">{formatValue(remoteVal)}</span>
+                                  </div>
                                 </div>
-                                <ArrowRight className="w-4 h-4 text-muted-foreground flex-shrink-0" />
-                                <div className="flex-1 p-2 rounded bg-orange-500/10 text-xs">
-                                  <span className="text-muted-foreground">Other: </span>
-                                  <span className="font-mono">{formatValue(remoteVal)}</span>
-                                </div>
-                              </div>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -234,31 +426,65 @@ export function ConflictResolutionDialog({ open, onOpenChange }: ConflictResolut
 
                   {/* Actions */}
                   <div className="flex items-center gap-2 pt-2">
-                    <Button
-                      size="sm"
-                      variant="default"
-                      className="flex-1 bg-blue-600 hover:bg-blue-700"
-                      onClick={() => handleResolve(conflict.id, 'local')}
-                    >
-                      <Monitor className="w-4 h-4 mr-1" />
-                      Keep Local
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="default"
-                      className="flex-1 bg-orange-600 hover:bg-orange-700"
-                      onClick={() => handleResolve(conflict.id, 'remote')}
-                    >
-                      <Smartphone className="w-4 h-4 mr-1" />
-                      Keep Remote
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleDismiss(conflict.id)}
-                    >
-                      <X className="w-4 h-4" />
-                    </Button>
+                    {isMergeMode ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="default"
+                          className="flex-1 bg-green-600 hover:bg-green-700"
+                          onClick={() => handleMergeResolve(conflict)}
+                        >
+                          <Check className="w-4 h-4 mr-1" />
+                          Apply Merge
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1"
+                          onClick={() => toggleMergeMode(conflict.id, diffs)}
+                        >
+                          Cancel Merge
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="default"
+                          className="flex-1 bg-blue-600 hover:bg-blue-700"
+                          onClick={() => handleResolve(conflict.id, 'local')}
+                        >
+                          <Monitor className="w-4 h-4 mr-1" />
+                          Keep Local
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="default"
+                          className="flex-1 bg-orange-600 hover:bg-orange-700"
+                          onClick={() => handleResolve(conflict.id, 'remote')}
+                        >
+                          <Smartphone className="w-4 h-4 mr-1" />
+                          Keep Remote
+                        </Button>
+                        {diffs.length > 0 && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => toggleMergeMode(conflict.id, diffs)}
+                            title="Merge specific fields"
+                          >
+                            <Merge className="w-4 h-4" />
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDismiss(conflict.id)}
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
               );
