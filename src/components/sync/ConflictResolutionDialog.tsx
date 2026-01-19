@@ -22,6 +22,7 @@ import {
   ChevronDown,
   ChevronUp,
   Merge,
+  Eye,
 } from 'lucide-react';
 import { conflictManager, ConflictRecord } from '@/lib/conflictManager';
 import { format } from 'date-fns';
@@ -42,6 +43,29 @@ export function ConflictResolutionDialog({ open, onOpenChange }: ConflictResolut
   const [expandedConflicts, setExpandedConflicts] = useState<Set<string>>(new Set());
   const [mergeMode, setMergeMode] = useState<Set<string>>(new Set());
   const [fieldSelections, setFieldSelections] = useState<Record<string, FieldSelection>>({});
+  const [showPreview, setShowPreview] = useState<Set<string>>(new Set());
+
+  const togglePreview = (conflictId: string) => {
+    const newPreview = new Set(showPreview);
+    if (newPreview.has(conflictId)) {
+      newPreview.delete(conflictId);
+    } else {
+      newPreview.add(conflictId);
+    }
+    setShowPreview(newPreview);
+  };
+
+  const getMergedPreview = (conflict: ConflictRecord, selections: FieldSelection): Record<string, any> => {
+    const merged = { ...conflict.localVersion };
+    Object.entries(selections).forEach(([key, source]) => {
+      if (source === 'remote') {
+        merged[key] = conflict.remoteVersion[key];
+      }
+    });
+    // Show updatedAt as "now" since it will be updated on apply
+    merged.updatedAt = '(will be set to current time)';
+    return merged;
+  };
 
   useEffect(() => {
     const updateConflicts = () => {
@@ -157,6 +181,11 @@ export function ConflictResolutionDialog({ open, onOpenChange }: ConflictResolut
     setFieldSelections(prev => {
       const { [conflict.id]: _, ...rest } = prev;
       return rest;
+    });
+    setShowPreview(prev => {
+      const newSet = new Set(prev);
+      newSet.delete(conflict.id);
+      return newSet;
     });
   };
 
@@ -420,6 +449,74 @@ export function ConflictResolutionDialog({ open, onOpenChange }: ConflictResolut
                             </div>
                           ))}
                         </div>
+
+                        {/* Merge Preview Panel */}
+                        {isMergeMode && (
+                          <div className="mt-4 space-y-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="w-full justify-center gap-2"
+                              onClick={() => togglePreview(conflict.id)}
+                            >
+                              <Eye className="w-4 h-4" />
+                              {showPreview.has(conflict.id) ? 'Hide Preview' : 'Show Merged Preview'}
+                            </Button>
+                            
+                            {showPreview.has(conflict.id) && (
+                              <div className="p-4 rounded-lg bg-green-500/10 border border-green-500/30 space-y-3">
+                                <div className="flex items-center gap-2 text-sm font-medium text-green-700 dark:text-green-300">
+                                  <Eye className="w-4 h-4" />
+                                  Final Merged Record Preview
+                                </div>
+                                <div className="space-y-2">
+                                  {(() => {
+                                    const preview = getMergedPreview(conflict, currentSelections);
+                                    const excludeKeys = ['id', 'createdAt'];
+                                    return Object.entries(preview)
+                                      .filter(([key]) => !excludeKeys.includes(key))
+                                      .map(([key, value]) => {
+                                        const isFromRemote = currentSelections[key] === 'remote';
+                                        const isDiffField = diffs.some(d => d.key === key);
+                                        return (
+                                          <div 
+                                            key={key} 
+                                            className={`flex items-start justify-between p-2 rounded-md text-xs ${
+                                              isDiffField 
+                                                ? isFromRemote 
+                                                  ? 'bg-orange-500/20 border border-orange-500/30' 
+                                                  : 'bg-blue-500/20 border border-blue-500/30'
+                                                : 'bg-muted/50'
+                                            }`}
+                                          >
+                                            <span className="font-medium text-muted-foreground">{formatFieldName(key)}</span>
+                                            <div className="flex items-center gap-2 text-right max-w-[60%]">
+                                              <span className="font-mono break-all">{formatValue(value)}</span>
+                                              {isDiffField && (
+                                                <Badge 
+                                                  variant="outline" 
+                                                  className={`text-[10px] shrink-0 ${
+                                                    isFromRemote 
+                                                      ? 'border-orange-500/50 text-orange-600 dark:text-orange-400' 
+                                                      : 'border-blue-500/50 text-blue-600 dark:text-blue-400'
+                                                  }`}
+                                                >
+                                                  {isFromRemote ? 'remote' : 'local'}
+                                                </Badge>
+                                              )}
+                                            </div>
+                                          </div>
+                                        );
+                                      });
+                                  })()}
+                                </div>
+                                <p className="text-xs text-muted-foreground text-center pt-2 border-t border-green-500/20">
+                                  This is how the record will look after applying the merge
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </>
                   )}
