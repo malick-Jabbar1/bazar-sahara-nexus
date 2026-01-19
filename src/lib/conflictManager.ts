@@ -9,21 +9,39 @@ export interface ConflictRecord {
   remoteUpdatedAt: string;
   remoteDeviceId: string;
   detectedAt: string;
-  status: 'pending' | 'resolved';
+  status: 'pending' | 'resolved' | 'auto-resolved';
   resolution?: 'local' | 'remote' | 'merged';
+  autoResolved?: boolean;
+}
+
+export type AutoResolveRule = 'manual' | 'prefer-local' | 'prefer-remote' | 'prefer-newest' | 'prefer-oldest';
+
+export interface AutoResolveSettings {
+  globalRule: AutoResolveRule;
+  dataTypeRules: Record<string, AutoResolveRule>;
+  enabled: boolean;
 }
 
 const STORAGE_KEY = 'bazar-sahara-conflicts';
+const SETTINGS_KEY = 'bazar-sahara-conflict-settings';
 const MAX_CONFLICTS = 50;
 
 type ConflictListener = () => void;
 
+const DEFAULT_SETTINGS: AutoResolveSettings = {
+  globalRule: 'manual',
+  dataTypeRules: {},
+  enabled: false,
+};
+
 class ConflictManager {
   private conflicts: ConflictRecord[] = [];
   private listeners = new Set<ConflictListener>();
+  private settings: AutoResolveSettings = DEFAULT_SETTINGS;
 
   constructor() {
     this.loadFromStorage();
+    this.loadSettings();
   }
 
   private loadFromStorage() {
@@ -45,13 +63,84 @@ class ConflictManager {
     }
   }
 
+  private loadSettings() {
+    try {
+      const stored = localStorage.getItem(SETTINGS_KEY);
+      if (stored) {
+        this.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(stored) };
+      }
+    } catch (error) {
+      console.warn('Failed to load conflict settings:', error);
+    }
+  }
+
+  private saveSettings() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+    } catch (error) {
+      console.warn('Failed to save conflict settings:', error);
+    }
+  }
+
+  getSettings(): AutoResolveSettings {
+    return { ...this.settings };
+  }
+
+  updateSettings(newSettings: Partial<AutoResolveSettings>) {
+    this.settings = { ...this.settings, ...newSettings };
+    this.saveSettings();
+    this.notifyListeners();
+  }
+
+  setDataTypeRule(dataType: string, rule: AutoResolveRule) {
+    this.settings.dataTypeRules = {
+      ...this.settings.dataTypeRules,
+      [dataType]: rule,
+    };
+    this.saveSettings();
+    this.notifyListeners();
+  }
+
+  private getRuleForDataType(dataType: string): AutoResolveRule {
+    return this.settings.dataTypeRules[dataType] || this.settings.globalRule;
+  }
+
+  private shouldAutoResolve(dataType: string): boolean {
+    if (!this.settings.enabled) return false;
+    const rule = this.getRuleForDataType(dataType);
+    return rule !== 'manual';
+  }
+
+  private autoResolveConflict(conflict: ConflictRecord): 'local' | 'remote' | null {
+    const rule = this.getRuleForDataType(conflict.dataType);
+    
+    switch (rule) {
+      case 'prefer-local':
+        return 'local';
+      case 'prefer-remote':
+        return 'remote';
+      case 'prefer-newest': {
+        const localTime = new Date(conflict.localUpdatedAt).getTime();
+        const remoteTime = new Date(conflict.remoteUpdatedAt).getTime();
+        return localTime >= remoteTime ? 'local' : 'remote';
+      }
+      case 'prefer-oldest': {
+        const localTime = new Date(conflict.localUpdatedAt).getTime();
+        const remoteTime = new Date(conflict.remoteUpdatedAt).getTime();
+        return localTime <= remoteTime ? 'local' : 'remote';
+      }
+      default:
+        return null;
+    }
+  }
+
   addConflict(
     recordId: string,
     dataType: string,
     localVersion: any,
     remoteVersion: any,
     remoteDeviceId: string
-  ): ConflictRecord {
+  ): ConflictRecord | null {
     // Check if conflict already exists for this record
     const existing = this.conflicts.find(
       c => c.recordId === recordId && c.dataType === dataType && c.status === 'pending'
@@ -79,6 +168,23 @@ class ConflictManager {
       detectedAt: new Date().toISOString(),
       status: 'pending',
     };
+
+    // Check for auto-resolve
+    if (this.shouldAutoResolve(dataType)) {
+      const resolution = this.autoResolveConflict(conflict);
+      if (resolution) {
+        conflict.status = 'auto-resolved';
+        conflict.resolution = resolution;
+        conflict.autoResolved = true;
+        this.conflicts.unshift(conflict);
+        if (this.conflicts.length > MAX_CONFLICTS) {
+          this.conflicts = this.conflicts.slice(0, MAX_CONFLICTS);
+        }
+        this.saveToStorage();
+        this.notifyListeners();
+        return conflict;
+      }
+    }
 
     this.conflicts.unshift(conflict);
 
@@ -116,8 +222,36 @@ class ConflictManager {
     return { conflict, resolvedData };
   }
 
+  autoResolveAllPending(): number {
+    let resolved = 0;
+    const pending = this.conflicts.filter(c => c.status === 'pending');
+    
+    for (const conflict of pending) {
+      if (this.shouldAutoResolve(conflict.dataType)) {
+        const resolution = this.autoResolveConflict(conflict);
+        if (resolution) {
+          conflict.status = 'auto-resolved';
+          conflict.resolution = resolution;
+          conflict.autoResolved = true;
+          resolved++;
+        }
+      }
+    }
+
+    if (resolved > 0) {
+      this.saveToStorage();
+      this.notifyListeners();
+    }
+
+    return resolved;
+  }
+
   getPendingConflicts(): ConflictRecord[] {
     return this.conflicts.filter(c => c.status === 'pending');
+  }
+
+  getAutoResolvedConflicts(): ConflictRecord[] {
+    return this.conflicts.filter(c => c.status === 'auto-resolved');
   }
 
   getAllConflicts(): ConflictRecord[] {
@@ -136,6 +270,12 @@ class ConflictManager {
 
   clearResolvedConflicts() {
     this.conflicts = this.conflicts.filter(c => c.status === 'pending');
+    this.saveToStorage();
+    this.notifyListeners();
+  }
+
+  clearAutoResolvedConflicts() {
+    this.conflicts = this.conflicts.filter(c => c.status !== 'auto-resolved');
     this.saveToStorage();
     this.notifyListeners();
   }
