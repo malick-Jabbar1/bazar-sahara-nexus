@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Return } from "@/types";
-import { Eye, Search, CheckCircle, XCircle } from "lucide-react";
+import { Eye, Search, CheckCircle, XCircle, Printer } from "lucide-react";
+import { PrintReturnButton } from "@/components/print/PrintReturn";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { returnStorage } from "@/lib/storage";
@@ -245,11 +246,14 @@ export const ReturnsTable = ({ returns, onReturnUpdated }: ReturnsTableProps) =>
 
               {/* Status & Actions */}
               <div className="flex items-center justify-between pt-4 border-t">
-                <div>
-                  <p className="text-sm text-muted-foreground">Status</p>
-                  <Badge variant={getStatusVariant(selectedReturn.status)} className="mt-1">
-                    {selectedReturn.status}
-                  </Badge>
+                <div className="flex items-center gap-3">
+                  <PrintReturnButton returnItem={selectedReturn} />
+                  <div>
+                    <p className="text-sm text-muted-foreground">Status</p>
+                    <Badge variant={getStatusVariant(selectedReturn.status)} className="mt-1">
+                      {selectedReturn.status}
+                    </Badge>
+                  </div>
                 </div>
                 {selectedReturn.status === 'pending' && (
                   <div className="flex gap-2">

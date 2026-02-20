@@ -17,6 +17,7 @@ import {
   Bell,
   Award,
   MapPin,
+  Shield,
 } from "lucide-react";
 
 import {
@@ -30,93 +31,31 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useAuth } from "@/hooks/useAuth";
 
 const menuItems = [
-  {
-    title: "Dashboard",
-    url: "/",
-    icon: LayoutDashboard,
-  },
-  {
-    title: "Suppliers",
-    url: "/suppliers",
-    icon: Users,
-  },
-  {
-    title: "Products",
-    url: "/products", 
-    icon: Package,
-  },
-  {
-    title: "Sales",
-    url: "/sales",
-    icon: ShoppingCart,
-  },
-  {
-    title: "Customers",
-    url: "/customers",
-    icon: UserCircle,
-  },
-  {
-    title: "Returns",
-    url: "/returns",
-    icon: RotateCcw,
-  },
-  {
-    title: "Stock Adjustments",
-    url: "/stock-adjustments",
-    icon: ClipboardList,
-  },
-  {
-    title: "Purchase Orders",
-    url: "/purchase-orders",
-    icon: FileText,
-  },
-  {
-    title: "Expenses",
-    url: "/expenses",
-    icon: Receipt,
-  },
-  {
-    title: "Coupons",
-    url: "/coupons",
-    icon: Ticket,
-  },
-  {
-    title: "Employees",
-    url: "/employees",
-    icon: UserCog,
-  },
-  {
-    title: "Inventory Alerts",
-    url: "/inventory-alerts",
-    icon: Bell,
-  },
-  {
-    title: "Loyalty Program",
-    url: "/loyalty",
-    icon: Award,
-  },
-  {
-    title: "Locations",
-    url: "/locations",
-    icon: MapPin,
-  },
-  {
-    title: "Reports",
-    url: "/reports",
-    icon: BarChart3,
-  },
-  {
-    title: "Settings",
-    url: "/settings",
-    icon: Settings,
-  },
+  { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Suppliers", url: "/suppliers", icon: Users },
+  { title: "Products", url: "/products", icon: Package },
+  { title: "Sales", url: "/sales", icon: ShoppingCart },
+  { title: "Customers", url: "/customers", icon: UserCircle },
+  { title: "Returns", url: "/returns", icon: RotateCcw },
+  { title: "Stock Adjustments", url: "/stock-adjustments", icon: ClipboardList },
+  { title: "Purchase Orders", url: "/purchase-orders", icon: FileText },
+  { title: "Expenses", url: "/expenses", icon: Receipt },
+  { title: "Coupons", url: "/coupons", icon: Ticket },
+  { title: "Employees", url: "/employees", icon: UserCog },
+  { title: "Inventory Alerts", url: "/inventory-alerts", icon: Bell },
+  { title: "Loyalty Program", url: "/loyalty", icon: Award },
+  { title: "Locations", url: "/locations", icon: MapPin },
+  { title: "Reports", url: "/reports", icon: BarChart3 },
+  { title: "Settings", url: "/settings", icon: Settings },
 ];
 
 export function AppSidebar() {
   const { state } = useSidebar();
   const location = useLocation();
+  const { role } = useAuth();
   const currentPath = location.pathname;
   const isCollapsed = state === "collapsed";
 
@@ -127,8 +66,8 @@ export function AppSidebar() {
   };
 
   const getNavCls = ({ isActive }: { isActive: boolean }) =>
-    isActive 
-      ? "bg-gradient-to-r from-[hsl(220,80%,55%)] to-[hsl(240,85%,65%)] text-white shadow-glow font-semibold" 
+    isActive
+      ? "bg-gradient-to-r from-[hsl(220,80%,55%)] to-[hsl(240,85%,65%)] text-white shadow-glow font-semibold"
       : "hover:bg-white/10 text-white/70 hover:text-white font-medium";
 
   return (
@@ -151,30 +90,43 @@ export function AppSidebar() {
 
         <SidebarGroup>
           <SidebarGroupLabel className="text-white/90 font-semibold">Main Navigation</SidebarGroupLabel>
-          
+
           <SidebarGroupContent>
             <SidebarMenu>
               {menuItems.map((item) => {
                 const isItemActive = isActive(item.url);
-                
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton asChild>
-                      <NavLink 
-                        to={item.url} 
-                        end={item.url === "/"} 
+                      <NavLink
+                        to={item.url}
+                        end={item.url === "/"}
                         className={getNavCls({ isActive: isItemActive })}
                         title={isCollapsed ? item.title : ""}
                       >
                         <item.icon className="w-5 h-5" />
-                        {!isCollapsed && (
-                          <span className="font-medium">{item.title}</span>
-                        )}
+                        {!isCollapsed && <span className="font-medium">{item.title}</span>}
                       </NavLink>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 );
               })}
+
+              {/* Admin-only link */}
+              {role === "admin" && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild>
+                    <NavLink
+                      to="/admin"
+                      className={getNavCls({ isActive: isActive("/admin") })}
+                      title={isCollapsed ? "Admin Panel" : ""}
+                    >
+                      <Shield className="w-5 h-5" />
+                      {!isCollapsed && <span className="font-medium">Admin Panel</span>}
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PurchaseOrder } from "@/types";
-import { Search, Eye, CheckCircle, Truck } from "lucide-react";
+import { Search, Eye, CheckCircle, Truck, Printer } from "lucide-react";
+import { PrintPurchaseOrderButton } from "@/components/print/PrintPurchaseOrder";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
 import { purchaseOrderStorage, productStorage } from "@/lib/storage";
@@ -257,16 +258,15 @@ export const PurchaseOrdersTable = ({ purchaseOrders, onPurchaseOrderUpdated }: 
               )}
 
               {/* Actions */}
-              {(selectedPO.status === 'confirmed' || selectedPO.status === 'sent') && (
-                <div className="flex justify-end pt-4 border-t">
-                  <Button
-                    onClick={() => handleReceive(selectedPO.id)}
-                  >
+              <div className="flex items-center justify-between pt-4 border-t">
+                <PrintPurchaseOrderButton po={selectedPO} />
+                {(selectedPO.status === 'confirmed' || selectedPO.status === 'sent') && (
+                  <Button onClick={() => handleReceive(selectedPO.id)}>
                     <CheckCircle className="h-4 w-4 mr-2" />
                     Mark as Received
                   </Button>
-                </div>
-              )}
+                )}
+              </div>
 
               {selectedPO.receivedDate && (
                 <Card className="p-3 bg-green-500/10 border-green-500/20">
