@@ -1,4 +1,4 @@
-import { Search, User, Wifi, WifiOff, RefreshCw, History, LogOut } from "lucide-react";
+import { Search, User, Wifi, WifiOff, RefreshCw, History, LogOut, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -124,6 +124,14 @@ export function TopBar() {
               <User className="mr-2 h-4 w-4" />
               <span>Settings</span>
             </DropdownMenuItem>
+            {role === 'admin' && (
+              <>
+                <DropdownMenuItem className="hover:bg-muted cursor-pointer" onClick={() => navigate('/admin')}>
+                  <Shield className="mr-2 h-4 w-4" />
+                  <span>Admin Panel</span>
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem className="hover:bg-muted cursor-pointer text-destructive" onClick={handleSignOut}>
               <LogOut className="mr-2 h-4 w-4" />

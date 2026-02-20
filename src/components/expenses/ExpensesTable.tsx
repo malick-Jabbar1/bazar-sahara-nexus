@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { format } from 'date-fns';
-import { MoreHorizontal, Trash2, CheckCircle } from 'lucide-react';
+import { MoreHorizontal, Trash2, CheckCircle, Printer } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -9,6 +9,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { expenseStorage } from '@/lib/storage';
 import { Expense } from '@/types';
 import { toast } from '@/hooks/use-toast';
+import { PrintExpenseButton } from '@/components/print/PrintExpense';
+
 
 interface ExpensesTableProps {
   onUpdate?: () => void;
@@ -102,6 +104,11 @@ export const ExpensesTable = ({ onUpdate }: ExpensesTableProps) => {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        <DropdownMenuItem asChild>
+                          <div className="flex items-center">
+                            <PrintExpenseButton expense={expense} />
+                          </div>
+                        </DropdownMenuItem>
                         {expense.status !== 'paid' && (
                           <DropdownMenuItem onClick={() => handleMarkAsPaid(expense)}>
                             <CheckCircle className="mr-2 h-4 w-4" />

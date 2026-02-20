@@ -23,6 +23,7 @@ import Loyalty from "./pages/Loyalty";
 import Locations from "./pages/Locations";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
+import AdminPanel from "./pages/AdminPanel";
 import CustomerPortal from "./pages/CustomerPortal";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
@@ -68,6 +69,7 @@ function AuthenticatedApp() {
         <Route path="/locations" element={<Locations />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/admin" element={<AdminPanel />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppLayout>
