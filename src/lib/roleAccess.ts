@@ -1,0 +1,52 @@
+import type { AppRole } from "@/hooks/useAuth";
+
+/** Routes each role is allowed to access. Admin gets everything. */
+const ROLE_ROUTES: Record<AppRole, string[]> = {
+  admin: ["*"],
+  manager: [
+    "/", "/suppliers", "/products", "/sales", "/customers", "/returns",
+    "/stock-adjustments", "/purchase-orders", "/expenses", "/coupons",
+    "/employees", "/inventory-alerts", "/loyalty", "/locations",
+    "/reports", "/settings", "/profile",
+  ],
+  cashier: [
+    "/", "/sales", "/customers", "/returns", "/coupons", "/loyalty", "/profile", "/settings",
+  ],
+  stock_keeper: [
+    "/", "/products", "/stock-adjustments", "/purchase-orders",
+    "/inventory-alerts", "/locations", "/profile", "/settings",
+  ],
+};
+
+export function canAccessRoute(role: AppRole | null, path: string): boolean {
+  if (!role) return false;
+  const allowed = ROLE_ROUTES[role];
+  if (allowed.includes("*")) return true;
+  return allowed.includes(path);
+}
+
+export function getMenuItems(role: AppRole | null) {
+  const allItems = [
+    { title: "Dashboard", url: "/" },
+    { title: "Suppliers", url: "/suppliers" },
+    { title: "Products", url: "/products" },
+    { title: "Sales", url: "/sales" },
+    { title: "Customers", url: "/customers" },
+    { title: "Returns", url: "/returns" },
+    { title: "Stock Adjustments", url: "/stock-adjustments" },
+    { title: "Purchase Orders", url: "/purchase-orders" },
+    { title: "Expenses", url: "/expenses" },
+    { title: "Coupons", url: "/coupons" },
+    { title: "Employees", url: "/employees" },
+    { title: "Inventory Alerts", url: "/inventory-alerts" },
+    { title: "Loyalty Program", url: "/loyalty" },
+    { title: "Locations", url: "/locations" },
+    { title: "Reports", url: "/reports" },
+    { title: "Settings", url: "/settings" },
+  ];
+
+  if (!role) return [];
+  if (role === "admin") return allItems;
+  const allowed = ROLE_ROUTES[role];
+  return allItems.filter((item) => allowed.includes(item.url));
+}

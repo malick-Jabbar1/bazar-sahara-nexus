@@ -24,16 +24,24 @@ import Locations from "./pages/Locations";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import AdminPanel from "./pages/AdminPanel";
+import Profile from "./pages/Profile";
 import CustomerPortal from "./pages/CustomerPortal";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
+import { canAccessRoute } from "./lib/roleAccess";
 
 const queryClient = new QueryClient();
 
 // Initialize storage (no sample data)
 initializeStorage();
+
+function RoleGate({ path, children }: { path: string; children: React.ReactNode }) {
+  const { role } = useAuth();
+  if (!canAccessRoute(role, path)) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
 
 function AuthenticatedApp() {
   const { user, loading } = useAuth();
@@ -54,22 +62,23 @@ function AuthenticatedApp() {
     <AppLayout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
-        <Route path="/suppliers" element={<Suppliers />} />
-        <Route path="/products" element={<Products />} />
-        <Route path="/sales" element={<Sales />} />
-        <Route path="/customers" element={<Customers />} />
-        <Route path="/returns" element={<Returns />} />
-        <Route path="/stock-adjustments" element={<StockAdjustments />} />
-        <Route path="/purchase-orders" element={<PurchaseOrders />} />
-        <Route path="/expenses" element={<Expenses />} />
-        <Route path="/coupons" element={<Coupons />} />
-        <Route path="/employees" element={<Employees />} />
-        <Route path="/inventory-alerts" element={<InventoryAlerts />} />
-        <Route path="/loyalty" element={<Loyalty />} />
-        <Route path="/locations" element={<Locations />} />
-        <Route path="/reports" element={<Reports />} />
+        <Route path="/suppliers" element={<RoleGate path="/suppliers"><Suppliers /></RoleGate>} />
+        <Route path="/products" element={<RoleGate path="/products"><Products /></RoleGate>} />
+        <Route path="/sales" element={<RoleGate path="/sales"><Sales /></RoleGate>} />
+        <Route path="/customers" element={<RoleGate path="/customers"><Customers /></RoleGate>} />
+        <Route path="/returns" element={<RoleGate path="/returns"><Returns /></RoleGate>} />
+        <Route path="/stock-adjustments" element={<RoleGate path="/stock-adjustments"><StockAdjustments /></RoleGate>} />
+        <Route path="/purchase-orders" element={<RoleGate path="/purchase-orders"><PurchaseOrders /></RoleGate>} />
+        <Route path="/expenses" element={<RoleGate path="/expenses"><Expenses /></RoleGate>} />
+        <Route path="/coupons" element={<RoleGate path="/coupons"><Coupons /></RoleGate>} />
+        <Route path="/employees" element={<RoleGate path="/employees"><Employees /></RoleGate>} />
+        <Route path="/inventory-alerts" element={<RoleGate path="/inventory-alerts"><InventoryAlerts /></RoleGate>} />
+        <Route path="/loyalty" element={<RoleGate path="/loyalty"><Loyalty /></RoleGate>} />
+        <Route path="/locations" element={<RoleGate path="/locations"><Locations /></RoleGate>} />
+        <Route path="/reports" element={<RoleGate path="/reports"><Reports /></RoleGate>} />
         <Route path="/settings" element={<Settings />} />
-        <Route path="/admin" element={<AdminPanel />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/admin" element={<RoleGate path="/admin"><AdminPanel /></RoleGate>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppLayout>
