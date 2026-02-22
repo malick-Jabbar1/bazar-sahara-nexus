@@ -18,8 +18,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Shield, Search, Users, RefreshCw, UserCog } from "lucide-react";
+import { Shield, Search, Users, RefreshCw, UserCog, History } from "lucide-react";
 import { format } from "date-fns";
 
 interface UserProfile {
@@ -30,17 +31,18 @@ interface UserProfile {
   role: AppRole | null;
 }
 
-const ROLES: AppRole[] = ["admin", "manager", "cashier", "stock_keeper"];
+interface AuditEntry {
+  id: string;
+  performed_by: string;
+  action: string;
+  target_user_id: string | null;
+  details: Record<string, any>;
+  created_at: string;
+  performer_name?: string;
+  target_name?: string;
+}
 
-const roleBadgeVariant = (role: AppRole | null): "default" | "secondary" | "outline" | "destructive" => {
-  switch (role) {
-    case "admin": return "default";
-    case "manager": return "secondary";
-    case "cashier": return "outline";
-    case "stock_keeper": return "outline";
-    default: return "outline";
-  }
-};
+const ROLES: AppRole[] = ["admin", "manager", "cashier", "stock_keeper"];
 
 const roleBadgeColor = (role: AppRole | null) => {
   switch (role) {
@@ -57,39 +59,35 @@ export default function AdminPanel() {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [pendingChange, setPendingChange] = useState<{ userId: string; displayName: string | null; newRole: AppRole } | null>(null);
+  const [pendingChange, setPendingChange] = useState<{ userId: string; displayName: string | null; newRole: AppRole; oldRole: AppRole | null } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
     try {
-      // Fetch all profiles
       const { data: profiles, error: profilesError } = await supabase
         .from("profiles")
         .select("user_id, display_name, email, created_at")
         .order("created_at", { ascending: true });
-
       if (profilesError) throw profilesError;
 
-      // Fetch all roles
       const { data: roles, error: rolesError } = await supabase
         .from("user_roles")
         .select("user_id, role");
-
       if (rolesError) throw rolesError;
 
       const roleMap: Record<string, AppRole> = {};
       roles?.forEach(r => { roleMap[r.user_id] = r.role as AppRole; });
 
-      const merged: UserProfile[] = (profiles || []).map(p => ({
+      setUsers((profiles || []).map(p => ({
         user_id: p.user_id,
         display_name: p.display_name,
         email: p.email,
         created_at: p.created_at,
         role: roleMap[p.user_id] || null,
-      }));
-
-      setUsers(merged);
+      })));
     } catch (err: any) {
       toast.error("Failed to load users: " + err.message);
     } finally {
@@ -97,30 +95,64 @@ export default function AdminPanel() {
     }
   }, []);
 
+  const loadAuditLog = useCallback(async () => {
+    setAuditLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from("audit_log")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+
+      // Gather unique user IDs to resolve names
+      const userIds = new Set<string>();
+      (data || []).forEach(e => {
+        userIds.add(e.performed_by);
+        if (e.target_user_id) userIds.add(e.target_user_id);
+      });
+
+      const { data: profiles } = await supabase
+        .from("profiles")
+        .select("user_id, display_name, email")
+        .in("user_id", Array.from(userIds));
+
+      const nameMap: Record<string, string> = {};
+      profiles?.forEach(p => { nameMap[p.user_id] = p.display_name || p.email || p.user_id; });
+
+      setAuditLog((data || []).map(e => ({
+        ...e,
+        details: (e.details as Record<string, any>) || {},
+        performer_name: nameMap[e.performed_by] || e.performed_by,
+        target_name: e.target_user_id ? (nameMap[e.target_user_id] || e.target_user_id) : undefined,
+      })));
+    } catch (err: any) {
+      toast.error("Failed to load audit log: " + err.message);
+    } finally {
+      setAuditLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadUsers();
-  }, [loadUsers]);
+    loadAuditLog();
+  }, [loadUsers, loadAuditLog]);
 
-  // Guard: only admins can access (after hooks)
-  if (role !== "admin") {
-    return <Navigate to="/" replace />;
-  }
+  if (role !== "admin") return <Navigate to="/" replace />;
 
-  const handleRoleChange = (userId: string, displayName: string | null, newRole: AppRole) => {
-    // Don't allow changing your own role
+  const handleRoleChange = (userId: string, displayName: string | null, newRole: AppRole, oldRole: AppRole | null) => {
     if (userId === user?.id) {
       toast.error("You cannot change your own role.");
       return;
     }
-    setPendingChange({ userId, displayName, newRole });
+    setPendingChange({ userId, displayName, newRole, oldRole });
   };
 
   const confirmRoleChange = async () => {
-    if (!pendingChange) return;
+    if (!pendingChange || !user) return;
     setSaving(true);
 
     try {
-      // Check if user already has a role row
       const { data: existing } = await supabase
         .from("user_roles")
         .select("id")
@@ -140,9 +172,21 @@ export default function AdminPanel() {
         if (error) throw error;
       }
 
+      // Log to audit
+      await supabase.from("audit_log").insert({
+        performed_by: user.id,
+        action: "role_change",
+        target_user_id: pendingChange.userId,
+        details: {
+          old_role: pendingChange.oldRole,
+          new_role: pendingChange.newRole,
+          target_name: pendingChange.displayName,
+        },
+      });
+
       toast.success(`Role updated to "${pendingChange.newRole.replace("_", " ")}" for ${pendingChange.displayName || "user"}`);
       setPendingChange(null);
-      await loadUsers();
+      await Promise.all([loadUsers(), loadAuditLog()]);
     } catch (err: any) {
       toast.error("Failed to update role: " + err.message);
     } finally {
@@ -177,7 +221,7 @@ export default function AdminPanel() {
             <p className="text-muted-foreground">Manage user accounts and permissions</p>
           </div>
         </div>
-        <Button variant="outline" onClick={loadUsers} disabled={loading} className="gap-2">
+        <Button variant="outline" onClick={() => { loadUsers(); loadAuditLog(); }} disabled={loading} className="gap-2">
           <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </Button>
@@ -204,109 +248,167 @@ export default function AdminPanel() {
         ))}
       </div>
 
-      {/* User Management Table */}
-      <Card className="bg-card/80 backdrop-blur-sm border-border/50">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UserCog className="h-5 w-5" />
-            User Roles
-          </CardTitle>
-          <CardDescription>
-            Promote or demote users. Changes take effect on their next login or page refresh.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Search */}
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by name, email or role..."
-              value={searchQuery}
-              onChange={e => setSearchQuery(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+      <Tabs defaultValue="users">
+        <TabsList>
+          <TabsTrigger value="users" className="gap-2"><UserCog className="h-4 w-4" /> User Roles</TabsTrigger>
+          <TabsTrigger value="audit" className="gap-2"><History className="h-4 w-4" /> Audit Log</TabsTrigger>
+        </TabsList>
 
-          {/* Table */}
-          <div className="rounded-lg border overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/50">
-                  <TableHead>User</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Current Role</TableHead>
-                  <TableHead>Member Since</TableHead>
-                  <TableHead className="text-right">Change Role</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">
-                      <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2" />
-                      Loading users...
-                    </TableCell>
-                  </TableRow>
-                ) : filteredUsers.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">
-                      No users found
-                    </TableCell>
-                  </TableRow>
-                ) : filteredUsers.map(u => (
-                  <TableRow key={u.user_id} className={u.user_id === user?.id ? "bg-primary/5" : ""}>
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
-                          {(u.display_name || u.email || "?")[0].toUpperCase()}
-                        </div>
-                        <span>{u.display_name || "—"}</span>
-                        {u.user_id === user?.id && (
-                          <Badge variant="outline" className="text-[10px] text-primary border-primary/30">You</Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground text-sm">{u.email}</TableCell>
-                    <TableCell>
-                      <Badge className={`capitalize ${roleBadgeColor(u.role)}`}>
-                        {u.role?.replace("_", " ") || "No role"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {format(new Date(u.created_at), "MMM dd, yyyy")}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {u.user_id === user?.id ? (
-                        <span className="text-xs text-muted-foreground italic">Cannot change own role</span>
-                      ) : (
-                        <Select
-                          value={u.role || ""}
-                          onValueChange={(val) => handleRoleChange(u.user_id, u.display_name, val as AppRole)}
-                        >
-                          <SelectTrigger className="w-40 ml-auto">
-                            <SelectValue placeholder="Select role" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {ROLES.map(r => (
-                              <SelectItem key={r} value={r} className="capitalize">
-                                {r.replace("_", " ")}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+        {/* Users Tab */}
+        <TabsContent value="users">
+          <Card className="bg-card/80 backdrop-blur-sm border-border/50">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <UserCog className="h-5 w-5" />
+                User Roles
+              </CardTitle>
+              <CardDescription>
+                Promote or demote users. Changes take effect on their next login or page refresh.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Search by name, email or role..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pl-9" />
+              </div>
+              <div className="rounded-lg border overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50">
+                      <TableHead>User</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Current Role</TableHead>
+                      <TableHead>Member Since</TableHead>
+                      <TableHead className="text-right">Change Role</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {loading ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">
+                          <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2" /> Loading users...
+                        </TableCell>
+                      </TableRow>
+                    ) : filteredUsers.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">No users found</TableCell>
+                      </TableRow>
+                    ) : filteredUsers.map(u => (
+                      <TableRow key={u.user_id} className={u.user_id === user?.id ? "bg-primary/5" : ""}>
+                        <TableCell className="font-medium">
+                          <div className="flex items-center gap-2">
+                            <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
+                              {(u.display_name || u.email || "?")[0].toUpperCase()}
+                            </div>
+                            <span>{u.display_name || "—"}</span>
+                            {u.user_id === user?.id && (
+                              <Badge variant="outline" className="text-[10px] text-primary border-primary/30">You</Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-muted-foreground text-sm">{u.email}</TableCell>
+                        <TableCell>
+                          <Badge className={`capitalize ${roleBadgeColor(u.role)}`}>
+                            {u.role?.replace("_", " ") || "No role"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {format(new Date(u.created_at), "MMM dd, yyyy")}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          {u.user_id === user?.id ? (
+                            <span className="text-xs text-muted-foreground italic">Cannot change own role</span>
+                          ) : (
+                            <Select
+                              value={u.role || ""}
+                              onValueChange={(val) => handleRoleChange(u.user_id, u.display_name, val as AppRole, u.role)}
+                            >
+                              <SelectTrigger className="w-40 ml-auto">
+                                <SelectValue placeholder="Select role" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {ROLES.map(r => (
+                                  <SelectItem key={r} value={r} className="capitalize">{r.replace("_", " ")}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                <strong>Roles:</strong> Admin — full access & user management. Manager — all features except admin panel. Cashier — sales & customers. Stock Keeper — products, stock & purchase orders.
+              </p>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-          <p className="text-xs text-muted-foreground">
-            <strong>Roles:</strong> Admin — full access & user management. Manager — all features except admin panel. Cashier — sales & customers. Stock Keeper — products, stock & purchase orders.
-          </p>
-        </CardContent>
-      </Card>
+        {/* Audit Log Tab */}
+        <TabsContent value="audit">
+          <Card className="bg-card/80 backdrop-blur-sm border-border/50">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <History className="h-5 w-5" />
+                Audit Log
+              </CardTitle>
+              <CardDescription>Recent administrative actions and role changes</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="rounded-lg border overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50">
+                      <TableHead>Date</TableHead>
+                      <TableHead>Performed By</TableHead>
+                      <TableHead>Action</TableHead>
+                      <TableHead>Target User</TableHead>
+                      <TableHead>Details</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {auditLoading ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">
+                          <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2" /> Loading...
+                        </TableCell>
+                      </TableRow>
+                    ) : auditLog.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">No audit entries yet</TableCell>
+                      </TableRow>
+                    ) : auditLog.map(entry => (
+                      <TableRow key={entry.id}>
+                        <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
+                          {format(new Date(entry.created_at), "MMM dd, yyyy HH:mm")}
+                        </TableCell>
+                        <TableCell className="font-medium">{entry.performer_name}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="capitalize">{entry.action.replace("_", " ")}</Badge>
+                        </TableCell>
+                        <TableCell>{entry.target_name || "—"}</TableCell>
+                        <TableCell className="text-sm">
+                          {entry.action === "role_change" && entry.details ? (
+                            <span>
+                              <Badge variant="outline" className="capitalize text-[10px] mr-1">{(entry.details.old_role || "none").replace("_", " ")}</Badge>
+                              →
+                              <Badge className={`capitalize text-[10px] ml-1 ${roleBadgeColor(entry.details.new_role)}`}>{(entry.details.new_role || "").replace("_", " ")}</Badge>
+                            </span>
+                          ) : (
+                            JSON.stringify(entry.details)
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
 
       {/* Confirm Dialog */}
       <AlertDialog open={!!pendingChange} onOpenChange={open => !open && setPendingChange(null)}>
