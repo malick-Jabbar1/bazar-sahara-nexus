@@ -32,31 +32,33 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/hooks/useAuth";
+import { getMenuItems } from "@/lib/roleAccess";
 
-const menuItems = [
-  { title: "Dashboard", url: "/", icon: LayoutDashboard },
-  { title: "Suppliers", url: "/suppliers", icon: Users },
-  { title: "Products", url: "/products", icon: Package },
-  { title: "Sales", url: "/sales", icon: ShoppingCart },
-  { title: "Customers", url: "/customers", icon: UserCircle },
-  { title: "Returns", url: "/returns", icon: RotateCcw },
-  { title: "Stock Adjustments", url: "/stock-adjustments", icon: ClipboardList },
-  { title: "Purchase Orders", url: "/purchase-orders", icon: FileText },
-  { title: "Expenses", url: "/expenses", icon: Receipt },
-  { title: "Coupons", url: "/coupons", icon: Ticket },
-  { title: "Employees", url: "/employees", icon: UserCog },
-  { title: "Inventory Alerts", url: "/inventory-alerts", icon: Bell },
-  { title: "Loyalty Program", url: "/loyalty", icon: Award },
-  { title: "Locations", url: "/locations", icon: MapPin },
-  { title: "Reports", url: "/reports", icon: BarChart3 },
-  { title: "Settings", url: "/settings", icon: Settings },
-];
+const iconMap: Record<string, any> = {
+  "/": LayoutDashboard,
+  "/suppliers": Users,
+  "/products": Package,
+  "/sales": ShoppingCart,
+  "/customers": UserCircle,
+  "/returns": RotateCcw,
+  "/stock-adjustments": ClipboardList,
+  "/purchase-orders": FileText,
+  "/expenses": Receipt,
+  "/coupons": Ticket,
+  "/employees": UserCog,
+  "/inventory-alerts": Bell,
+  "/loyalty": Award,
+  "/locations": MapPin,
+  "/reports": BarChart3,
+  "/settings": Settings,
+};
 
 export function AppSidebar() {
   const { state } = useSidebar();
   const location = useLocation();
   const { role } = useAuth();
   const currentPath = location.pathname;
+  const menuItems = getMenuItems(role);
   const isCollapsed = state === "collapsed";
 
   const isActive = (path: string) => {
@@ -93,8 +95,9 @@ export function AppSidebar() {
 
           <SidebarGroupContent>
             <SidebarMenu>
-              {menuItems.map((item) => {
+            {menuItems.map((item) => {
                 const isItemActive = isActive(item.url);
+                const Icon = iconMap[item.url] || LayoutDashboard;
                 return (
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton asChild>
@@ -104,7 +107,7 @@ export function AppSidebar() {
                         className={getNavCls({ isActive: isItemActive })}
                         title={isCollapsed ? item.title : ""}
                       >
-                        <item.icon className="w-5 h-5" />
+                        <Icon className="w-5 h-5" />
                         {!isCollapsed && <span className="font-medium">{item.title}</span>}
                       </NavLink>
                     </SidebarMenuButton>
