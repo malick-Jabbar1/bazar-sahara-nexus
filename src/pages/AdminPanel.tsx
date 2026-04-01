@@ -357,7 +357,35 @@ export default function AdminPanel() {
               </CardTitle>
               <CardDescription>Recent administrative actions and role changes</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              <div className="flex gap-2 justify-end">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                  disabled={auditLog.length === 0}
+                  onClick={() => {
+                    const data = auditLog.map(e => ({
+                      date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
+                      performed_by: e.performer_name || e.performed_by,
+                      action: e.action.replace("_", " "),
+                      target_user: e.target_name || "—",
+                      details: JSON.stringify(e.details),
+                    }));
+                    const ok = exportToCSV(data, "audit_log", [
+                      { key: "date", label: "Date" },
+                      { key: "performed_by", label: "Performed By" },
+                      { key: "action", label: "Action" },
+                      { key: "target_user", label: "Target User" },
+                      { key: "details", label: "Details" },
+                    ]);
+                    if (ok) toast.success("Audit log exported as CSV");
+                  }}
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  Export CSV
+                </Button>
+              </div>
               <div className="rounded-lg border overflow-hidden">
                 <Table>
                   <TableHeader>
