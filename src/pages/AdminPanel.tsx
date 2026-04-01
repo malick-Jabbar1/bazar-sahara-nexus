@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Shield, Search, Users, RefreshCw, UserCog, History } from "lucide-react";
+import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet } from "lucide-react";
+import { exportToCSV } from "@/lib/export";
 import { format } from "date-fns";
 
 interface UserProfile {
@@ -356,7 +357,35 @@ export default function AdminPanel() {
               </CardTitle>
               <CardDescription>Recent administrative actions and role changes</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
+              <div className="flex gap-2 justify-end">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                  disabled={auditLog.length === 0}
+                  onClick={() => {
+                    const data = auditLog.map(e => ({
+                      date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
+                      performed_by: e.performer_name || e.performed_by,
+                      action: e.action.replace("_", " "),
+                      target_user: e.target_name || "—",
+                      details: JSON.stringify(e.details),
+                    }));
+                    const ok = exportToCSV(data, "audit_log", [
+                      { key: "date", label: "Date" },
+                      { key: "performed_by", label: "Performed By" },
+                      { key: "action", label: "Action" },
+                      { key: "target_user", label: "Target User" },
+                      { key: "details", label: "Details" },
+                    ]);
+                    if (ok) toast.success("Audit log exported as CSV");
+                  }}
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                  Export CSV
+                </Button>
+              </div>
               <div className="rounded-lg border overflow-hidden">
                 <Table>
                   <TableHeader>
@@ -396,8 +425,12 @@ export default function AdminPanel() {
                               →
                               <Badge className={`capitalize text-[10px] ml-1 ${roleBadgeColor(entry.details.new_role)}`}>{(entry.details.new_role || "").replace("_", " ")}</Badge>
                             </span>
+                          ) : entry.action === "sign_in" && entry.details ? (
+                            <span className="text-muted-foreground">{entry.details.email}</span>
+                          ) : entry.action === "profile_update" && entry.details ? (
+                            <span className="text-muted-foreground">Name: {entry.details.display_name || "—"}</span>
                           ) : (
-                            JSON.stringify(entry.details)
+                            <span className="text-muted-foreground">{JSON.stringify(entry.details)}</span>
                           )}
                         </TableCell>
                       </TableRow>
