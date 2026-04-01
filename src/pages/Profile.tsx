@@ -88,6 +88,13 @@ export default function Profile() {
       toast.error("Failed to save profile");
     } else {
       toast.success("Profile updated successfully");
+      // Log profile update to audit log
+      await supabase.from("audit_log").insert({
+        performed_by: user.id,
+        action: "profile_update",
+        target_user_id: user.id,
+        details: { display_name: displayName, phone },
+      });
     }
     setSaving(false);
   };

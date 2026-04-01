@@ -425,8 +425,12 @@ export default function AdminPanel() {
                               →
                               <Badge className={`capitalize text-[10px] ml-1 ${roleBadgeColor(entry.details.new_role)}`}>{(entry.details.new_role || "").replace("_", " ")}</Badge>
                             </span>
+                          ) : entry.action === "sign_in" && entry.details ? (
+                            <span className="text-muted-foreground">{entry.details.email}</span>
+                          ) : entry.action === "profile_update" && entry.details ? (
+                            <span className="text-muted-foreground">Name: {entry.details.display_name || "—"}</span>
                           ) : (
-                            JSON.stringify(entry.details)
+                            <span className="text-muted-foreground">{JSON.stringify(entry.details)}</span>
                           )}
                         </TableCell>
                       </TableRow>

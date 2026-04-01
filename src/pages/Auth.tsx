@@ -35,6 +35,16 @@ export default function Auth() {
     setLoading(false);
     if (error) {
       toast({ title: "Login Failed", description: error.message, variant: "destructive" });
+    } else {
+      // Log sign-in to audit log
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        await supabase.from("audit_log").insert({
+          performed_by: user.id,
+          action: "sign_in",
+          details: { email: loginEmail },
+        });
+      }
     }
   };
 
