@@ -2,16 +2,26 @@ import { productStorage } from "@/lib/storage";
 import { Product } from "@/types";
 
 const babyItems = [
-  "Baby Onesie - White", "Baby Onesie - Blue", "Baby Onesie - Pink", "Baby Romper - Striped", "Baby Romper - Floral",
-  "Baby Bodysuit - Cotton", "Baby Sleepsuit - Stars", "Baby Dungarees - Denim", "Baby Cardigan - Knit", "Baby Jacket - Fleece",
-  "Baby Beanie - Wool", "Baby Mittens Set", "Baby Booties - Knit", "Baby Socks 3-Pack", "Baby Bib Set - 5pcs",
-  "Baby Dress - Floral", "Baby Dress - Tutu", "Baby Shorts - Cotton", "Baby Leggings - Striped", "Baby T-Shirt - Animal Print",
-  "Baby Hoodie - Bear Ears", "Baby Sweatshirt - Pastel", "Baby Pajama Set - Stars", "Baby Snowsuit - Winter", "Baby Swimsuit - UV Protection",
-  "Baby Christening Gown", "Baby Formal Suit", "Baby Hat - Sun Protection", "Baby Headband Set", "Baby Gloves - Winter",
-  "Baby Vest - Cotton 3pk", "Baby Joggers - Soft", "Baby Overalls - Corduroy", "Baby Kimono Top", "Baby Wrap Bodysuit",
-  "Baby Tunic - Embroidered", "Baby Polo Shirt", "Baby Cargo Pants", "Baby Denim Jacket", "Baby Rain Jacket",
-  "Baby Thermal Set", "Baby Flannel Shirt", "Baby Knit Pants", "Baby Muslin Dress", "Baby Linen Romper",
-  "Baby Swaddle Blanket", "Baby Sleep Sack", "Baby Footed Pajamas", "Baby Overall Dress", "Baby Puffer Vest",
+  "Baby Onesie - White", "Baby Onesie - Blue", "Baby Onesie - Pink", "Baby Onesie - Yellow", "Baby Onesie - Green",
+  "Baby Romper - Striped", "Baby Romper - Floral", "Baby Romper - Polka Dot", "Baby Romper - Animal", "Baby Romper - Plain",
+  "Baby Bodysuit - Cotton", "Baby Bodysuit - Organic", "Baby Bodysuit - Long Sleeve", "Baby Bodysuit - Printed", "Baby Sleepsuit - Stars",
+  "Baby Dungarees - Denim", "Baby Dungarees - Corduroy", "Baby Cardigan - Knit", "Baby Cardigan - Cotton", "Baby Jacket - Fleece",
+  "Baby Beanie - Wool", "Baby Beanie - Cotton", "Baby Mittens Set", "Baby Booties - Knit", "Baby Booties - Fleece",
+  "Baby Socks 3-Pack", "Baby Socks 5-Pack", "Baby Bib Set - 5pcs", "Baby Bib Set - 3pcs", "Baby Dress - Floral",
+  "Baby Dress - Tutu", "Baby Dress - Lace", "Baby Shorts - Cotton", "Baby Shorts - Denim", "Baby Leggings - Striped",
+  "Baby Leggings - Plain", "Baby T-Shirt - Animal Print", "Baby T-Shirt - Graphic", "Baby T-Shirt - Plain", "Baby Hoodie - Bear Ears",
+  "Baby Sweatshirt - Pastel", "Baby Sweatshirt - Graphic", "Baby Pajama Set - Stars", "Baby Pajama Set - Animals", "Baby Snowsuit - Winter",
+  "Baby Swimsuit - UV Protection", "Baby Christening Gown", "Baby Formal Suit", "Baby Hat - Sun Protection", "Baby Headband Set",
+  "Baby Gloves - Winter", "Baby Vest - Cotton 3pk", "Baby Vest - Wool", "Baby Joggers - Soft", "Baby Joggers - Fleece",
+  "Baby Overalls - Corduroy", "Baby Overalls - Denim", "Baby Kimono Top", "Baby Kimono Bodysuit", "Baby Wrap Bodysuit",
+  "Baby Tunic - Embroidered", "Baby Tunic - Cotton", "Baby Polo Shirt", "Baby Polo - Striped", "Baby Cargo Pants",
+  "Baby Denim Jacket", "Baby Rain Jacket", "Baby Thermal Set", "Baby Thermal Top", "Baby Flannel Shirt",
+  "Baby Knit Pants", "Baby Knit Sweater", "Baby Muslin Dress", "Baby Muslin Romper", "Baby Linen Romper",
+  "Baby Linen Dress", "Baby Swaddle Blanket", "Baby Sleep Sack", "Baby Sleep Sack - Warm", "Baby Footed Pajamas",
+  "Baby Overall Dress", "Baby Puffer Vest", "Baby Puffer Jacket", "Baby Tracksuit Set", "Baby Tracksuit Pants",
+  "Baby Bandana Bib", "Baby Mittens - Fleece", "Baby Leg Warmers", "Baby Bloomers - Ruffle", "Baby Bloomers - Cotton",
+  "Baby Jumpsuit - Fleece", "Baby Jumpsuit - Cotton", "Baby Cape - Hooded", "Baby Poncho - Knit", "Baby Waistcoat",
+  "Baby Kurta Set", "Baby Ethnic Dress", "Baby Party Dress", "Baby Tuxedo Romper", "Baby Bow Tie Set",
 ];
 
 const womenItems = [
@@ -72,7 +82,6 @@ export const seedGarmentProducts = () => {
   };
 
   createProducts(babyItems, "Baby", [5, 35], 0.45);
-  createProducts(babyItems, "Baby", [5, 35], 0.45); // second batch of 50 baby
   createProducts(womenItems, "Women", [15, 120], 0.4);
   createProducts(menItems, "Men", [12, 150], 0.4);
 
