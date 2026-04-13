@@ -25,6 +25,7 @@ import { PrintReceipt } from "./PrintReceipt";
 import { SplitPaymentDialog } from "./SplitPaymentDialog";
 import { BarcodeScanner } from "@/components/barcode/BarcodeScanner";
 import { syncManager } from "@/lib/syncManager";
+import { logAuditEvent } from "@/lib/auditLog";
 
 interface CreateSaleFormProps {
   open: boolean;
@@ -357,6 +358,15 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
       }
 
       setCreatedOrder(order);
+
+      // Log audit event
+      logAuditEvent("sale_created", {
+        order_number: order.orderNumber,
+        total: order.total,
+        items_count: selectedProducts.length,
+        payment_method: useSplitPayment ? "split" : paymentMethod,
+        customer_name: customerInfo.customerName || "Walk-in",
+      });
 
       // Sync data across devices
       syncManager.syncOrders();

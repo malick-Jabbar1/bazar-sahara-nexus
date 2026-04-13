@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { adjustmentStorage, productStorage } from "@/lib/storage";
 import { syncManager } from "@/lib/syncManager";
+import { logAuditEvent } from "@/lib/auditLog";
 import { StockAdjustment } from "@/types";
 
 const formSchema = z.object({
@@ -84,6 +85,14 @@ export const CreateAdjustmentForm = ({ onSuccess }: CreateAdjustmentFormProps) =
 
       adjustmentStorage.add(adjustment);
       syncManager.syncProducts();
+
+      logAuditEvent("stock_adjustment", {
+        product_name: product.name,
+        type: values.type,
+        quantity: values.quantity,
+        reason: values.reason,
+        new_stock: newStock,
+      });
 
       toast({
         title: "Success",

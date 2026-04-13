@@ -2,13 +2,14 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";  
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Search, Download } from "lucide-react";
+import { Plus, Search, Download, Package } from "lucide-react";
 import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { ProductsTable } from "@/components/products/ProductsTable";
 import { AddProductForm } from "@/components/products/AddProductForm";
 import { QuickBarcodeLookup } from "@/components/products/QuickBarcodeLookup";
 import { exportProducts, exportInventoryReport } from "@/lib/export";
+import { seedGarmentProducts } from "@/lib/seedProducts";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Products() {
@@ -90,6 +91,21 @@ export default function Products() {
           >
             <Download className="h-4 w-4" />
             Inventory Report
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => {
+              const count = seedGarmentProducts();
+              loadData();
+              toast({
+                title: "Products Seeded",
+                description: `Added ${count} garment products (Baby, Women, Men)`,
+              });
+            }}
+            className="gap-2 bg-background/50 backdrop-blur-sm"
+          >
+            <Package className="h-4 w-4" />
+            Seed Garments
           </Button>
           <Button onClick={() => setIsFormOpen(true)} className="bg-gradient-primary hover:opacity-90 hover-scale shadow-info">
             <Plus className="mr-2 h-4 w-4" />
