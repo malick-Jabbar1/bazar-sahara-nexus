@@ -8,7 +8,10 @@ export type AuditAction =
   | "product_created"
   | "product_updated"
   | "product_deleted"
-  | "stock_adjustment";
+  | "stock_adjustment"
+  | "customer_created"
+  | "customer_updated"
+  | "customer_deleted";
 
 export const logAuditEvent = async (
   action: AuditAction,

@@ -11,6 +11,7 @@ import {
 import { Product } from "@/types";
 import { productStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
+import { logAuditEvent } from "@/lib/auditLog";
 
 interface DeleteProductDialogProps {
   open: boolean;
@@ -32,6 +33,11 @@ export function DeleteProductDialog({
 
     try {
       productStorage.delete(product.id);
+      logAuditEvent("product_deleted", {
+        product_name: product.name,
+        sku: product.sku,
+        category: product.category,
+      });
       
       toast({
         title: "Product Deleted",

@@ -449,6 +449,12 @@ export default function AdminPanel() {
                             <span className="text-muted-foreground">{entry.details?.product_name} (SKU: {entry.details?.sku})</span>
                           ) : entry.action === "stock_adjustment" && entry.details ? (
                             <span className="text-muted-foreground">{entry.details.product_name}: {entry.details.type} {entry.details.quantity} ({entry.details.reason})</span>
+                          ) : entry.action === "product_deleted" && entry.details ? (
+                            <span className="text-muted-foreground">{entry.details.product_name}</span>
+                          ) : entry.action === "customer_created" || entry.action === "customer_updated" ? (
+                            <span className="text-muted-foreground">{entry.details?.customer_name} ({entry.details?.email || "—"})</span>
+                          ) : entry.action === "customer_deleted" && entry.details ? (
+                            <span className="text-muted-foreground">{entry.details.customer_name}</span>
                           ) : (
                             <span className="text-muted-foreground">{JSON.stringify(entry.details)}</span>
                           )}

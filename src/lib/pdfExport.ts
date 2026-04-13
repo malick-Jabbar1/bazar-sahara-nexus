@@ -80,6 +80,11 @@ function formatDetails(action: string, details: Record<string, any>): string {
       return `${details.product_name || "—"} (SKU: ${details.sku || "—"})`;
     case "product_deleted":
       return `${details.product_name || "—"}`;
+    case "customer_created":
+    case "customer_updated":
+      return `${details.customer_name || "—"} (${details.email || "—"})`;
+    case "customer_deleted":
+      return `${details.customer_name || "—"}`;
     case "stock_adjustment":
       return `${details.product_name || "—"}: ${details.type || ""} ${details.quantity || 0} (${details.reason || ""})`;
     default:
