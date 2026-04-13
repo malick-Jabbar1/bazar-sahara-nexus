@@ -24,7 +24,6 @@ import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText,
 import { exportToCSV } from "@/lib/export";
 import { exportAuditLogPDF } from "@/lib/pdfExport";
 import { format } from "date-fns";
-import { format } from "date-fns";
 
 interface UserProfile {
   user_id: string;
