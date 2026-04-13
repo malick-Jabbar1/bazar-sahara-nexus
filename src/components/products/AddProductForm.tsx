@@ -22,6 +22,7 @@ import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 import { syncManager } from "@/lib/syncManager";
+import { logAuditEvent } from "@/lib/auditLog";
 
 const productSchema = z.object({
   name: z.string().min(1, "Product name is required").max(100),
@@ -124,15 +125,25 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
       };
 
       if (product) {
-        // Update existing product
         productStorage.update(product.id, productData);
+        logAuditEvent("product_updated", {
+          product_name: data.name,
+          sku: data.sku,
+          category: data.category,
+        });
         toast({
           title: "Product Updated",
           description: `${data.name} has been updated successfully.`,
         });
       } else {
-        // Create new product
         productStorage.add(productData);
+        logAuditEvent("product_created", {
+          product_name: data.name,
+          sku: data.sku,
+          category: data.category,
+          price: data.price,
+          stock: data.stock,
+        });
         toast({
           title: "Product Added",
           description: `${data.name} has been added successfully.`,
