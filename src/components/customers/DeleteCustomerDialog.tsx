@@ -11,6 +11,7 @@ import {
 import { Customer } from "@/types";
 import { customerStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
+import { logAuditEvent } from "@/lib/auditLog";
 
 interface DeleteCustomerDialogProps {
   open: boolean;
@@ -32,6 +33,10 @@ export function DeleteCustomerDialog({
 
     try {
       customerStorage.delete(customer.id);
+      logAuditEvent("customer_deleted", {
+        customer_name: customer.name,
+        email: customer.email,
+      });
       
       toast({
         title: "Customer Deleted",

@@ -16,6 +16,7 @@ import { customerStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 import { UserPlus } from "lucide-react";
 import { syncManager } from "@/lib/syncManager";
+import { logAuditEvent } from "@/lib/auditLog";
 
 interface AddCustomerFormProps {
   open: boolean;
@@ -77,12 +78,21 @@ export function AddCustomerForm({
     try {
       if (customer) {
         customerStorage.update(customer.id, formData);
+        logAuditEvent("customer_updated", {
+          customer_name: formData.name,
+          email: formData.email,
+        });
         toast({
           title: "Customer Updated",
           description: `${formData.name} has been updated successfully`,
         });
       } else {
         customerStorage.add(formData);
+        logAuditEvent("customer_created", {
+          customer_name: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+        });
         toast({
           title: "Customer Added",
           description: `${formData.name} has been added successfully`,
