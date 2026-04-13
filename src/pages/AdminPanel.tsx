@@ -22,6 +22,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet } from "lucide-react";
 import { exportToCSV } from "@/lib/export";
+import { exportAuditLogPDF } from "@/lib/pdfExport";
+import { format } from "date-fns";
 import { format } from "date-fns";
 
 interface UserProfile {
@@ -385,6 +387,19 @@ export default function AdminPanel() {
                   <FileSpreadsheet className="h-4 w-4" />
                   Export CSV
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                  disabled={auditLog.length === 0}
+                  onClick={() => {
+                    const ok = exportAuditLogPDF(auditLog);
+                    if (ok) toast.success("PDF export opened for printing");
+                  }}
+                >
+                  <FileText className="h-4 w-4" />
+                  Export PDF
+                </Button>
               </div>
               <div className="rounded-lg border overflow-hidden">
                 <Table>
@@ -429,6 +444,12 @@ export default function AdminPanel() {
                             <span className="text-muted-foreground">{entry.details.email}</span>
                           ) : entry.action === "profile_update" && entry.details ? (
                             <span className="text-muted-foreground">Name: {entry.details.display_name || "—"}</span>
+                          ) : entry.action === "sale_created" && entry.details ? (
+                            <span className="text-muted-foreground">Order {entry.details.order_number} — ${entry.details.total?.toFixed(2)} ({entry.details.items_count} items)</span>
+                          ) : entry.action === "product_created" || entry.action === "product_updated" ? (
+                            <span className="text-muted-foreground">{entry.details?.product_name} (SKU: {entry.details?.sku})</span>
+                          ) : entry.action === "stock_adjustment" && entry.details ? (
+                            <span className="text-muted-foreground">{entry.details.product_name}: {entry.details.type} {entry.details.quantity} ({entry.details.reason})</span>
                           ) : (
                             <span className="text-muted-foreground">{JSON.stringify(entry.details)}</span>
                           )}
