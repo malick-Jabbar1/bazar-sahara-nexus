@@ -1,0 +1,31 @@
+import { supabase } from "@/integrations/supabase/client";
+
+export type AuditAction =
+  | "role_change"
+  | "sign_in"
+  | "profile_update"
+  | "sale_created"
+  | "product_created"
+  | "product_updated"
+  | "product_deleted"
+  | "stock_adjustment";
+
+export const logAuditEvent = async (
+  action: AuditAction,
+  details: Record<string, any>,
+  targetUserId?: string
+) => {
+  try {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+
+    await supabase.from("audit_log").insert({
+      performed_by: user.id,
+      action,
+      target_user_id: targetUserId || null,
+      details,
+    });
+  } catch (err) {
+    console.error("Failed to log audit event:", err);
+  }
+};
