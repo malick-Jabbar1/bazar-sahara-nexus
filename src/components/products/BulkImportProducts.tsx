@@ -5,11 +5,15 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Upload, Download, FileSpreadsheet, CheckCircle2, AlertCircle, X } from "lucide-react";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Upload, Download, FileSpreadsheet, CheckCircle2, AlertCircle, X, RotateCcw } from "lucide-react";
 import { Product } from "@/types";
 import { productStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 import { logAuditEvent } from "@/lib/auditLog";
+
+type ImportMode = "import" | "restore";
 
 interface BulkImportProductsProps {
   open: boolean;
@@ -39,6 +43,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
   const [parsed, setParsed] = useState<ParsedRow[]>([]);
   const [fileName, setFileName] = useState<string>("");
   const [importing, setImporting] = useState(false);
+  const [mode, setMode] = useState<ImportMode>("import");
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -49,7 +54,10 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
   };
 
   const handleClose = (next: boolean) => {
-    if (!next) reset();
+    if (!next) {
+      reset();
+      setMode("import");
+    }
     onOpenChange(next);
   };
 
@@ -135,16 +143,14 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
     setImporting(true);
     try {
       const existing = productStorage.getAll();
-      const existingSkus = new Set(existing.map((p) => p.sku.toLowerCase()));
-      let imported = 0;
+      const skuMap = new Map(existing.map((p) => [p.sku.toLowerCase(), p]));
+      let created = 0;
+      let updated = 0;
       let skipped = 0;
 
       for (const row of validRows) {
-        if (existingSkus.has(row.sku.toLowerCase())) {
-          skipped++;
-          continue;
-        }
-        const product = productStorage.add({
+        const existingProduct = skuMap.get(row.sku.toLowerCase());
+        const payload = {
           name: row.name,
           category: row.category,
           sku: row.sku,
@@ -156,20 +162,42 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
           description: row.description,
           barcode: row.barcode,
           isActive: row.isActive,
-        });
-        existingSkus.add(row.sku.toLowerCase());
-        imported++;
+        };
 
-        await logAuditEvent("product_created", {
-          product_name: product.name,
-          sku: product.sku,
-          source: "bulk_import",
-        });
+        if (existingProduct) {
+          if (mode === "restore") {
+            const result = productStorage.update(existingProduct.id, payload);
+            if (result) {
+              updated++;
+              await logAuditEvent("product_updated", {
+                product_name: result.name,
+                sku: result.sku,
+                source: "bulk_restore",
+              });
+            }
+          } else {
+            skipped++;
+          }
+        } else {
+          const product = productStorage.add(payload);
+          skuMap.set(product.sku.toLowerCase(), product);
+          created++;
+          await logAuditEvent("product_created", {
+            product_name: product.name,
+            sku: product.sku,
+            source: mode === "restore" ? "bulk_restore" : "bulk_import",
+          });
+        }
       }
 
+      const parts: string[] = [];
+      if (created) parts.push(`created ${created}`);
+      if (updated) parts.push(`updated ${updated}`);
+      if (skipped) parts.push(`skipped ${skipped} duplicate SKU(s)`);
+
       toast({
-        title: "Import complete",
-        description: `Imported ${imported} products${skipped > 0 ? `, skipped ${skipped} duplicate SKU(s)` : ""}.`,
+        title: mode === "restore" ? "Restore complete" : "Import complete",
+        description: parts.join(", ") || "No changes applied.",
       });
       onImported();
       handleClose(false);
@@ -194,6 +222,49 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
         </DialogHeader>
 
         <div className="space-y-4">
+          {/* Mode selector */}
+          <div className="rounded-lg border p-3 bg-muted/20">
+            <p className="text-xs font-medium text-muted-foreground mb-2">Mode</p>
+            <RadioGroup
+              value={mode}
+              onValueChange={(v) => setMode(v as ImportMode)}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2"
+            >
+              <Label
+                htmlFor="mode-import"
+                className={`flex items-start gap-2 rounded-md border p-3 cursor-pointer transition-colors ${
+                  mode === "import" ? "border-primary bg-primary/5" : "hover:bg-muted/40"
+                }`}
+              >
+                <RadioGroupItem value="import" id="mode-import" className="mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <Upload className="h-4 w-4" /> Import (skip duplicates)
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Add new products only. Existing SKUs are left unchanged.
+                  </p>
+                </div>
+              </Label>
+              <Label
+                htmlFor="mode-restore"
+                className={`flex items-start gap-2 rounded-md border p-3 cursor-pointer transition-colors ${
+                  mode === "restore" ? "border-primary bg-primary/5" : "hover:bg-muted/40"
+                }`}
+              >
+                <RadioGroupItem value="restore" id="mode-restore" className="mt-0.5" />
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2 text-sm font-semibold">
+                    <RotateCcw className="h-4 w-4" /> Restore from backup
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Update existing products by SKU and add any missing ones.
+                  </p>
+                </div>
+              </Label>
+            </RadioGroup>
+          </div>
+
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={downloadTemplate} className="gap-2">
               <Download className="h-4 w-4" />
@@ -226,8 +297,10 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
           <Alert>
             <AlertDescription className="text-xs">
               <strong>Required columns:</strong> name, category, sku, price, cost, stock.{" "}
-              <strong>Optional:</strong> minStock, unit (piece/kg/liter/meter/box/service), description, barcode, isActive.
-              Duplicate SKUs will be skipped.
+              <strong>Optional:</strong> minStock, unit (piece/kg/liter/meter/box/service), description, barcode, isActive.{" "}
+              {mode === "restore"
+                ? "Existing products with matching SKUs will be updated; new SKUs will be added."
+                : "Duplicate SKUs will be skipped."}
             </AlertDescription>
           </Alert>
 
