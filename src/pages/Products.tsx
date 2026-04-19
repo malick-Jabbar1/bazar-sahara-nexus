@@ -120,6 +120,15 @@ export default function Products() {
           </Button>
           <Button
             variant="outline"
+            onClick={handleBackup}
+            disabled={products.length === 0}
+            className="gap-2 bg-background/50 backdrop-blur-sm"
+          >
+            <DatabaseBackup className="h-4 w-4" />
+            Backup CSV
+          </Button>
+          <Button
+            variant="outline"
             onClick={() => {
               const count = seedGarmentProducts();
               loadData();
