@@ -397,6 +397,49 @@ export default function AdminPanel() {
               <CardDescription>Recent administrative actions and role changes</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* Quick date-range chips */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground mr-1">Quick filter:</span>
+                {[
+                  { label: "Today", days: 0 },
+                  { label: "Last 7 days", days: 6 },
+                  { label: "Last 30 days", days: 29 },
+                ].map(({ label, days }) => {
+                  const today = new Date();
+                  const fromDate = new Date();
+                  fromDate.setDate(today.getDate() - days);
+                  const toStr = format(today, "yyyy-MM-dd");
+                  const fromStr = format(fromDate, "yyyy-MM-dd");
+                  const isActive = auditDateFrom === fromStr && auditDateTo === toStr;
+                  return (
+                    <Button
+                      key={label}
+                      type="button"
+                      variant={isActive ? "default" : "outline"}
+                      size="sm"
+                      className="h-7 text-xs rounded-full"
+                      onClick={() => {
+                        setAuditDateFrom(fromStr);
+                        setAuditDateTo(toStr);
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  );
+                })}
+                {(auditDateFrom || auditDateTo) && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs gap-1"
+                    onClick={() => { setAuditDateFrom(""); setAuditDateTo(""); }}
+                  >
+                    <X className="h-3 w-3" /> Clear dates
+                  </Button>
+                )}
+              </div>
+
               {/* Filters */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3 p-3 rounded-lg border bg-muted/20">
                 <div className="space-y-1">

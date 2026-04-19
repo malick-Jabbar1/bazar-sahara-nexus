@@ -2,14 +2,14 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";  
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Search, Download, Package, Upload } from "lucide-react";
+import { Plus, Search, Download, Package, Upload, DatabaseBackup } from "lucide-react";
 import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { ProductsTable } from "@/components/products/ProductsTable";
 import { AddProductForm } from "@/components/products/AddProductForm";
 import { QuickBarcodeLookup } from "@/components/products/QuickBarcodeLookup";
 import { BulkImportProducts } from "@/components/products/BulkImportProducts";
-import { exportProducts, exportInventoryReport } from "@/lib/export";
+import { exportProducts, exportInventoryReport, exportProductsBackup } from "@/lib/export";
 import { seedGarmentProducts } from "@/lib/seedProducts";
 import { useToast } from "@/hooks/use-toast";
 
@@ -47,6 +47,22 @@ export default function Products() {
       toast({
         title: "Export Failed",
         description: "Unable to export products data",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleBackup = () => {
+    const success = exportProductsBackup(products);
+    if (success) {
+      toast({
+        title: "Backup Created",
+        description: `Backed up ${products.length} products to a re-importable CSV file`,
+      });
+    } else {
+      toast({
+        title: "Backup Failed",
+        description: "Unable to create products backup",
         variant: "destructive",
       });
     }
@@ -101,6 +117,15 @@ export default function Products() {
           >
             <Upload className="h-4 w-4" />
             Import CSV
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleBackup}
+            disabled={products.length === 0}
+            className="gap-2 bg-background/50 backdrop-blur-sm"
+          >
+            <DatabaseBackup className="h-4 w-4" />
+            Backup CSV
           </Button>
           <Button
             variant="outline"

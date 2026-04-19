@@ -96,6 +96,27 @@ export const exportProducts = (products: any[]) => {
   ]);
 };
 
+/**
+ * Backup export: produces a CSV with lowercase headers that match
+ * the bulk import parser, so the file can be re-imported as-is.
+ */
+export const exportProductsBackup = (products: any[]) => {
+  const data = products.map(p => ({
+    name: p.name ?? '',
+    category: p.category ?? '',
+    sku: p.sku ?? '',
+    price: p.price ?? 0,
+    cost: p.cost ?? 0,
+    stock: p.stock ?? 0,
+    minStock: p.minStock ?? 0,
+    unit: p.unit ?? 'piece',
+    description: p.description ?? '',
+    barcode: p.barcode ?? '',
+    isActive: p.isActive !== false,
+  }));
+  return exportToCSV(data, 'products_backup');
+};
+
 export const exportCustomers = (customers: any[]) => {
   return exportToCSV(customers, 'customers', [
     { key: 'name', label: 'Customer Name' },
