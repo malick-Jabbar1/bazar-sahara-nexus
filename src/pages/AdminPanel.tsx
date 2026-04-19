@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet } from "lucide-react";
+import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet, Filter, X } from "lucide-react";
 import { exportToCSV } from "@/lib/export";
 import { exportAuditLogPDF } from "@/lib/pdfExport";
 import { format } from "date-fns";
@@ -46,6 +46,12 @@ interface AuditEntry {
 
 const ROLES: AppRole[] = ["admin", "manager", "cashier", "stock_keeper"];
 
+const AUDIT_ACTIONS = [
+  "role_change", "sign_in", "profile_update",
+  "sale_created", "product_created", "product_updated", "product_deleted",
+  "stock_adjustment", "customer_created", "customer_updated", "customer_deleted",
+];
+
 const roleBadgeColor = (role: AppRole | null) => {
   switch (role) {
     case "admin": return "bg-primary text-primary-foreground";
@@ -65,6 +71,10 @@ export default function AdminPanel() {
   const [saving, setSaving] = useState(false);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
+  const [auditActionFilter, setAuditActionFilter] = useState<string>("all");
+  const [auditDateFrom, setAuditDateFrom] = useState<string>("");
+  const [auditDateTo, setAuditDateTo] = useState<string>("");
+  const [auditSearch, setAuditSearch] = useState<string>("");
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
