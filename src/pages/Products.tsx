@@ -2,14 +2,14 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";  
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Search, Download, Package, Upload } from "lucide-react";
+import { Plus, Search, Download, Package, Upload, DatabaseBackup } from "lucide-react";
 import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { ProductsTable } from "@/components/products/ProductsTable";
 import { AddProductForm } from "@/components/products/AddProductForm";
 import { QuickBarcodeLookup } from "@/components/products/QuickBarcodeLookup";
 import { BulkImportProducts } from "@/components/products/BulkImportProducts";
-import { exportProducts, exportInventoryReport } from "@/lib/export";
+import { exportProducts, exportInventoryReport, exportProductsBackup } from "@/lib/export";
 import { seedGarmentProducts } from "@/lib/seedProducts";
 import { useToast } from "@/hooks/use-toast";
 
