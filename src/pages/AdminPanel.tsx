@@ -220,6 +220,34 @@ export default function AdminPanel() {
     stockKeepers: users.filter(u => u.role === "stock_keeper").length,
   };
 
+  const filteredAuditLog = auditLog.filter(e => {
+    if (auditActionFilter !== "all" && e.action !== auditActionFilter) return false;
+    if (auditDateFrom) {
+      const from = new Date(auditDateFrom);
+      from.setHours(0, 0, 0, 0);
+      if (new Date(e.created_at) < from) return false;
+    }
+    if (auditDateTo) {
+      const to = new Date(auditDateTo);
+      to.setHours(23, 59, 59, 999);
+      if (new Date(e.created_at) > to) return false;
+    }
+    if (auditSearch.trim()) {
+      const q = auditSearch.toLowerCase();
+      const blob = `${e.performer_name || ""} ${e.target_name || ""} ${JSON.stringify(e.details)}`.toLowerCase();
+      if (!blob.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const clearAuditFilters = () => {
+    setAuditActionFilter("all");
+    setAuditDateFrom("");
+    setAuditDateTo("");
+    setAuditSearch("");
+  };
+  const hasAuditFilters = auditActionFilter !== "all" || auditDateFrom || auditDateTo || auditSearch.trim();
+
   return (
     <div className="space-y-6 p-6">
       {/* Header */}
