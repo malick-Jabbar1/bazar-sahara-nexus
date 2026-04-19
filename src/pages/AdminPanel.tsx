@@ -400,33 +400,49 @@ export default function AdminPanel() {
               {/* Quick date-range chips */}
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-medium text-muted-foreground mr-1">Quick filter:</span>
-                {[
-                  { label: "Today", days: 0 },
-                  { label: "Last 7 days", days: 6 },
-                  { label: "Last 30 days", days: 29 },
-                ].map(({ label, days }) => {
+                {(() => {
                   const today = new Date();
-                  const fromDate = new Date();
-                  fromDate.setDate(today.getDate() - days);
-                  const toStr = format(today, "yyyy-MM-dd");
-                  const fromStr = format(fromDate, "yyyy-MM-dd");
-                  const isActive = auditDateFrom === fromStr && auditDateTo === toStr;
-                  return (
-                    <Button
-                      key={label}
-                      type="button"
-                      variant={isActive ? "default" : "outline"}
-                      size="sm"
-                      className="h-7 text-xs rounded-full"
-                      onClick={() => {
-                        setAuditDateFrom(fromStr);
-                        setAuditDateTo(toStr);
-                      }}
-                    >
-                      {label}
-                    </Button>
-                  );
-                })}
+                  const startOfThisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+                  const startOfLastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+                  const endOfLastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
+
+                  const ranges = [
+                    { label: "Today", from: today, to: today },
+                    {
+                      label: "Last 7 days",
+                      from: (() => { const d = new Date(); d.setDate(today.getDate() - 6); return d; })(),
+                      to: today,
+                    },
+                    {
+                      label: "Last 30 days",
+                      from: (() => { const d = new Date(); d.setDate(today.getDate() - 29); return d; })(),
+                      to: today,
+                    },
+                    { label: "This month", from: startOfThisMonth, to: today },
+                    { label: "Last month", from: startOfLastMonth, to: endOfLastMonth },
+                  ];
+
+                  return ranges.map(({ label, from, to }) => {
+                    const fromStr = format(from, "yyyy-MM-dd");
+                    const toStr = format(to, "yyyy-MM-dd");
+                    const isActive = auditDateFrom === fromStr && auditDateTo === toStr;
+                    return (
+                      <Button
+                        key={label}
+                        type="button"
+                        variant={isActive ? "default" : "outline"}
+                        size="sm"
+                        className="h-7 text-xs rounded-full"
+                        onClick={() => {
+                          setAuditDateFrom(fromStr);
+                          setAuditDateTo(toStr);
+                        }}
+                      >
+                        {label}
+                      </Button>
+                    );
+                  });
+                })()}
                 {(auditDateFrom || auditDateTo) && (
                   <Button
                     type="button"
