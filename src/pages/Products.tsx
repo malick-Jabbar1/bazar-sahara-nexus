@@ -52,8 +52,21 @@ export default function Products() {
     }
   };
 
-  const handleExportInventory = () => {
-    const success = exportInventoryReport(products);
+  const handleBackup = () => {
+    const success = exportProductsBackup(products);
+    if (success) {
+      toast({
+        title: "Backup Created",
+        description: `Backed up ${products.length} products to a re-importable CSV file`,
+      });
+    } else {
+      toast({
+        title: "Backup Failed",
+        description: "Unable to create products backup",
+        variant: "destructive",
+      });
+    }
+  };
     if (success) {
       toast({
         title: "Inventory Report Exported",
