@@ -2,12 +2,13 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";  
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Search, Download, Package } from "lucide-react";
+import { Plus, Search, Download, Package, Upload } from "lucide-react";
 import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { ProductsTable } from "@/components/products/ProductsTable";
 import { AddProductForm } from "@/components/products/AddProductForm";
 import { QuickBarcodeLookup } from "@/components/products/QuickBarcodeLookup";
+import { BulkImportProducts } from "@/components/products/BulkImportProducts";
 import { exportProducts, exportInventoryReport } from "@/lib/export";
 import { seedGarmentProducts } from "@/lib/seedProducts";
 import { useToast } from "@/hooks/use-toast";
@@ -17,6 +18,7 @@ export default function Products() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const { toast } = useToast();
 
   const loadData = () => {
@@ -94,6 +96,14 @@ export default function Products() {
           </Button>
           <Button
             variant="outline"
+            onClick={() => setIsImportOpen(true)}
+            className="gap-2 bg-background/50 backdrop-blur-sm"
+          >
+            <Upload className="h-4 w-4" />
+            Import CSV
+          </Button>
+          <Button
+            variant="outline"
             onClick={() => {
               const count = seedGarmentProducts();
               loadData();
@@ -143,6 +153,12 @@ export default function Products() {
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
         onProductSaved={loadData}
+      />
+
+      <BulkImportProducts
+        open={isImportOpen}
+        onOpenChange={setIsImportOpen}
+        onImported={loadData}
       />
     </div>
   );
