@@ -213,11 +213,13 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Upload className="h-5 w-5" />
-            Bulk Import Products from CSV
+            {mode === "restore" ? <RotateCcw className="h-5 w-5" /> : <Upload className="h-5 w-5" />}
+            {mode === "restore" ? "Restore Products from Backup" : "Bulk Import Products from CSV"}
           </DialogTitle>
           <DialogDescription>
-            Upload a CSV file to import many products at once. Download the template to see the expected format.
+            {mode === "restore"
+              ? "Re-import a backup CSV. Existing products are updated by SKU; new SKUs are added."
+              : "Upload a CSV file to import many products at once. Download the template to see the expected format."}
           </DialogDescription>
         </DialogHeader>
 
@@ -371,8 +373,12 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
         <DialogFooter>
           <Button variant="outline" onClick={() => handleClose(false)}>Cancel</Button>
           <Button onClick={handleImport} disabled={validRows.length === 0 || importing} className="gap-2">
-            <Upload className="h-4 w-4" />
-            {importing ? "Importing..." : `Import ${validRows.length} Products`}
+            {mode === "restore" ? <RotateCcw className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
+            {importing
+              ? (mode === "restore" ? "Restoring..." : "Importing...")
+              : (mode === "restore"
+                  ? `Restore ${validRows.length} Products`
+                  : `Import ${validRows.length} Products`)}
           </Button>
         </DialogFooter>
       </DialogContent>
