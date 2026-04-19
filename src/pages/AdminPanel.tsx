@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet } from "lucide-react";
+import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet, Filter, X } from "lucide-react";
 import { exportToCSV } from "@/lib/export";
 import { exportAuditLogPDF } from "@/lib/pdfExport";
 import { format } from "date-fns";
@@ -46,6 +46,12 @@ interface AuditEntry {
 
 const ROLES: AppRole[] = ["admin", "manager", "cashier", "stock_keeper"];
 
+const AUDIT_ACTIONS = [
+  "role_change", "sign_in", "profile_update",
+  "sale_created", "product_created", "product_updated", "product_deleted",
+  "stock_adjustment", "customer_created", "customer_updated", "customer_deleted",
+];
+
 const roleBadgeColor = (role: AppRole | null) => {
   switch (role) {
     case "admin": return "bg-primary text-primary-foreground";
@@ -65,6 +71,10 @@ export default function AdminPanel() {
   const [saving, setSaving] = useState(false);
   const [auditLog, setAuditLog] = useState<AuditEntry[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
+  const [auditActionFilter, setAuditActionFilter] = useState<string>("all");
+  const [auditDateFrom, setAuditDateFrom] = useState<string>("");
+  const [auditDateTo, setAuditDateTo] = useState<string>("");
+  const [auditSearch, setAuditSearch] = useState<string>("");
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -209,6 +219,34 @@ export default function AdminPanel() {
     cashiers: users.filter(u => u.role === "cashier").length,
     stockKeepers: users.filter(u => u.role === "stock_keeper").length,
   };
+
+  const filteredAuditLog = auditLog.filter(e => {
+    if (auditActionFilter !== "all" && e.action !== auditActionFilter) return false;
+    if (auditDateFrom) {
+      const from = new Date(auditDateFrom);
+      from.setHours(0, 0, 0, 0);
+      if (new Date(e.created_at) < from) return false;
+    }
+    if (auditDateTo) {
+      const to = new Date(auditDateTo);
+      to.setHours(23, 59, 59, 999);
+      if (new Date(e.created_at) > to) return false;
+    }
+    if (auditSearch.trim()) {
+      const q = auditSearch.toLowerCase();
+      const blob = `${e.performer_name || ""} ${e.target_name || ""} ${JSON.stringify(e.details)}`.toLowerCase();
+      if (!blob.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const clearAuditFilters = () => {
+    setAuditActionFilter("all");
+    setAuditDateFrom("");
+    setAuditDateTo("");
+    setAuditSearch("");
+  };
+  const hasAuditFilters = auditActionFilter !== "all" || auditDateFrom || auditDateTo || auditSearch.trim();
 
   return (
     <div className="space-y-6 p-6">
@@ -359,46 +397,86 @@ export default function AdminPanel() {
               <CardDescription>Recent administrative actions and role changes</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex gap-2 justify-end">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-2"
-                  disabled={auditLog.length === 0}
-                  onClick={() => {
-                    const data = auditLog.map(e => ({
-                      date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
-                      performed_by: e.performer_name || e.performed_by,
-                      action: e.action.replace("_", " "),
-                      target_user: e.target_name || "—",
-                      details: JSON.stringify(e.details),
-                    }));
-                    const ok = exportToCSV(data, "audit_log", [
-                      { key: "date", label: "Date" },
-                      { key: "performed_by", label: "Performed By" },
-                      { key: "action", label: "Action" },
-                      { key: "target_user", label: "Target User" },
-                      { key: "details", label: "Details" },
-                    ]);
-                    if (ok) toast.success("Audit log exported as CSV");
-                  }}
-                >
-                  <FileSpreadsheet className="h-4 w-4" />
-                  Export CSV
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-2"
-                  disabled={auditLog.length === 0}
-                  onClick={() => {
-                    const ok = exportAuditLogPDF(auditLog);
-                    if (ok) toast.success("PDF export opened for printing");
-                  }}
-                >
-                  <FileText className="h-4 w-4" />
-                  Export PDF
-                </Button>
+              {/* Filters */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 p-3 rounded-lg border bg-muted/20">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                    <Filter className="h-3 w-3" /> Action Type
+                  </label>
+                  <Select value={auditActionFilter} onValueChange={setAuditActionFilter}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Actions</SelectItem>
+                      {AUDIT_ACTIONS.map(a => (
+                        <SelectItem key={a} value={a} className="capitalize">{a.replace(/_/g, " ")}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground">From Date</label>
+                  <Input type="date" value={auditDateFrom} onChange={e => setAuditDateFrom(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground">To Date</label>
+                  <Input type="date" value={auditDateTo} onChange={e => setAuditDateTo(e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground">Search</label>
+                  <Input placeholder="User, target, details..." value={auditSearch} onChange={e => setAuditSearch(e.target.value)} />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <p className="text-sm text-muted-foreground">
+                  Showing <strong>{filteredAuditLog.length}</strong> of {auditLog.length} entries
+                  {hasAuditFilters && (
+                    <Button variant="ghost" size="sm" onClick={clearAuditFilters} className="ml-2 h-7 gap-1 text-xs">
+                      <X className="h-3 w-3" /> Clear filters
+                    </Button>
+                  )}
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    disabled={filteredAuditLog.length === 0}
+                    onClick={() => {
+                      const data = filteredAuditLog.map(e => ({
+                        date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
+                        performed_by: e.performer_name || e.performed_by,
+                        action: e.action.replace("_", " "),
+                        target_user: e.target_name || "—",
+                        details: JSON.stringify(e.details),
+                      }));
+                      const ok = exportToCSV(data, "audit_log", [
+                        { key: "date", label: "Date" },
+                        { key: "performed_by", label: "Performed By" },
+                        { key: "action", label: "Action" },
+                        { key: "target_user", label: "Target User" },
+                        { key: "details", label: "Details" },
+                      ]);
+                      if (ok) toast.success("Audit log exported as CSV");
+                    }}
+                  >
+                    <FileSpreadsheet className="h-4 w-4" />
+                    Export CSV
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    disabled={filteredAuditLog.length === 0}
+                    onClick={() => {
+                      const ok = exportAuditLogPDF(filteredAuditLog);
+                      if (ok) toast.success("PDF export opened for printing");
+                    }}
+                  >
+                    <FileText className="h-4 w-4" />
+                    Export PDF
+                  </Button>
+                </div>
               </div>
               <div className="rounded-lg border overflow-hidden">
                 <Table>
@@ -418,11 +496,13 @@ export default function AdminPanel() {
                           <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2" /> Loading...
                         </TableCell>
                       </TableRow>
-                    ) : auditLog.length === 0 ? (
+                    ) : filteredAuditLog.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">No audit entries yet</TableCell>
+                        <TableCell colSpan={5} className="text-center py-10 text-muted-foreground">
+                          {auditLog.length === 0 ? "No audit entries yet" : "No entries match the current filters"}
+                        </TableCell>
                       </TableRow>
-                    ) : auditLog.map(entry => (
+                    ) : filteredAuditLog.map(entry => (
                       <TableRow key={entry.id}>
                         <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                           {format(new Date(entry.created_at), "MMM dd, yyyy HH:mm")}
