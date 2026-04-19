@@ -67,6 +67,9 @@ export default function Products() {
       });
     }
   };
+
+  const handleExportInventory = () => {
+    const success = exportInventoryReport(products);
     if (success) {
       toast({
         title: "Inventory Report Exported",
