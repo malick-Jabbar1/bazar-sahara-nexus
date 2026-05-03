@@ -19,11 +19,15 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
-import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet, Filter, X } from "lucide-react";
+import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet, Filter, X, CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { exportToCSV } from "@/lib/export";
 import { exportAuditLogPDF } from "@/lib/pdfExport";
 import { format } from "date-fns";
+import { cn } from "@/lib/utils";
+import type { DateRange } from "react-day-picker";
 
 interface UserProfile {
   user_id: string;
@@ -75,6 +79,9 @@ export default function AdminPanel() {
   const [auditDateFrom, setAuditDateFrom] = useState<string>("");
   const [auditDateTo, setAuditDateTo] = useState<string>("");
   const [auditSearch, setAuditSearch] = useState<string>("");
+  const [auditPage, setAuditPage] = useState(1);
+  const PAGE_SIZE = 25;
+  const [customRangeOpen, setCustomRangeOpen] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -114,7 +121,7 @@ export default function AdminPanel() {
         .from("audit_log")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(100);
+        .limit(1000);
       if (error) throw error;
 
       // Gather unique user IDs to resolve names
@@ -239,6 +246,13 @@ export default function AdminPanel() {
     }
     return true;
   });
+
+  // Reset to page 1 whenever filters change
+  useEffect(() => { setAuditPage(1); }, [auditActionFilter, auditDateFrom, auditDateTo, auditSearch]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredAuditLog.length / PAGE_SIZE));
+  const currentPage = Math.min(auditPage, totalPages);
+  const pagedAuditLog = filteredAuditLog.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const clearAuditFilters = () => {
     setAuditActionFilter("all");
@@ -443,6 +457,34 @@ export default function AdminPanel() {
                     );
                   });
                 })()}
+                <Popover open={customRangeOpen} onOpenChange={setCustomRangeOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs rounded-full gap-1"
+                    >
+                      <CalendarIcon className="h-3 w-3" /> Custom range
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="range"
+                      numberOfMonths={2}
+                      selected={{
+                        from: auditDateFrom ? new Date(auditDateFrom) : undefined,
+                        to: auditDateTo ? new Date(auditDateTo) : undefined,
+                      }}
+                      onSelect={(range: DateRange | undefined) => {
+                        setAuditDateFrom(range?.from ? format(range.from, "yyyy-MM-dd") : "");
+                        setAuditDateTo(range?.to ? format(range.to, "yyyy-MM-dd") : "");
+                        if (range?.from && range?.to) setCustomRangeOpen(false);
+                      }}
+                      className={cn("p-3 pointer-events-auto")}
+                    />
+                  </PopoverContent>
+                </Popover>
                 {(auditDateFrom || auditDateTo) && (
                   <Button
                     type="button"
@@ -561,7 +603,7 @@ export default function AdminPanel() {
                           {auditLog.length === 0 ? "No audit entries yet" : "No entries match the current filters"}
                         </TableCell>
                       </TableRow>
-                    ) : filteredAuditLog.map(entry => (
+                    ) : pagedAuditLog.map(entry => (
                       <TableRow key={entry.id}>
                         <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                           {format(new Date(entry.created_at), "MMM dd, yyyy HH:mm")}
@@ -603,6 +645,33 @@ export default function AdminPanel() {
                   </TableBody>
                 </Table>
               </div>
+
+              {/* Pagination */}
+              {filteredAuditLog.length > 0 && (
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <p className="text-xs text-muted-foreground">
+                    Page <strong>{currentPage}</strong> of {totalPages} ·{" "}
+                    Showing {(currentPage - 1) * PAGE_SIZE + 1}-
+                    {Math.min(currentPage * PAGE_SIZE, filteredAuditLog.length)} of {filteredAuditLog.length}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="outline" size="sm" className="h-8 gap-1"
+                      onClick={() => setAuditPage(p => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                    >
+                      <ChevronLeft className="h-4 w-4" /> Prev
+                    </Button>
+                    <Button
+                      variant="outline" size="sm" className="h-8 gap-1"
+                      onClick={() => setAuditPage(p => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                    >
+                      Next <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

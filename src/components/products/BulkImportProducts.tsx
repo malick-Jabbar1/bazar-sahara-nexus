@@ -1,8 +1,12 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import Papa from "papaparse";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -44,6 +48,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
   const [fileName, setFileName] = useState<string>("");
   const [importing, setImporting] = useState(false);
   const [mode, setMode] = useState<ImportMode>("import");
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -138,8 +143,34 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
   const validRows = parsed.filter((r) => r._errors.length === 0);
   const errorRows = parsed.filter((r) => r._errors.length > 0);
 
+  // Preview counts: how many will be created vs updated vs skipped
+  const preview = useMemo(() => {
+    const existing = productStorage.getAll();
+    const skuSet = new Set(existing.map((p) => p.sku.toLowerCase()));
+    let willCreate = 0, willUpdate = 0, willSkip = 0;
+    for (const row of validRows) {
+      if (skuSet.has(row.sku.toLowerCase())) {
+        if (mode === "restore") willUpdate++;
+        else willSkip++;
+      } else {
+        willCreate++;
+      }
+    }
+    return { willCreate, willUpdate, willSkip };
+  }, [validRows, mode]);
+
+  const handleStart = () => {
+    if (validRows.length === 0) return;
+    if (mode === "restore") {
+      setConfirmOpen(true);
+    } else {
+      handleImport();
+    }
+  };
+
   const handleImport = async () => {
     if (validRows.length === 0) return;
+    setConfirmOpen(false);
     setImporting(true);
     try {
       const existing = productStorage.getAll();
@@ -372,7 +403,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
 
         <DialogFooter>
           <Button variant="outline" onClick={() => handleClose(false)}>Cancel</Button>
-          <Button onClick={handleImport} disabled={validRows.length === 0 || importing} className="gap-2">
+          <Button onClick={handleStart} disabled={validRows.length === 0 || importing} className="gap-2">
             {mode === "restore" ? <RotateCcw className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
             {importing
               ? (mode === "restore" ? "Restoring..." : "Importing...")
@@ -381,6 +412,42 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
                   : `Import ${validRows.length} Products`)}
           </Button>
         </DialogFooter>
+
+        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle className="flex items-center gap-2">
+                <RotateCcw className="h-5 w-5" /> Confirm Restore from Backup
+              </AlertDialogTitle>
+              <AlertDialogDescription asChild>
+                <div className="space-y-3">
+                  <p>This will modify your product catalog. Please review:</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-lg border p-3 bg-success/10 border-success/30">
+                      <p className="text-xs text-success">Will be created</p>
+                      <p className="text-2xl font-bold text-success">{preview.willCreate}</p>
+                      <p className="text-[11px] text-muted-foreground">new SKUs added</p>
+                    </div>
+                    <div className="rounded-lg border p-3 bg-warning/10 border-warning/30">
+                      <p className="text-xs text-warning">Will be updated</p>
+                      <p className="text-2xl font-bold text-warning">{preview.willUpdate}</p>
+                      <p className="text-[11px] text-muted-foreground">existing SKUs overwritten</p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Existing products will be overwritten with values from the CSV. This cannot be undone.
+                  </p>
+                </div>
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleImport}>
+                Yes, restore {validRows.length} products
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </DialogContent>
     </Dialog>
   );
