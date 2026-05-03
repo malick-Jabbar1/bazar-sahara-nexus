@@ -48,6 +48,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
   const [fileName, setFileName] = useState<string>("");
   const [importing, setImporting] = useState(false);
   const [mode, setMode] = useState<ImportMode>("import");
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
