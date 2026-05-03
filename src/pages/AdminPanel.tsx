@@ -79,9 +79,19 @@ export default function AdminPanel() {
   const [auditDateFrom, setAuditDateFrom] = useState<string>("");
   const [auditDateTo, setAuditDateTo] = useState<string>("");
   const [auditSearch, setAuditSearch] = useState<string>("");
-  const [auditPage, setAuditPage] = useState(1);
-  const PAGE_SIZE = 25;
+  const [auditPage, setAuditPage] = useState<number>(() => {
+    const v = parseInt(localStorage.getItem("auditPage") || "1", 10);
+    return Number.isFinite(v) && v > 0 ? v : 1;
+  });
+  const [pageSize, setPageSize] = useState<number>(() => {
+    const v = parseInt(localStorage.getItem("auditPageSize") || "25", 10);
+    return [10, 25, 50, 100].includes(v) ? v : 25;
+  });
   const [customRangeOpen, setCustomRangeOpen] = useState(false);
+
+  // Persist page + page size
+  useEffect(() => { localStorage.setItem("auditPage", String(auditPage)); }, [auditPage]);
+  useEffect(() => { localStorage.setItem("auditPageSize", String(pageSize)); }, [pageSize]);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
