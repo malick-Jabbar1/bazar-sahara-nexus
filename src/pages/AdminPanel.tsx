@@ -19,11 +19,15 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
-import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet, Filter, X } from "lucide-react";
+import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet, Filter, X, CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { exportToCSV } from "@/lib/export";
 import { exportAuditLogPDF } from "@/lib/pdfExport";
 import { format } from "date-fns";
+import { cn } from "@/lib/utils";
+import type { DateRange } from "react-day-picker";
 
 interface UserProfile {
   user_id: string;
