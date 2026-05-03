@@ -457,6 +457,34 @@ export default function AdminPanel() {
                     );
                   });
                 })()}
+                <Popover open={customRangeOpen} onOpenChange={setCustomRangeOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-xs rounded-full gap-1"
+                    >
+                      <CalendarIcon className="h-3 w-3" /> Custom range
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar
+                      mode="range"
+                      numberOfMonths={2}
+                      selected={{
+                        from: auditDateFrom ? new Date(auditDateFrom) : undefined,
+                        to: auditDateTo ? new Date(auditDateTo) : undefined,
+                      }}
+                      onSelect={(range: DateRange | undefined) => {
+                        setAuditDateFrom(range?.from ? format(range.from, "yyyy-MM-dd") : "");
+                        setAuditDateTo(range?.to ? format(range.to, "yyyy-MM-dd") : "");
+                        if (range?.from && range?.to) setCustomRangeOpen(false);
+                      }}
+                      className={cn("p-3 pointer-events-auto")}
+                    />
+                  </PopoverContent>
+                </Popover>
                 {(auditDateFrom || auditDateTo) && (
                   <Button
                     type="button"
