@@ -79,9 +79,19 @@ export default function AdminPanel() {
   const [auditDateFrom, setAuditDateFrom] = useState<string>("");
   const [auditDateTo, setAuditDateTo] = useState<string>("");
   const [auditSearch, setAuditSearch] = useState<string>("");
-  const [auditPage, setAuditPage] = useState(1);
-  const PAGE_SIZE = 25;
+  const [auditPage, setAuditPage] = useState<number>(() => {
+    const v = parseInt(localStorage.getItem("auditPage") || "1", 10);
+    return Number.isFinite(v) && v > 0 ? v : 1;
+  });
+  const [pageSize, setPageSize] = useState<number>(() => {
+    const v = parseInt(localStorage.getItem("auditPageSize") || "25", 10);
+    return [10, 25, 50, 100].includes(v) ? v : 25;
+  });
   const [customRangeOpen, setCustomRangeOpen] = useState(false);
+
+  // Persist page + page size
+  useEffect(() => { localStorage.setItem("auditPage", String(auditPage)); }, [auditPage]);
+  useEffect(() => { localStorage.setItem("auditPageSize", String(pageSize)); }, [pageSize]);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -250,9 +260,9 @@ export default function AdminPanel() {
   // Reset to page 1 whenever filters change
   useEffect(() => { setAuditPage(1); }, [auditActionFilter, auditDateFrom, auditDateTo, auditSearch]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredAuditLog.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filteredAuditLog.length / pageSize));
   const currentPage = Math.min(auditPage, totalPages);
-  const pagedAuditLog = filteredAuditLog.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const pagedAuditLog = filteredAuditLog.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const clearAuditFilters = () => {
     setAuditActionFilter("all");
@@ -649,12 +659,56 @@ export default function AdminPanel() {
               {/* Pagination */}
               {filteredAuditLog.length > 0 && (
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <p className="text-xs text-muted-foreground">
-                    Page <strong>{currentPage}</strong> of {totalPages} ·{" "}
-                    Showing {(currentPage - 1) * PAGE_SIZE + 1}-
-                    {Math.min(currentPage * PAGE_SIZE, filteredAuditLog.length)} of {filteredAuditLog.length}
-                  </p>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <p className="text-xs text-muted-foreground">
+                      Page <strong>{currentPage}</strong> of {totalPages} ·{" "}
+                      Showing {(currentPage - 1) * pageSize + 1}-
+                      {Math.min(currentPage * pageSize, filteredAuditLog.length)} of {filteredAuditLog.length}
+                    </p>
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs text-muted-foreground">Rows:</span>
+                      <Select value={String(pageSize)} onValueChange={v => { setPageSize(parseInt(v, 10)); setAuditPage(1); }}>
+                        <SelectTrigger className="h-7 w-[72px] text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {[10, 25, 50, 100].map(n => (
+                            <SelectItem key={n} value={String(n)} className="text-xs">{n}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <Button
+                      variant="outline" size="sm" className="h-8 gap-1"
+                      onClick={() => {
+                        const data = pagedAuditLog.map(e => ({
+                          date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
+                          performed_by: e.performer_name || e.performed_by,
+                          action: e.action.replace("_", " "),
+                          target_user: e.target_name || "—",
+                          details: JSON.stringify(e.details),
+                        }));
+                        const ok = exportToCSV(data, `audit_log_page_${currentPage}`, [
+                          { key: "date", label: "Date" },
+                          { key: "performed_by", label: "Performed By" },
+                          { key: "action", label: "Action" },
+                          { key: "target_user", label: "Target User" },
+                          { key: "details", label: "Details" },
+                        ]);
+                        if (ok) toast.success(`Page ${currentPage} exported as CSV`);
+                      }}
+                    >
+                      <FileSpreadsheet className="h-4 w-4" /> Page CSV
+                    </Button>
+                    <Button
+                      variant="outline" size="sm" className="h-8 gap-1"
+                      onClick={() => {
+                        const ok = exportAuditLogPDF(pagedAuditLog);
+                        if (ok) toast.success(`Page ${currentPage} PDF opened for printing`);
+                      }}
+                    >
+                      <FileText className="h-4 w-4" /> Page PDF
+                    </Button>
                     <Button
                       variant="outline" size="sm" className="h-8 gap-1"
                       onClick={() => setAuditPage(p => Math.max(1, p - 1))}

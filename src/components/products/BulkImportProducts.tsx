@@ -339,7 +339,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
 
           {parsed.length > 0 && (
             <>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="rounded-lg border p-3 bg-muted/30">
                   <p className="text-xs text-muted-foreground">Total Rows</p>
                   <p className="text-2xl font-bold">{parsed.length}</p>
@@ -350,6 +350,15 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
                   </p>
                   <p className="text-2xl font-bold text-success">{validRows.length}</p>
                 </div>
+                <div className="rounded-lg border p-3 bg-warning/10 border-warning/30">
+                  <p className="text-xs text-warning flex items-center gap-1">
+                    {mode === "restore" ? <RotateCcw className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                    {mode === "restore" ? "Will Update" : "Skipped (dup SKU)"}
+                  </p>
+                  <p className="text-2xl font-bold text-warning">
+                    {mode === "restore" ? preview.willUpdate : preview.willSkip}
+                  </p>
+                </div>
                 <div className="rounded-lg border p-3 bg-destructive/10 border-destructive/30">
                   <p className="text-xs text-destructive flex items-center gap-1">
                     <AlertCircle className="h-3 w-3" /> Errors
@@ -357,6 +366,18 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
                   <p className="text-2xl font-bold text-destructive">{errorRows.length}</p>
                 </div>
               </div>
+
+              <Alert>
+                <AlertDescription className="text-xs">
+                  <strong>Summary:</strong> {parsed.length} total · {validRows.length} valid ·{" "}
+                  <span className="text-success">{preview.willCreate} new</span> ·{" "}
+                  {mode === "restore" ? (
+                    <span className="text-warning">{preview.willUpdate} will be updated</span>
+                  ) : (
+                    <span className="text-warning">{preview.willSkip} skipped (duplicate SKU)</span>
+                  )} · <span className="text-destructive">{errorRows.length} errors</span>
+                </AlertDescription>
+              </Alert>
 
               <div className="rounded-lg border max-h-72 overflow-y-auto">
                 <table className="w-full text-sm">
