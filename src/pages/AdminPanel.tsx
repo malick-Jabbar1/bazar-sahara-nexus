@@ -603,7 +603,7 @@ export default function AdminPanel() {
                           {auditLog.length === 0 ? "No audit entries yet" : "No entries match the current filters"}
                         </TableCell>
                       </TableRow>
-                    ) : filteredAuditLog.map(entry => (
+                    ) : pagedAuditLog.map(entry => (
                       <TableRow key={entry.id}>
                         <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                           {format(new Date(entry.created_at), "MMM dd, yyyy HH:mm")}
@@ -645,6 +645,33 @@ export default function AdminPanel() {
                   </TableBody>
                 </Table>
               </div>
+
+              {/* Pagination */}
+              {filteredAuditLog.length > 0 && (
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <p className="text-xs text-muted-foreground">
+                    Page <strong>{currentPage}</strong> of {totalPages} ·{" "}
+                    Showing {(currentPage - 1) * PAGE_SIZE + 1}-
+                    {Math.min(currentPage * PAGE_SIZE, filteredAuditLog.length)} of {filteredAuditLog.length}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="outline" size="sm" className="h-8 gap-1"
+                      onClick={() => setAuditPage(p => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                    >
+                      <ChevronLeft className="h-4 w-4" /> Prev
+                    </Button>
+                    <Button
+                      variant="outline" size="sm" className="h-8 gap-1"
+                      onClick={() => setAuditPage(p => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                    >
+                      Next <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
