@@ -79,6 +79,9 @@ export default function AdminPanel() {
   const [auditDateFrom, setAuditDateFrom] = useState<string>("");
   const [auditDateTo, setAuditDateTo] = useState<string>("");
   const [auditSearch, setAuditSearch] = useState<string>("");
+  const [auditPage, setAuditPage] = useState(1);
+  const PAGE_SIZE = 25;
+  const [customRangeOpen, setCustomRangeOpen] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
