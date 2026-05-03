@@ -659,12 +659,56 @@ export default function AdminPanel() {
               {/* Pagination */}
               {filteredAuditLog.length > 0 && (
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <p className="text-xs text-muted-foreground">
-                    Page <strong>{currentPage}</strong> of {totalPages} ·{" "}
-                    Showing {(currentPage - 1) * pageSize + 1}-
-                    {Math.min(currentPage * pageSize, filteredAuditLog.length)} of {filteredAuditLog.length}
-                  </p>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <p className="text-xs text-muted-foreground">
+                      Page <strong>{currentPage}</strong> of {totalPages} ·{" "}
+                      Showing {(currentPage - 1) * pageSize + 1}-
+                      {Math.min(currentPage * pageSize, filteredAuditLog.length)} of {filteredAuditLog.length}
+                    </p>
+                    <div className="flex items-center gap-1">
+                      <span className="text-xs text-muted-foreground">Rows:</span>
+                      <Select value={String(pageSize)} onValueChange={v => { setPageSize(parseInt(v, 10)); setAuditPage(1); }}>
+                        <SelectTrigger className="h-7 w-[72px] text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {[10, 25, 50, 100].map(n => (
+                            <SelectItem key={n} value={String(n)} className="text-xs">{n}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <Button
+                      variant="outline" size="sm" className="h-8 gap-1"
+                      onClick={() => {
+                        const data = pagedAuditLog.map(e => ({
+                          date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
+                          performed_by: e.performer_name || e.performed_by,
+                          action: e.action.replace("_", " "),
+                          target_user: e.target_name || "—",
+                          details: JSON.stringify(e.details),
+                        }));
+                        const ok = exportToCSV(data, `audit_log_page_${currentPage}`, [
+                          { key: "date", label: "Date" },
+                          { key: "performed_by", label: "Performed By" },
+                          { key: "action", label: "Action" },
+                          { key: "target_user", label: "Target User" },
+                          { key: "details", label: "Details" },
+                        ]);
+                        if (ok) toast.success(`Page ${currentPage} exported as CSV`);
+                      }}
+                    >
+                      <FileSpreadsheet className="h-4 w-4" /> Page CSV
+                    </Button>
+                    <Button
+                      variant="outline" size="sm" className="h-8 gap-1"
+                      onClick={() => {
+                        const ok = exportAuditLogPDF(pagedAuditLog);
+                        if (ok) toast.success(`Page ${currentPage} PDF opened for printing`);
+                      }}
+                    >
+                      <FileText className="h-4 w-4" /> Page PDF
+                    </Button>
                     <Button
                       variant="outline" size="sm" className="h-8 gap-1"
                       onClick={() => setAuditPage(p => Math.max(1, p - 1))}
