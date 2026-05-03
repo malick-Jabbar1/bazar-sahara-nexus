@@ -143,8 +143,34 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
   const validRows = parsed.filter((r) => r._errors.length === 0);
   const errorRows = parsed.filter((r) => r._errors.length > 0);
 
+  // Preview counts: how many will be created vs updated vs skipped
+  const preview = useMemo(() => {
+    const existing = productStorage.getAll();
+    const skuSet = new Set(existing.map((p) => p.sku.toLowerCase()));
+    let willCreate = 0, willUpdate = 0, willSkip = 0;
+    for (const row of validRows) {
+      if (skuSet.has(row.sku.toLowerCase())) {
+        if (mode === "restore") willUpdate++;
+        else willSkip++;
+      } else {
+        willCreate++;
+      }
+    }
+    return { willCreate, willUpdate, willSkip };
+  }, [validRows, mode]);
+
+  const handleStart = () => {
+    if (validRows.length === 0) return;
+    if (mode === "restore") {
+      setConfirmOpen(true);
+    } else {
+      handleImport();
+    }
+  };
+
   const handleImport = async () => {
     if (validRows.length === 0) return;
+    setConfirmOpen(false);
     setImporting(true);
     try {
       const existing = productStorage.getAll();
