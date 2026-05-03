@@ -260,9 +260,9 @@ export default function AdminPanel() {
   // Reset to page 1 whenever filters change
   useEffect(() => { setAuditPage(1); }, [auditActionFilter, auditDateFrom, auditDateTo, auditSearch]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredAuditLog.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filteredAuditLog.length / pageSize));
   const currentPage = Math.min(auditPage, totalPages);
-  const pagedAuditLog = filteredAuditLog.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const pagedAuditLog = filteredAuditLog.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const clearAuditFilters = () => {
     setAuditActionFilter("all");
@@ -661,8 +661,8 @@ export default function AdminPanel() {
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <p className="text-xs text-muted-foreground">
                     Page <strong>{currentPage}</strong> of {totalPages} ·{" "}
-                    Showing {(currentPage - 1) * PAGE_SIZE + 1}-
-                    {Math.min(currentPage * PAGE_SIZE, filteredAuditLog.length)} of {filteredAuditLog.length}
+                    Showing {(currentPage - 1) * pageSize + 1}-
+                    {Math.min(currentPage * pageSize, filteredAuditLog.length)} of {filteredAuditLog.length}
                   </p>
                   <div className="flex items-center gap-1">
                     <Button
