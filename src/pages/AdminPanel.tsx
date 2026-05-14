@@ -723,6 +723,79 @@ export default function AdminPanel() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Export scope confirmation */}
+      <AlertDialog open={!!exportConfirm} onOpenChange={open => !open && setExportConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Confirm export — {exportConfirm?.format.toUpperCase()}
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm">
+                <p>
+                  You are about to export the{" "}
+                  <strong>
+                    {exportConfirm?.scope === "page"
+                      ? `current page only (page ${currentPage} of ${totalPages})`
+                      : "entire filtered view"}
+                  </strong>
+                  {" "}as <strong>{exportConfirm?.format.toUpperCase()}</strong>.
+                </p>
+                <div className="rounded-md border bg-muted/30 p-3 text-xs space-y-1">
+                  <div><strong>Rows in export:</strong>{" "}
+                    {exportConfirm?.scope === "page" ? pagedAuditLog.length : filteredAuditLog.length}
+                    {exportConfirm?.scope === "page" && (
+                      <span className="text-muted-foreground"> (of {filteredAuditLog.length} filtered)</span>
+                    )}
+                  </div>
+                  <div><strong>Action filter:</strong> {auditActionFilter === "all" ? "All actions" : auditActionFilter.replace(/_/g, " ")}</div>
+                  <div><strong>Date range:</strong> {auditDateFrom || "—"} → {auditDateTo || "—"}</div>
+                  <div><strong>Search:</strong> {auditSearch.trim() || "—"}</div>
+                </div>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!exportConfirm) return;
+                const rows = exportConfirm.scope === "page" ? pagedAuditLog : filteredAuditLog;
+                const scopeLabel = exportConfirm.scope === "page"
+                  ? `Page ${currentPage} of ${totalPages}`
+                  : "Filtered view";
+                if (exportConfirm.format === "csv") {
+                  const data = rows.map(e => ({
+                    date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
+                    performed_by: e.performer_name || e.performed_by,
+                    action: e.action.replace(/_/g, " "),
+                    target_user: e.target_name || "—",
+                    details: JSON.stringify(e.details),
+                  }));
+                  const filename = exportConfirm.scope === "page"
+                    ? `audit_log_page_${currentPage}`
+                    : "audit_log";
+                  const ok = exportToCSV(data, filename, [
+                    { key: "date", label: "Date" },
+                    { key: "performed_by", label: "Performed By" },
+                    { key: "action", label: "Action" },
+                    { key: "target_user", label: "Target User" },
+                    { key: "details", label: "Details" },
+                  ]);
+                  if (ok) toast.success(`${scopeLabel} exported as CSV (${rows.length} rows)`);
+                } else {
+                  const ok = downloadAuditLogPDF(rows, scopeLabel);
+                  if (ok) toast.success(`${scopeLabel} downloaded as PDF (${rows.length} rows)`);
+                }
+                setExportConfirm(null);
+              }}
+            >
+              Download
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
