@@ -274,8 +274,6 @@ export default function AdminPanel() {
     return true;
   });
 
-  // Reset to page 1 whenever filters change
-  useEffect(() => { setAuditPage(1); }, [auditActionFilter, auditDateFrom, auditDateTo, auditSearch]);
 
   const totalPages = Math.max(1, Math.ceil(filteredAuditLog.length / pageSize));
   const currentPage = Math.min(auditPage, totalPages);
