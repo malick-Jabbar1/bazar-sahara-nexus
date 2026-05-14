@@ -79,10 +79,6 @@ export default function AdminPanel() {
   const [auditDateFrom, setAuditDateFrom] = useState<string>("");
   const [auditDateTo, setAuditDateTo] = useState<string>("");
   const [auditSearch, setAuditSearch] = useState<string>("");
-  const [auditPage, setAuditPage] = useState<number>(() => {
-    const v = parseInt(localStorage.getItem("auditPage") || "1", 10);
-    return Number.isFinite(v) && v > 0 ? v : 1;
-  });
   const [pageSize, setPageSize] = useState<number>(() => {
     const v = parseInt(localStorage.getItem("auditPageSize") || "25", 10);
     return [10, 25, 50, 100].includes(v) ? v : 25;
