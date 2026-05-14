@@ -24,7 +24,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
 import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet, Filter, X, CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { exportToCSV } from "@/lib/export";
-import { exportAuditLogPDF } from "@/lib/pdfExport";
+import { exportAuditLogPDF, downloadAuditLogPDF } from "@/lib/pdfExport";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { DateRange } from "react-day-picker";
