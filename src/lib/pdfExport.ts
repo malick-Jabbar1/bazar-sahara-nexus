@@ -1,4 +1,6 @@
 import { format } from "date-fns";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 interface AuditEntry {
   created_at: string;
@@ -62,6 +64,54 @@ export const exportAuditLogPDF = (entries: AuditEntry[]) => {
   printWindow.focus();
   setTimeout(() => printWindow.print(), 500);
   return true;
+};
+
+/**
+ * Direct PDF download (no print dialog) using jsPDF + autoTable.
+ * `scopeLabel` is shown in the subtitle, e.g. "Filtered view" or "Page 2 of 5".
+ */
+export const downloadAuditLogPDF = (entries: AuditEntry[], scopeLabel = "All filtered entries") => {
+  try {
+    const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+    doc.setFontSize(16);
+    doc.text("Audit Log Report", 40, 40);
+    doc.setFontSize(10);
+    doc.setTextColor(120);
+    doc.text(
+      `Generated ${format(new Date(), "MMM dd, yyyy HH:mm")} · ${scopeLabel} · ${entries.length} entries`,
+      40, 58,
+    );
+    doc.setTextColor(0);
+
+    autoTable(doc, {
+      startY: 75,
+      head: [["Date", "Performed By", "Action", "Target", "Details"]],
+      body: entries.map(e => [
+        format(new Date(e.created_at), "MMM dd, yyyy HH:mm"),
+        e.performer_name || e.performed_by,
+        e.action.replace(/_/g, " "),
+        e.target_name || "—",
+        formatDetails(e.action, e.details),
+      ]),
+      styles: { fontSize: 8, cellPadding: 4, overflow: "linebreak" },
+      headStyles: { fillColor: [30, 41, 59], textColor: 255 },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      columnStyles: {
+        0: { cellWidth: 95 },
+        1: { cellWidth: 120 },
+        2: { cellWidth: 90 },
+        3: { cellWidth: 110 },
+        4: { cellWidth: "auto" },
+      },
+      margin: { left: 40, right: 40 },
+    });
+
+    doc.save(`audit_log_${format(new Date(), "yyyy-MM-dd_HHmmss")}.pdf`);
+    return true;
+  } catch (err) {
+    console.error("PDF download failed:", err);
+    return false;
+  }
 };
 
 function formatDetails(action: string, details: Record<string, any>): string {

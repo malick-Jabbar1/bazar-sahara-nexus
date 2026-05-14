@@ -24,7 +24,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
 import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet, Filter, X, CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { exportToCSV } from "@/lib/export";
-import { exportAuditLogPDF } from "@/lib/pdfExport";
+import { downloadAuditLogPDF } from "@/lib/pdfExport";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { DateRange } from "react-day-picker";
@@ -79,19 +79,36 @@ export default function AdminPanel() {
   const [auditDateFrom, setAuditDateFrom] = useState<string>("");
   const [auditDateTo, setAuditDateTo] = useState<string>("");
   const [auditSearch, setAuditSearch] = useState<string>("");
-  const [auditPage, setAuditPage] = useState<number>(() => {
-    const v = parseInt(localStorage.getItem("auditPage") || "1", 10);
-    return Number.isFinite(v) && v > 0 ? v : 1;
-  });
   const [pageSize, setPageSize] = useState<number>(() => {
     const v = parseInt(localStorage.getItem("auditPageSize") || "25", 10);
     return [10, 25, 50, 100].includes(v) ? v : 25;
   });
   const [customRangeOpen, setCustomRangeOpen] = useState(false);
 
-  // Persist page + page size
-  useEffect(() => { localStorage.setItem("auditPage", String(auditPage)); }, [auditPage]);
+  // Per-filter pagination: key by filter signature so each saved view restores its own page.
+  const filterKey = `${auditActionFilter}|${auditDateFrom}|${auditDateTo}|${auditSearch.trim().toLowerCase()}`;
+  const [pageMap, setPageMap] = useState<Record<string, number>>(() => {
+    try { return JSON.parse(localStorage.getItem("auditPageMap") || "{}"); } catch { return {}; }
+  });
+  const auditPage = pageMap[filterKey] ?? 1;
+  const setAuditPage = (updater: number | ((p: number) => number)) => {
+    setPageMap(prev => {
+      const current = prev[filterKey] ?? 1;
+      const next = typeof updater === "function" ? (updater as (p: number) => number)(current) : updater;
+      const out = { ...prev, [filterKey]: Math.max(1, next) };
+      localStorage.setItem("auditPageMap", JSON.stringify(out));
+      return out;
+    });
+  };
+
+  // Persist page size globally
   useEffect(() => { localStorage.setItem("auditPageSize", String(pageSize)); }, [pageSize]);
+
+  // Export-scope confirmation
+  const [exportConfirm, setExportConfirm] = useState<
+    | { scope: "filtered" | "page"; format: "csv" | "pdf" }
+    | null
+  >(null);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -257,8 +274,6 @@ export default function AdminPanel() {
     return true;
   });
 
-  // Reset to page 1 whenever filters change
-  useEffect(() => { setAuditPage(1); }, [auditActionFilter, auditDateFrom, auditDateTo, auditSearch]);
 
   const totalPages = Math.max(1, Math.ceil(filteredAuditLog.length / pageSize));
   const currentPage = Math.min(auditPage, totalPages);
@@ -549,40 +564,17 @@ export default function AdminPanel() {
                 </p>
                 <div className="flex gap-2">
                   <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-2"
+                    variant="outline" size="sm" className="gap-2"
                     disabled={filteredAuditLog.length === 0}
-                    onClick={() => {
-                      const data = filteredAuditLog.map(e => ({
-                        date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
-                        performed_by: e.performer_name || e.performed_by,
-                        action: e.action.replace("_", " "),
-                        target_user: e.target_name || "—",
-                        details: JSON.stringify(e.details),
-                      }));
-                      const ok = exportToCSV(data, "audit_log", [
-                        { key: "date", label: "Date" },
-                        { key: "performed_by", label: "Performed By" },
-                        { key: "action", label: "Action" },
-                        { key: "target_user", label: "Target User" },
-                        { key: "details", label: "Details" },
-                      ]);
-                      if (ok) toast.success("Audit log exported as CSV");
-                    }}
+                    onClick={() => setExportConfirm({ scope: "filtered", format: "csv" })}
                   >
                     <FileSpreadsheet className="h-4 w-4" />
                     Export CSV
                   </Button>
                   <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-2"
+                    variant="outline" size="sm" className="gap-2"
                     disabled={filteredAuditLog.length === 0}
-                    onClick={() => {
-                      const ok = exportAuditLogPDF(filteredAuditLog);
-                      if (ok) toast.success("PDF export opened for printing");
-                    }}
+                    onClick={() => setExportConfirm({ scope: "filtered", format: "pdf" })}
                   >
                     <FileText className="h-4 w-4" />
                     Export PDF
@@ -680,32 +672,13 @@ export default function AdminPanel() {
                   <div className="flex items-center gap-1 flex-wrap">
                     <Button
                       variant="outline" size="sm" className="h-8 gap-1"
-                      onClick={() => {
-                        const data = pagedAuditLog.map(e => ({
-                          date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
-                          performed_by: e.performer_name || e.performed_by,
-                          action: e.action.replace("_", " "),
-                          target_user: e.target_name || "—",
-                          details: JSON.stringify(e.details),
-                        }));
-                        const ok = exportToCSV(data, `audit_log_page_${currentPage}`, [
-                          { key: "date", label: "Date" },
-                          { key: "performed_by", label: "Performed By" },
-                          { key: "action", label: "Action" },
-                          { key: "target_user", label: "Target User" },
-                          { key: "details", label: "Details" },
-                        ]);
-                        if (ok) toast.success(`Page ${currentPage} exported as CSV`);
-                      }}
+                      onClick={() => setExportConfirm({ scope: "page", format: "csv" })}
                     >
                       <FileSpreadsheet className="h-4 w-4" /> Page CSV
                     </Button>
                     <Button
                       variant="outline" size="sm" className="h-8 gap-1"
-                      onClick={() => {
-                        const ok = exportAuditLogPDF(pagedAuditLog);
-                        if (ok) toast.success(`Page ${currentPage} PDF opened for printing`);
-                      }}
+                      onClick={() => setExportConfirm({ scope: "page", format: "pdf" })}
                     >
                       <FileText className="h-4 w-4" /> Page PDF
                     </Button>
@@ -746,6 +719,79 @@ export default function AdminPanel() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={confirmRoleChange} disabled={saving}>
               {saving ? "Saving..." : "Confirm"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Export scope confirmation */}
+      <AlertDialog open={!!exportConfirm} onOpenChange={open => !open && setExportConfirm(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Confirm export — {exportConfirm?.format.toUpperCase()}
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm">
+                <p>
+                  You are about to export the{" "}
+                  <strong>
+                    {exportConfirm?.scope === "page"
+                      ? `current page only (page ${currentPage} of ${totalPages})`
+                      : "entire filtered view"}
+                  </strong>
+                  {" "}as <strong>{exportConfirm?.format.toUpperCase()}</strong>.
+                </p>
+                <div className="rounded-md border bg-muted/30 p-3 text-xs space-y-1">
+                  <div><strong>Rows in export:</strong>{" "}
+                    {exportConfirm?.scope === "page" ? pagedAuditLog.length : filteredAuditLog.length}
+                    {exportConfirm?.scope === "page" && (
+                      <span className="text-muted-foreground"> (of {filteredAuditLog.length} filtered)</span>
+                    )}
+                  </div>
+                  <div><strong>Action filter:</strong> {auditActionFilter === "all" ? "All actions" : auditActionFilter.replace(/_/g, " ")}</div>
+                  <div><strong>Date range:</strong> {auditDateFrom || "—"} → {auditDateTo || "—"}</div>
+                  <div><strong>Search:</strong> {auditSearch.trim() || "—"}</div>
+                </div>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!exportConfirm) return;
+                const rows = exportConfirm.scope === "page" ? pagedAuditLog : filteredAuditLog;
+                const scopeLabel = exportConfirm.scope === "page"
+                  ? `Page ${currentPage} of ${totalPages}`
+                  : "Filtered view";
+                if (exportConfirm.format === "csv") {
+                  const data = rows.map(e => ({
+                    date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
+                    performed_by: e.performer_name || e.performed_by,
+                    action: e.action.replace(/_/g, " "),
+                    target_user: e.target_name || "—",
+                    details: JSON.stringify(e.details),
+                  }));
+                  const filename = exportConfirm.scope === "page"
+                    ? `audit_log_page_${currentPage}`
+                    : "audit_log";
+                  const ok = exportToCSV(data, filename, [
+                    { key: "date", label: "Date" },
+                    { key: "performed_by", label: "Performed By" },
+                    { key: "action", label: "Action" },
+                    { key: "target_user", label: "Target User" },
+                    { key: "details", label: "Details" },
+                  ]);
+                  if (ok) toast.success(`${scopeLabel} exported as CSV (${rows.length} rows)`);
+                } else {
+                  const ok = downloadAuditLogPDF(rows, scopeLabel);
+                  if (ok) toast.success(`${scopeLabel} downloaded as PDF (${rows.length} rows)`);
+                }
+                setExportConfirm(null);
+              }}
+            >
+              Download
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
