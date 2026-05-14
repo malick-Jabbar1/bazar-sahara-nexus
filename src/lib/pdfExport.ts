@@ -1,4 +1,6 @@
 import { format } from "date-fns";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 interface AuditEntry {
   created_at: string;
