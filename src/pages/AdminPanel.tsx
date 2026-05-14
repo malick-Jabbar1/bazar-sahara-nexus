@@ -672,32 +672,13 @@ export default function AdminPanel() {
                   <div className="flex items-center gap-1 flex-wrap">
                     <Button
                       variant="outline" size="sm" className="h-8 gap-1"
-                      onClick={() => {
-                        const data = pagedAuditLog.map(e => ({
-                          date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
-                          performed_by: e.performer_name || e.performed_by,
-                          action: e.action.replace("_", " "),
-                          target_user: e.target_name || "—",
-                          details: JSON.stringify(e.details),
-                        }));
-                        const ok = exportToCSV(data, `audit_log_page_${currentPage}`, [
-                          { key: "date", label: "Date" },
-                          { key: "performed_by", label: "Performed By" },
-                          { key: "action", label: "Action" },
-                          { key: "target_user", label: "Target User" },
-                          { key: "details", label: "Details" },
-                        ]);
-                        if (ok) toast.success(`Page ${currentPage} exported as CSV`);
-                      }}
+                      onClick={() => setExportConfirm({ scope: "page", format: "csv" })}
                     >
                       <FileSpreadsheet className="h-4 w-4" /> Page CSV
                     </Button>
                     <Button
                       variant="outline" size="sm" className="h-8 gap-1"
-                      onClick={() => {
-                        const ok = exportAuditLogPDF(pagedAuditLog);
-                        if (ok) toast.success(`Page ${currentPage} PDF opened for printing`);
-                      }}
+                      onClick={() => setExportConfirm({ scope: "page", format: "pdf" })}
                     >
                       <FileText className="h-4 w-4" /> Page PDF
                     </Button>
