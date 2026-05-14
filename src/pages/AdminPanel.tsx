@@ -89,9 +89,30 @@ export default function AdminPanel() {
   });
   const [customRangeOpen, setCustomRangeOpen] = useState(false);
 
-  // Persist page + page size
-  useEffect(() => { localStorage.setItem("auditPage", String(auditPage)); }, [auditPage]);
+  // Per-filter pagination: key by filter signature so each saved view restores its own page.
+  const filterKey = `${auditActionFilter}|${auditDateFrom}|${auditDateTo}|${auditSearch.trim().toLowerCase()}`;
+  const [pageMap, setPageMap] = useState<Record<string, number>>(() => {
+    try { return JSON.parse(localStorage.getItem("auditPageMap") || "{}"); } catch { return {}; }
+  });
+  const auditPage = pageMap[filterKey] ?? 1;
+  const setAuditPage = (updater: number | ((p: number) => number)) => {
+    setPageMap(prev => {
+      const current = prev[filterKey] ?? 1;
+      const next = typeof updater === "function" ? (updater as (p: number) => number)(current) : updater;
+      const out = { ...prev, [filterKey]: Math.max(1, next) };
+      localStorage.setItem("auditPageMap", JSON.stringify(out));
+      return out;
+    });
+  };
+
+  // Persist page size globally
   useEffect(() => { localStorage.setItem("auditPageSize", String(pageSize)); }, [pageSize]);
+
+  // Export-scope confirmation
+  const [exportConfirm, setExportConfirm] = useState<
+    | { scope: "filtered" | "page"; format: "csv" | "pdf" }
+    | null
+  >(null);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
