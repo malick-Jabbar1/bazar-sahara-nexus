@@ -564,40 +564,17 @@ export default function AdminPanel() {
                 </p>
                 <div className="flex gap-2">
                   <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-2"
+                    variant="outline" size="sm" className="gap-2"
                     disabled={filteredAuditLog.length === 0}
-                    onClick={() => {
-                      const data = filteredAuditLog.map(e => ({
-                        date: format(new Date(e.created_at), "yyyy-MM-dd HH:mm:ss"),
-                        performed_by: e.performer_name || e.performed_by,
-                        action: e.action.replace("_", " "),
-                        target_user: e.target_name || "—",
-                        details: JSON.stringify(e.details),
-                      }));
-                      const ok = exportToCSV(data, "audit_log", [
-                        { key: "date", label: "Date" },
-                        { key: "performed_by", label: "Performed By" },
-                        { key: "action", label: "Action" },
-                        { key: "target_user", label: "Target User" },
-                        { key: "details", label: "Details" },
-                      ]);
-                      if (ok) toast.success("Audit log exported as CSV");
-                    }}
+                    onClick={() => setExportConfirm({ scope: "filtered", format: "csv" })}
                   >
                     <FileSpreadsheet className="h-4 w-4" />
                     Export CSV
                   </Button>
                   <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-2"
+                    variant="outline" size="sm" className="gap-2"
                     disabled={filteredAuditLog.length === 0}
-                    onClick={() => {
-                      const ok = exportAuditLogPDF(filteredAuditLog);
-                      if (ok) toast.success("PDF export opened for printing");
-                    }}
+                    onClick={() => setExportConfirm({ scope: "filtered", format: "pdf" })}
                   >
                     <FileText className="h-4 w-4" />
                     Export PDF
