@@ -38,7 +38,14 @@ const queryClient = new QueryClient();
 initializeStorage();
 
 function RoleGate({ path, children }: { path: string; children: React.ReactNode }) {
-  const { role } = useAuth();
+  const { role, loading } = useAuth();
+  if (loading) {
+    return (
+      <div className="min-h-[40vh] flex items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
   if (!canAccessRoute(role, path)) return <Navigate to="/" replace />;
   return <>{children}</>;
 }
