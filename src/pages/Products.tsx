@@ -86,12 +86,12 @@ export default function Products() {
 
   return (
     <div className="container mx-auto p-6 space-y-6 animate-fade-in bg-gradient-products rounded-xl backdrop-blur-sm">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Products</h1>
           <p className="text-muted-foreground">Manage your product inventory</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 w-full lg:w-auto">
           <Button 
             variant="outline" 
             onClick={handleExport}
