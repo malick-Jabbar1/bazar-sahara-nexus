@@ -14,13 +14,19 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
-  retries: process.env.CI ? 2 : 0,
-  reporter: [["list"], ["html", { open: "never" }]],
+  retries: process.env.CI ? 3 : 0,
+  reporter: process.env.CI
+    ? [["list"], ["html", { open: "never" }], ["junit", { outputFile: "playwright-report/results.xml" }], ["github"]]
+    : [["list"], ["html", { open: "never" }]],
+  outputDir: "test-results",
   use: {
     baseURL: process.env.E2E_BASE_URL || "http://localhost:5173",
-    trace: "on-first-retry",
+    trace: process.env.CI ? "retain-on-failure" : "on-first-retry",
     video: "retain-on-failure",
-    screenshot: "only-on-failure",
+    screenshot: { mode: "only-on-failure", fullPage: true },
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
+    acceptDownloads: true,
   },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
