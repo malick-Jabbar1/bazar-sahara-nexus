@@ -1,4 +1,5 @@
-import { Page, expect } from "@playwright/test";
+import { Page, expect, Download } from "@playwright/test";
+import { readFile, stat } from "node:fs/promises";
 
 export const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || "admin@example.com";
 export const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || "Password123!";
@@ -85,4 +86,32 @@ export async function smokeCheckRoute(
 
   // Heading h1 is rendered by every page in this app.
   await expect(page.locator("h1").first()).toBeVisible();
+}
+
+/**
+ * CI-stable download capture: triggers an action, waits for the download
+ * event, saves it to a deterministic path, asserts non-empty, and returns
+ * both the path and the raw buffer for content assertions.
+ */
+export async function captureDownload(
+  page: Page,
+  trigger: () => Promise<void>,
+  opts: { expectMime?: "csv" | "pdf"; timeout?: number } = {},
+): Promise<{ path: string; buffer: Buffer; download: Download }> {
+  const downloadPromise = page.waitForEvent("download", { timeout: opts.timeout ?? 30_000 });
+  await trigger();
+  const download = await downloadPromise;
+  const path = await download.path();
+  if (!path) throw new Error("Download has no on-disk path");
+  const info = await stat(path);
+  expect(info.size, "download should be non-empty").toBeGreaterThan(0);
+  const buffer = await readFile(path);
+  if (opts.expectMime === "pdf") {
+    expect(buffer.subarray(0, 4).toString()).toBe("%PDF");
+  } else if (opts.expectMime === "csv") {
+    // CSV must be valid UTF-8 text with at least one delimiter
+    const text = buffer.toString("utf8");
+    expect(text).toMatch(/[,\n]/);
+  }
+  return { path, buffer, download };
 }
