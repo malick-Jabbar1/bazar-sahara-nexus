@@ -1,4 +1,5 @@
-import { Page, expect } from "@playwright/test";
+import { Page, expect, Download } from "@playwright/test";
+import { readFile, stat } from "node:fs/promises";
 
 export const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL || "admin@example.com";
 export const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD || "Password123!";
