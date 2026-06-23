@@ -67,10 +67,15 @@ jobs:
       - name: Run Playwright tests (full suite)
         run: bunx playwright test --retries=3
 
-      # Dedicated export-scope re-run with a pinned viewport for stable
-      # download/CSV/PDF assertions in CI.
-      - name: Run Playwright export-scope specs
+      # Dedicated export-scope re-run across desktop AND mobile viewports.
+      # Each viewport gets pinned dimensions so download/CSV/PDF assertions
+      # behave the same locally and in CI.
+      - name: Run Playwright export-scope specs (desktop)
         if: always()
+        env:
+          E2E_VIEWPORT_WIDTH: "1280"
+          E2E_VIEWPORT_HEIGHT: "800"
+          E2E_VIEWPORT_LABEL: "desktop"
         run: |
           bunx playwright test \
             e2e/suppliers-export-scope-dialog.spec.ts \
@@ -79,7 +84,27 @@ jobs:
             e2e/suppliers-export-scope-a11y.spec.ts \
             e2e/suppliers-export-scope-a11y-transitions.spec.ts \
             e2e/suppliers-export-scope-ids.spec.ts \
-            --retries=3
+            e2e/suppliers-export-scope-ids-pagination.spec.ts \
+            --retries=3 \
+            --output=test-results/export-scope-desktop
+
+      - name: Run Playwright export-scope specs (mobile)
+        if: always()
+        env:
+          E2E_VIEWPORT_WIDTH: "390"
+          E2E_VIEWPORT_HEIGHT: "844"
+          E2E_VIEWPORT_LABEL: "mobile"
+        run: |
+          bunx playwright test \
+            e2e/suppliers-export-scope-dialog.spec.ts \
+            e2e/suppliers-export-scope-filter-matrix.spec.ts \
+            e2e/suppliers-export-scope-live-update.spec.ts \
+            e2e/suppliers-export-scope-a11y.spec.ts \
+            e2e/suppliers-export-scope-a11y-transitions.spec.ts \
+            e2e/suppliers-export-scope-ids.spec.ts \
+            e2e/suppliers-export-scope-ids-pagination.spec.ts \
+            --retries=3 \
+            --output=test-results/export-scope-mobile
 
       - name: Upload Playwright HTML report
         if: always()
