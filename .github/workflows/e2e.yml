@@ -114,7 +114,10 @@ jobs:
           path: playwright-report
           retention-days: 14
 
-      - name: Upload Playwright traces / screenshots / videos
+      # Playwright writes per-attempt directories like
+      # `<test>-retry1/`, `<test>-retry2/` under each --output root, so
+      # globbing `test-results/**/*` captures every attempt's artifacts.
+      - name: Upload Playwright traces / screenshots / videos (all attempts)
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -123,10 +126,12 @@ jobs:
             test-results/**/*.zip
             test-results/**/*.png
             test-results/**/*.webm
+            test-results/**/trace/**
+            test-results/**/attachments/**
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Upload downloaded export files
+      - name: Upload downloaded export files (all attempts)
         if: always()
         uses: actions/upload-artifact@v4
         with:
