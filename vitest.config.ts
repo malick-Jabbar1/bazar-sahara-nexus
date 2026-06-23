@@ -7,7 +7,13 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+    include: [
+      "src/**/*.test.ts",
+      "src/**/*.test.tsx",
+      "e2e/**/*.test.ts",
+    ],
+    // Don't try to execute Playwright .spec.ts files via vitest.
+    exclude: ["e2e/**/*.spec.ts", "node_modules/**", "dist/**"],
     globals: false,
   },
 });
