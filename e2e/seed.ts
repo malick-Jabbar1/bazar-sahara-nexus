@@ -67,12 +67,59 @@ export const STORAGE_VERSION_KEY = "bazar-sahara-version";
  * Inject the known seed into localStorage BEFORE any app code runs.
  * Must be called after a `page.goto(...)` so an origin exists.
  */
-export async function seedSuppliers(page: Page, suppliers = SEED_SUPPLIERS) {
+export async function seedSuppliers(page: Page, suppliers: readonly unknown[] = SEED_SUPPLIERS) {
   await page.addInitScript(
     ({ key, vKey, data }) => {
       try {
         localStorage.setItem(key, JSON.stringify(data));
         localStorage.setItem(vKey, JSON.stringify("2.0.0"));
+      } catch {}
+    },
+    { key: SUPPLIERS_STORAGE_KEY, vKey: STORAGE_VERSION_KEY, data: suppliers },
+  );
+}
+
+/**
+ * Wipe and re-seed in an already-loaded page (synchronously inside the page
+ * context) and reload so the app re-reads localStorage from a clean baseline.
+ *
+ * Use this between tests that mutate suppliers (CRUD, realtime, dashboard
+ * counts) so every spec starts from the SAME known set of rows regardless of
+ * what previous tests left behind.
+ */
+export async function resetSuppliers(
+  page: Page,
+  suppliers: readonly unknown[] = SEED_SUPPLIERS,
+  opts: { reload?: boolean } = { reload: true },
+) {
+  await page.evaluate(
+    ({ key, vKey, data }) => {
+      try {
+        // Clear every related key so legacy/corrupt entries don't bleed in
+        localStorage.removeItem("suppliers");
+        localStorage.setItem(key, JSON.stringify(data));
+        localStorage.setItem(vKey, JSON.stringify("2.0.0"));
+        window.dispatchEvent(new StorageEvent("storage", { key }));
+      } catch {}
+    },
+    { key: SUPPLIERS_STORAGE_KEY, vKey: STORAGE_VERSION_KEY, data: suppliers },
+  );
+  if (opts.reload) await page.reload();
+}
+
+/**
+ * Convenience: install the seed BEFORE first navigation AND wire a
+ * `test.beforeEach`-style reset on every subsequent navigation. Useful when
+ * the same context is reused across multiple `page.goto` calls.
+ */
+export async function installSupplierSeed(page: Page, suppliers: readonly unknown[] = SEED_SUPPLIERS) {
+  await page.addInitScript(
+    ({ key, vKey, data }) => {
+      try {
+        // Always overwrite on every page load → deterministic per-test state
+        localStorage.setItem(key, JSON.stringify(data));
+        localStorage.setItem(vKey, JSON.stringify("2.0.0"));
+        localStorage.removeItem("suppliers");
       } catch {}
     },
     { key: SUPPLIERS_STORAGE_KEY, vKey: STORAGE_VERSION_KEY, data: suppliers },
