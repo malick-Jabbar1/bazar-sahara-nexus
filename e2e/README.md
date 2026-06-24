@@ -103,3 +103,85 @@ Typical triage flow for an export-scope failure:
    from `scopeIds(…)`, or whether the dialog selected the wrong scope.
 4. If steps 1-3 look fine, check `preview.log` for backend errors at the
    timestamp of the failed attempt.
+
+## Suppliers visual regression tests
+
+`e2e/suppliers-visual-regression.spec.ts` uses Playwright's `toHaveScreenshot`
+to snapshot the Suppliers page (table/cards + filters) and the Add-Supplier
+modal at the mobile (390x844) and tablet (820x1180) breakpoints. Baselines are
+checked into `e2e/suppliers-visual-regression.spec.ts-snapshots/`.
+
+### Running locally
+
+```bash
+# Same env as every other E2E spec
+bun run build
+bun run preview --port 4173 --host 127.0.0.1 &
+
+E2E_BASE_URL=http://localhost:4173 \
+E2E_ADMIN_EMAIL=you@example.com E2E_ADMIN_PASSWORD=YourPassword! \
+  bunx playwright test e2e/suppliers-visual-regression.spec.ts
+```
+
+A diff failure produces three files per failing assertion under
+`test-results/<spec>/`:
+
+| File             | Meaning                                |
+| ---------------- | -------------------------------------- |
+| `*-expected.png` | The committed baseline                 |
+| `*-actual.png`   | What this run actually rendered        |
+| `*-diff.png`     | Pixel diff (red = regression)          |
+
+### Updating baselines safely
+
+Only update a baseline once you've **visually confirmed** the new screenshot
+is correct (no unintended layout shift, no leaked dynamic text).
+
+```bash
+# Re-record everything in this spec
+bunx playwright test e2e/suppliers-visual-regression.spec.ts --update-snapshots
+
+# Or target a single test by title
+bunx playwright test e2e/suppliers-visual-regression.spec.ts \
+  -g "page layout (table/cards + filters + header)" --update-snapshots
+```
+
+Always re-record from a **deterministic** baseline:
+
+1. Run with the same viewport (`E2E_VIEWPORT_WIDTH/HEIGHT`) the spec uses
+   (the spec pins viewport via `test.use`, but CI also pins via env).
+2. The spec seeds suppliers via `installSupplierSeed(page)` in
+   `beforeEach` so rows don't drift run-to-run. Don't disable that.
+3. Animations are disabled in the spec already (`animations: "disabled"`)
+   — re-recording without this flag will produce flaky baselines.
+
+### Masking dynamic counters
+
+Anything that changes between runs (the "X of Y suppliers" badge, sync
+indicator, dates) must be passed to `toHaveScreenshot({ mask: [...] })`
+or it will cause repeated diff failures. The current spec masks:
+
+```ts
+const masks = [
+  page.getByText(/\d+\s+of\s+\d+\s+suppliers/i),
+  page.locator("[data-testid='sync-indicator'], time"),
+];
+await expect(page).toHaveScreenshot("suppliers-mobile.png", {
+  mask: masks,
+  maxDiffPixelRatio: 0.02,
+  animations: "disabled",
+});
+```
+
+When you add a new dynamic surface (e.g. a "last updated" timestamp), add a
+locator for it to `masks` **before** re-recording the baseline. Verify the
+generated PNG covers the dynamic region with a solid color before committing.
+
+### CI
+
+The `e2e` workflow runs `suppliers-visual-regression.spec.ts` on every PR
+under both desktop and mobile viewports. On failure, the `*-actual.png` and
+`*-diff.png` files are uploaded in the `playwright-failure-artifacts` artifact;
+download them, inspect locally, and re-record baselines from a clean main
+branch — never from a CI runner.
+
