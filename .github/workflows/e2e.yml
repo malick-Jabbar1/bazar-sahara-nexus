@@ -106,6 +106,39 @@ jobs:
             --retries=3 \
             --output=test-results/export-scope-mobile
 
+      # New: suppliers dashboard counts + realtime delete/toggle + visual regression + axe a11y.
+      # Run on every PR across desktop AND mobile so layout-sensitive specs catch
+      # regressions on either form factor.
+      - name: Run new suppliers specs (desktop)
+        if: always()
+        env:
+          E2E_VIEWPORT_WIDTH: "1280"
+          E2E_VIEWPORT_HEIGHT: "800"
+          E2E_VIEWPORT_LABEL: "desktop"
+        run: |
+          bunx playwright test \
+            e2e/suppliers-dashboard-counts.spec.ts \
+            e2e/suppliers-realtime-delete-toggle.spec.ts \
+            e2e/suppliers-visual-regression.spec.ts \
+            e2e/suppliers-a11y-axe.spec.ts \
+            --retries=2 \
+            --output=test-results/suppliers-new-desktop
+
+      - name: Run new suppliers specs (mobile)
+        if: always()
+        env:
+          E2E_VIEWPORT_WIDTH: "390"
+          E2E_VIEWPORT_HEIGHT: "844"
+          E2E_VIEWPORT_LABEL: "mobile"
+        run: |
+          bunx playwright test \
+            e2e/suppliers-dashboard-counts.spec.ts \
+            e2e/suppliers-visual-regression.spec.ts \
+            e2e/suppliers-a11y-axe.spec.ts \
+            --retries=2 \
+            --output=test-results/suppliers-new-mobile
+
+
       - name: Upload Playwright HTML report
         if: always()
         uses: actions/upload-artifact@v4
