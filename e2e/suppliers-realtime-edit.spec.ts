@@ -18,16 +18,12 @@ async function openAdminSession(ctx: BrowserContext, path: string): Promise<Page
   return page;
 }
 
-async function readRowCount(page: Page) {
-  return page.locator("table tbody tr").count();
-}
+import { rowCount as readRowCount, headerCounts } from "./supplierMetrics";
 
 async function readBadgeTotal(page: Page): Promise<number> {
-  const badge = page.getByText(/of\s+\d+\s+suppliers/i);
-  if (!(await badge.count())) return -1;
-  const text = await badge.innerText();
-  const m = text.match(/of\s+(\d+)/i);
-  return m ? parseInt(m[1], 10) : -1;
+  return (await headerCounts(page))?.total ?? -1;
+}
+
 }
 
 test.describe("Suppliers realtime multi-user sync", () => {
