@@ -11,8 +11,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e:suppliers:desktop": "playwright test e2e/suppliers --project=chromium",
-    "e2e:suppliers:mobile": "PLAYWRIGHT_VIEWPORT=mobile playwright test e2e/suppliers --project=chromium",
+    "e2e:suppliers:desktop": "playwright test suppliers --project=chromium",
+    "e2e:suppliers:mobile": "PLAYWRIGHT_VIEWPORT=mobile playwright test suppliers --project=chromium",
     "e2e:suppliers:full": "npm run e2e:suppliers:desktop && npm run e2e:suppliers:mobile"
   },
   "dependencies": {
