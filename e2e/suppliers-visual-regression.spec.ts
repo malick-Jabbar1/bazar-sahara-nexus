@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures/captureArtifacts";
 import { loginAsAdmin, waitForRoleGate } from "./helpers";
 
 // Pixel diffs are sensitive to font loading + animation timing on CI.

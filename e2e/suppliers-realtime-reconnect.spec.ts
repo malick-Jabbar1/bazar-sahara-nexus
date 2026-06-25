@@ -1,4 +1,5 @@
-import { test, expect, chromium, Page } from "@playwright/test";
+import { test, expect } from "./fixtures/captureArtifacts";
+import { chromium, Page } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
 import { rowCount } from "./supplierMetrics";
 
