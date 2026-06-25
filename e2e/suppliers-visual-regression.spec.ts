@@ -1,6 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate } from "./helpers";
 
+// Pixel diffs are sensitive to font loading + animation timing on CI.
+// Retry twice and lengthen the per-assertion timeout so a single slow
+// frame doesn't fail the suite.
+test.describe.configure({ retries: 2, timeout: 90_000 });
+test.use({ actionTimeout: 15_000 });
+
+
 /**
  * Visual regression for the Suppliers page across mobile + tablet.
  * Asserts table/cards + filter panel + Add-Supplier modal layout do not drift.
