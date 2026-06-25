@@ -1,4 +1,5 @@
-import { test, expect, chromium, Page } from "@playwright/test";
+import { test, expect } from "./fixtures/captureArtifacts";
+import { chromium, Page } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
 
 /**
@@ -9,17 +10,13 @@ import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./he
  * reload, and an active-status toggle in A flips the corresponding badge in B.
  */
 
-async function rowCount(page: Page): Promise<number> {
-  return page.locator("table tbody tr").count();
-}
-async function activeBadges(page: Page): Promise<number> {
-  return page.getByText(/^Active$/).count();
-}
+import { rowCount, activeBadgeCount as activeBadges } from "./supplierMetrics";
 
 // Realtime over WebSocket is inherently jittery on shared CI runners;
 // give it extra retries + a generous expect timeout for poll loops.
 test.describe.configure({ retries: 3, timeout: 180_000 });
 test.use({ actionTimeout: 20_000, navigationTimeout: 45_000 });
+
 
 
 test.describe("Realtime — delete + toggle propagate to second session", () => {

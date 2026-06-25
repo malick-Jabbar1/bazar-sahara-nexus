@@ -1,5 +1,7 @@
-import { test, expect, chromium, Page } from "@playwright/test";
+import { test, expect } from "./fixtures/captureArtifacts";
+import { chromium, Page } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
+import { rowCount } from "./supplierMetrics";
 
 /**
  * Two-client realtime resilience test.
@@ -13,9 +15,6 @@ import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./he
 test.describe.configure({ retries: 3, timeout: 180_000 });
 test.use({ actionTimeout: 20_000, navigationTimeout: 45_000 });
 
-async function rowCount(page: Page): Promise<number> {
-  return page.locator("table tbody tr").count();
-}
 
 async function addSupplier(page: Page, name: string, stamp: string) {
   await page.getByRole("button", { name: /add supplier/i }).first().click();
