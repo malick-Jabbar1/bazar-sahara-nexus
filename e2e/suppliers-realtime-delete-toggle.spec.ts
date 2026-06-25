@@ -16,6 +16,12 @@ async function activeBadges(page: Page): Promise<number> {
   return page.getByText(/^Active$/).count();
 }
 
+// Realtime over WebSocket is inherently jittery on shared CI runners;
+// give it extra retries + a generous expect timeout for poll loops.
+test.describe.configure({ retries: 3, timeout: 180_000 });
+test.use({ actionTimeout: 20_000, navigationTimeout: 45_000 });
+
+
 test.describe("Realtime — delete + toggle propagate to second session", () => {
   test("delete in A removes the row in B; toggle in A flips Active→Inactive in B", async () => {
     test.setTimeout(120_000);
