@@ -24,7 +24,7 @@ async function readBadgeTotal(page: Page): Promise<number> {
   return (await headerCounts(page))?.total ?? -1;
 }
 
-}
+
 
 test.describe("Suppliers realtime multi-user sync", () => {
   test("Session A edits a supplier → Session B updates without reload", async ({ browser }) => {
