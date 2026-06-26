@@ -16,7 +16,7 @@ const VERSION_KEY = "bazar-sahara-version";
 function computeStats() {
   const all = supplierStorage.getAll();
   const safe = Array.isArray(all) ? all : [];
-  const active = safe.filter((s: any) => s.isActive).length;
+  const active = safe.filter((s: any) => s?.isActive).length;
   const byCountry = safe.reduce<Record<string, number>>((a, s: any) => {
     const c = (s?.country ?? "Unknown") as string;
     a[c] = (a[c] ?? 0) + 1;
