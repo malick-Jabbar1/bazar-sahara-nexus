@@ -133,19 +133,22 @@ describe("supplierStorage — legacy shape resilience", () => {
     assertConsistent(stats);
   });
 
-  it("delete() with duplicate IDs only removes the first match (totals still consistent)", () => {
+  it("delete() with duplicate IDs removes every matching row (filter semantics) and totals stay consistent", () => {
     localStorage.setItem(
       SUPPLIERS_KEY,
       JSON.stringify([
         { id: "dup", name: "First", email: "a@x.com", phone: "1", country: "PK", currency: "PKR", paymentMethod: "cash", isActive: true, createdAt: "t", updatedAt: "t" },
         { id: "dup", name: "Second", email: "b@x.com", phone: "2", country: "PK", currency: "PKR", paymentMethod: "cash", isActive: false, createdAt: "t", updatedAt: "t" },
+        { id: "keep", name: "Keep", email: "k@x.com", phone: "3", country: "UK", currency: "GBP", paymentMethod: "bank", isActive: true, createdAt: "t", updatedAt: "t" },
       ]),
     );
     localStorage.setItem(VERSION_KEY, JSON.stringify("2.0.0"));
 
     expect(supplierStorage.delete("dup")).toBe(true);
     const stats = computeStats();
+    // Filter-based delete prunes both duplicates — dashboard totals must still add up
     expect(stats.total).toBe(1);
+    expect(stats.byCountry).toEqual({ UK: 1 });
     assertConsistent(stats);
   });
 
