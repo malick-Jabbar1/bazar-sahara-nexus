@@ -99,10 +99,56 @@ export const migrateStorage = (): void => {
   console.log('Storage migration completed');
 };
 
+// Normalization for legacy / mixed-type supplier fields.
+// Currency may arrive as "usd" / " USD " / null → coerce to upper-trimmed string, default "PKR".
+// paymentMethod may arrive as "BANK" / "Bank Transfer" / unknown → coerce to lowercase, fallback "cash".
+// country may arrive as null / number / "  Pakistan  " → trimmed string, fallback "Unknown".
+// This runs in getAll() so every consumer (dashboard totals, filters, exports)
+// sees the same shape regardless of how the row was originally written.
+const ALLOWED_PAYMENT_METHODS = new Set(['cash', 'bank', 'card', 'credit', 'cheque', 'other']);
+
+export const normalizeSupplier = (raw: any): Supplier | null => {
+  if (!raw || typeof raw !== 'object') return null;
+
+  const currencyRaw = typeof raw.currency === 'string' ? raw.currency.trim() : '';
+  const currency = currencyRaw ? currencyRaw.toUpperCase() : 'PKR';
+
+  const pmRaw = typeof raw.paymentMethod === 'string' ? raw.paymentMethod.trim().toLowerCase() : '';
+  const paymentMethod = ALLOWED_PAYMENT_METHODS.has(pmRaw) ? pmRaw : 'cash';
+
+  const countryRaw =
+    typeof raw.country === 'string'
+      ? raw.country.trim()
+      : raw.country == null
+        ? ''
+        : String(raw.country).trim();
+  const country = countryRaw || 'Unknown';
+
+  const isActive =
+    typeof raw.isActive === 'boolean' ? raw.isActive : Boolean(raw.isActive);
+
+  return {
+    ...raw,
+    id: raw.id || generateId(),
+    name: typeof raw.name === 'string' ? raw.name : String(raw.name ?? ''),
+    email: typeof raw.email === 'string' ? raw.email : '',
+    phone: typeof raw.phone === 'string' ? raw.phone : String(raw.phone ?? ''),
+    address: typeof raw.address === 'string' ? raw.address : '',
+    country,
+    currency,
+    paymentMethod,
+    isActive,
+    createdAt: raw.createdAt || new Date(0).toISOString(),
+    updatedAt: raw.updatedAt || new Date(0).toISOString(),
+  } as Supplier;
+};
+
 // Supplier storage functions
 export const supplierStorage = {
   getAll: (): Supplier[] => {
-    return storage.get(STORAGE_KEYS.SUPPLIERS, []);
+    const raw = storage.get<unknown>(STORAGE_KEYS.SUPPLIERS, []);
+    if (!Array.isArray(raw)) return [];
+    return raw.map(normalizeSupplier).filter((s): s is Supplier => s !== null);
   },
 
   save: (suppliers: Supplier[]): boolean => {
