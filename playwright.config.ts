@@ -35,6 +35,10 @@ export default defineConfig({
         ...devices["Desktop Chrome"],
         ...(process.env.PLAYWRIGHT_VIEWPORT === "mobile"
           ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+          : process.env.PLAYWRIGHT_VIEWPORT === "tablet"
+          ? { viewport: { width: 820, height: 1180 }, isMobile: false, hasTouch: true }
+          : process.env.PLAYWRIGHT_VIEWPORT === "desktop"
+          ? { viewport: { width: 1280, height: 800 } }
           : {}),
       },
     },
