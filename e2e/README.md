@@ -185,3 +185,63 @@ under both desktop and mobile viewports. On failure, the `*-actual.png` and
 download them, inspect locally, and re-record baselines from a clean main
 branch — never from a CI runner.
 
+
+## Suppliers visual baselines — desktop vs mobile quick reference
+
+Visual baselines live in `e2e/suppliers-visual-regression.spec.ts-snapshots/`
+and are viewport-scoped — a desktop run will not satisfy a mobile baseline and
+vice versa. Always re-record both when an intentional layout change lands.
+
+### Local run
+
+```bash
+# Desktop baseline run (1280x800)
+npm run e2e:suppliers:desktop -- e2e/suppliers-visual-regression.spec.ts
+
+# Mobile baseline run (390x844)
+npm run e2e:suppliers:mobile -- e2e/suppliers-visual-regression.spec.ts
+
+# Cross-device sweep (mobile → tablet → desktop) to catch responsive regressions
+npm run e2e:suppliers:matrix
+```
+
+### Updating baselines
+
+Only update after eyeballing the new `*-actual.png`:
+
+```bash
+# Both viewports in one go
+npm run e2e:visual:update
+
+# Or one viewport at a time
+npm run e2e:visual:update:desktop
+npm run e2e:visual:update:mobile
+```
+
+Re-record from a clean local checkout — never from CI. The spec already
+seeds suppliers via `installSupplierSeed()` and disables animations; do not
+remove those guards or baselines will drift.
+
+### CI artifact capture on failure
+
+When a Suppliers screenshot assertion fails, the `e2e` workflow uploads
+the following artifacts (each retained 14 days):
+
+| Artifact                       | Contents                                                                |
+| ------------------------------ | ----------------------------------------------------------------------- |
+| `suppliers-visual-diffs`       | `*-diff.png`, `*-actual.png`, `*-expected.png` for every failed snapshot |
+| `playwright-failure-artifacts` | Full `*.zip` traces, videos, screenshots for all attempts                |
+| `realtime-visual-failure-logs` | `network.har`, `console.log`, `websocket.log` for realtime/visual specs  |
+| `playwright-report`            | HTML report — open `index.html` locally to browse failures               |
+| `playwright-logs`              | `preview.log` + per-test `stdout`/`stderr`                               |
+
+Triage flow for a visual diff failure:
+
+1. Download `suppliers-visual-diffs` and open the `*-diff.png` — red pixels
+   show what changed between baseline and the CI render.
+2. If the change is intentional, pull the matching `*-actual.png` and
+   compare against the committed baseline at the same path under
+   `e2e/suppliers-visual-regression.spec.ts-snapshots/`.
+3. Re-record locally with `npm run e2e:visual:update` and commit the new
+   baselines. Never copy `*-actual.png` from a CI runner into the repo —
+   font rendering and subpixel layout differ from local Chromium.
