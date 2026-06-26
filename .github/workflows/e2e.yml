@@ -195,6 +195,25 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # Dedicated upload for visual regression diff/actual/expected PNGs.
+      # Playwright writes these next to the failing snapshot assertion as
+      # `<name>-expected.png`, `<name>-actual.png`, `<name>-diff.png` inside
+      # `test-results/<spec>-<test>-retry<N>/`. Surfacing them as their own
+      # artifact means a Suppliers screenshot regression can be reviewed
+      # without downloading the entire failure bundle.
+      - name: Upload visual regression diff images (suppliers)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: suppliers-visual-diffs
+          path: |
+            test-results/**/*-diff.png
+            test-results/**/*-actual.png
+            test-results/**/*-expected.png
+            test-results/**/*visual*/**/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Upload server + runner logs
         if: always()
         uses: actions/upload-artifact@v4
