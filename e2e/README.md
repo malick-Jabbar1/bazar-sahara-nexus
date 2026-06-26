@@ -245,3 +245,65 @@ Triage flow for a visual diff failure:
 3. Re-record locally with `npm run e2e:visual:update` and commit the new
    baselines. Never copy `*-actual.png` from a CI runner into the repo —
    font rendering and subpixel layout differ from local Chromium.
+
+## Troubleshooting visual regression failures — where the PNGs live
+
+Playwright stores three images next to every failing snapshot assertion in
+`test-results/`:
+
+```
+test-results/
+  suppliers-visual-regression-<test-title>-chromium[-retry<N>]/
+    <baseline-name>-expected.png   ← the committed baseline
+    <baseline-name>-actual.png     ← what this run rendered
+    <baseline-name>-diff.png       ← red pixels = regression
+```
+
+In CI those files are uploaded as the `suppliers-visual-diffs` artifact (also
+mirrored inside `playwright-failure-artifacts`). Download flow:
+
+1. Open the failed GitHub Actions run → **Artifacts** panel → download
+   `suppliers-visual-diffs.zip`.
+2. Unzip locally — the directory mirrors `test-results/`, so the failing
+   spec name and viewport (`-mobile` / `-desktop` suffix in the test
+   title) are visible from the folder name.
+3. Open the trio in your image viewer in this order:
+   - `*-diff.png` first — red blobs show exactly what shifted.
+   - `*-actual.png` next — confirm the new layout is intentional.
+   - `*-expected.png` last — compare against the committed baseline at
+     `e2e/suppliers-visual-regression.spec.ts-snapshots/<same-name>.png`.
+
+Side-by-side comparison commands:
+
+```bash
+# macOS Preview — opens all three tiled
+open path/to/*-diff.png path/to/*-actual.png path/to/*-expected.png
+
+# Any OS — open in browser tabs
+python3 -m http.server 8000 -d path/to/unzipped/folder
+# then visit http://localhost:8000
+
+# Pixel-level diff in the terminal (requires ImageMagick)
+compare -metric AE path/to/*-expected.png path/to/*-actual.png /tmp/diff.png
+```
+
+If the diff is intentional, re-record locally with
+`npm run e2e:visual:update` and commit the regenerated baselines. If it is
+**not** intentional, the `*-actual.png` is your reproduction — open the
+component and inspect at the same viewport (`E2E_VIEWPORT_WIDTH/HEIGHT`)
+the failing job used.
+
+### Rerunning only the visual suite
+
+When iterating on a visual fix, skip the rest of the matrix:
+
+```bash
+# Desktop viewport (1280x800)
+VIEWPORT=desktop npm run e2e:visual:rerun
+
+# Mobile viewport (390x844)
+VIEWPORT=mobile npm run e2e:visual:rerun
+```
+
+The script reruns `suppliers-visual-regression.spec.ts` only, with retries,
+so a flaky diff doesn't masquerade as a real regression.
