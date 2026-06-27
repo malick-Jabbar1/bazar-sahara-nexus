@@ -22,9 +22,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { toast } from "sonner";
-import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet, Filter, X, CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
+import { Shield, Search, Users, RefreshCw, UserCog, History, Download, FileText, FileSpreadsheet, Filter, X, CalendarIcon, ChevronLeft, ChevronRight, Wrench } from "lucide-react";
 import { exportToCSV } from "@/lib/export";
 import { downloadAuditLogPDF } from "@/lib/pdfExport";
+import { getSupplierNormalizationReport, type SupplierNormalizationDiagnostic } from "@/lib/storage";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import type { DateRange } from "react-day-picker";
@@ -84,6 +85,22 @@ export default function AdminPanel() {
     return [10, 25, 50, 100].includes(v) ? v : 25;
   });
   const [customRangeOpen, setCustomRangeOpen] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<SupplierNormalizationDiagnostic[]>([]);
+  const refreshDiagnostics = useCallback(() => {
+    const report = getSupplierNormalizationReport();
+    setDiagnostics(report);
+    if (report.length) {
+      // eslint-disable-next-line no-console
+      console.groupCollapsed(`[Storage Diagnostics] ${report.length} supplier(s) needed normalization`);
+      report.forEach(d => {
+        // eslint-disable-next-line no-console
+        console.log(`• ${d.name} (${d.id})`, d.normalizedFields);
+      });
+      // eslint-disable-next-line no-console
+      console.groupEnd();
+    }
+  }, []);
+  useEffect(() => { refreshDiagnostics(); }, [refreshDiagnostics]);
 
   // Per-filter pagination: key by filter signature so each saved view restores its own page.
   const filterKey = `${auditActionFilter}|${auditDateFrom}|${auditDateTo}|${auditSearch.trim().toLowerCase()}`;
@@ -331,6 +348,7 @@ export default function AdminPanel() {
         <TabsList>
           <TabsTrigger value="users" className="gap-2"><UserCog className="h-4 w-4" /> User Roles</TabsTrigger>
           <TabsTrigger value="audit" className="gap-2"><History className="h-4 w-4" /> Audit Log</TabsTrigger>
+          <TabsTrigger value="diagnostics" className="gap-2"><Wrench className="h-4 w-4" /> Diagnostics</TabsTrigger>
         </TabsList>
 
         {/* Users Tab */}
@@ -696,6 +714,61 @@ export default function AdminPanel() {
                     >
                       Next <ChevronRight className="h-4 w-4" />
                     </Button>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="diagnostics">
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between gap-3">
+              <div>
+                <CardTitle className="flex items-center gap-2"><Wrench className="h-5 w-5" /> Storage Diagnostics</CardTitle>
+                <CardDescription>
+                  Fields that were normalized on read from local storage. Useful when
+                  troubleshooting migrations from legacy supplier data shapes.
+                </CardDescription>
+              </div>
+              <Button variant="outline" size="sm" onClick={refreshDiagnostics} className="gap-2">
+                <RefreshCw className="h-4 w-4" /> Refresh
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {diagnostics.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No normalization needed — all supplier rows are already in the current schema.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    {diagnostics.length} supplier(s) had at least one field normalized. Details also
+                    logged to the browser console for copy/paste.
+                  </p>
+                  <div className="rounded-md border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Supplier</TableHead>
+                          <TableHead>Field</TableHead>
+                          <TableHead>Before</TableHead>
+                          <TableHead>After</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {diagnostics.flatMap(d =>
+                          d.normalizedFields.map((f, i) => (
+                            <TableRow key={`${d.id}-${f.field}-${i}`}>
+                              <TableCell className="font-medium">{d.name}</TableCell>
+                              <TableCell><code className="text-xs">{f.field}</code></TableCell>
+                              <TableCell><code className="text-xs">{JSON.stringify(f.before)}</code></TableCell>
+                              <TableCell><code className="text-xs">{JSON.stringify(f.after)}</code></TableCell>
+                            </TableRow>
+                          )),
+                        )}
+                      </TableBody>
+                    </Table>
                   </div>
                 </div>
               )}

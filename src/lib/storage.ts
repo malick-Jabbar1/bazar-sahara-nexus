@@ -143,6 +143,53 @@ export const normalizeSupplier = (raw: any): Supplier | null => {
   } as Supplier;
 };
 
+// Diagnostics version of normalizeSupplier — returns the normalized row
+// plus the list of fields that had to be coerced. Used by the admin-only
+// "Storage Diagnostics" panel and migration troubleshooting.
+export interface SupplierNormalizationDiagnostic {
+  id: string;
+  name: string;
+  normalizedFields: Array<{ field: string; before: unknown; after: unknown }>;
+}
+
+export const normalizeSupplierWithDiagnostics = (
+  raw: any,
+): { supplier: Supplier | null; diagnostic: SupplierNormalizationDiagnostic | null } => {
+  const supplier = normalizeSupplier(raw);
+  if (!supplier || !raw || typeof raw !== 'object') {
+    return { supplier, diagnostic: null };
+  }
+  const changes: Array<{ field: string; before: unknown; after: unknown }> = [];
+  const check = (field: keyof Supplier, before: unknown) => {
+    const after = (supplier as any)[field];
+    // Strict inequality covers type changes (number→string) and value changes (" usd "→"USD")
+    if (before !== after) changes.push({ field: String(field), before, after });
+  };
+  check('currency', raw.currency);
+  check('paymentMethod', raw.paymentMethod);
+  check('country', raw.country);
+  check('isActive', raw.isActive);
+  if (!raw.id) changes.push({ field: 'id', before: raw.id, after: supplier.id });
+  if (!raw.createdAt) changes.push({ field: 'createdAt', before: raw.createdAt, after: supplier.createdAt });
+  if (!raw.updatedAt) changes.push({ field: 'updatedAt', before: raw.updatedAt, after: supplier.updatedAt });
+
+  return {
+    supplier,
+    diagnostic: changes.length
+      ? { id: supplier.id, name: supplier.name || '(unnamed)', normalizedFields: changes }
+      : null,
+  };
+};
+
+export const getSupplierNormalizationReport = (): SupplierNormalizationDiagnostic[] => {
+  const raw = storage.get<unknown>(STORAGE_KEYS.SUPPLIERS, []);
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map(normalizeSupplierWithDiagnostics)
+    .map(r => r.diagnostic)
+    .filter((d): d is SupplierNormalizationDiagnostic => d !== null);
+};
+
 // Supplier storage functions
 export const supplierStorage = {
   getAll: (): Supplier[] => {
