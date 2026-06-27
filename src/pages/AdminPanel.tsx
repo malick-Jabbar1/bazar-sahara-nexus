@@ -332,6 +332,7 @@ export default function AdminPanel() {
         <TabsList>
           <TabsTrigger value="users" className="gap-2"><UserCog className="h-4 w-4" /> User Roles</TabsTrigger>
           <TabsTrigger value="audit" className="gap-2"><History className="h-4 w-4" /> Audit Log</TabsTrigger>
+          <TabsTrigger value="diagnostics" className="gap-2"><Wrench className="h-4 w-4" /> Diagnostics</TabsTrigger>
         </TabsList>
 
         {/* Users Tab */}
