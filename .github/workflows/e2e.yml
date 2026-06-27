@@ -202,6 +202,8 @@ jobs:
             test-results/**/websocket.log
             test-results/**/*realtime*/**
             test-results/**/*visual*/**
+            test-results/**/*chaos*/**
+            test-results/pos-chaos-reconnect/**
           if-no-files-found: ignore
           retention-days: 14
 
