@@ -293,17 +293,63 @@ If the diff is intentional, re-record locally with
 component and inspect at the same viewport (`E2E_VIEWPORT_WIDTH/HEIGHT`)
 the failing job used.
 
-### Rerunning only the visual suite
+### Rerunning only the visual suite (`e2e:visual:rerun`)
 
-When iterating on a visual fix, skip the rest of the matrix:
+When iterating on a visual fix, skip the rest of the matrix. The script
+accepts an **optional pattern** (any Playwright test-name fragment) so you
+can target a single spec or a glob:
 
 ```bash
-# Desktop viewport (1280x800)
-VIEWPORT=desktop npm run e2e:visual:rerun
+# Default — reruns suppliers-visual-regression.spec.ts at desktop viewport
+npm run e2e:visual:rerun
 
-# Mobile viewport (390x844)
+# Mobile viewport for the same default suite
 VIEWPORT=mobile npm run e2e:visual:rerun
+
+# Custom pattern (any matching spec basename works)
+npm run e2e:visual:rerun -- suppliers-visual-regression
+npm run e2e:visual:rerun -- "suppliers-*"
+VIEWPORT=tablet npm run e2e:visual:rerun -- suppliers-export-scope
 ```
 
-The script reruns `suppliers-visual-regression.spec.ts` only, with retries,
-so a flaky diff doesn't masquerade as a real regression.
+The script reruns the matched specs with `--retries=2` so a flaky diff
+doesn't masquerade as a real regression.
+
+**When a spec fails**, the script prints the three artifact paths for the
+first failing snapshot so you can open them immediately:
+
+```text
+[visual-rerun] First failing spec artifacts:
+  expected: test-results/<spec>-<test>-retry1/<name>-expected.png
+  actual:   test-results/<spec>-<test>-retry1/<name>-actual.png
+  diff:     test-results/<spec>-<test>-retry1/<name>-diff.png
+```
+
+If more than one snapshot failed, the count of additional `-diff.png`
+files is printed alongside the root (`test-results/`). Open them with the
+same commands documented in the "Troubleshooting visual diffs" section
+above.
+
+## POS chaos / realtime reconnect spec
+
+`e2e/pos-chaos-reconnect.spec.ts` rapidly toggles the realtime websocket
+on a second browser session and asserts that supplier counts and the
+dashboard "X of Y suppliers" figure converge after every cycle. CI runs
+it alongside the realtime + visual suites and uploads the same artifacts
+(trace, HAR, console, websocket.log) under
+`realtime-visual-failure-logs`.
+
+Tune it for slower networks with these env vars:
+
+| Var                         | Default | Purpose                              |
+| --------------------------- | ------- | ------------------------------------ |
+| `E2E_CHAOS_CYCLES`          | `4`     | Number of disconnect/reconnect loops |
+| `E2E_CHAOS_ADDS_PER_CYCLE`  | `2`     | Mutations on session A per cycle     |
+| `E2E_CONVERGE_TIMEOUT_MS`   | `30000` | Row-count convergence timeout        |
+| `E2E_HEADER_TIMEOUT_MS`     | `15000` | Header-total convergence timeout     |
+| `E2E_CONVERGE_INTERVALS`    | `500,1000,1500,2000` | Poll cadence (ms)       |
+
+The same env vars are honored by `expectSupplierConvergence` in
+`e2e/supplierMetrics.ts`, which the realtime, visual, axe, and chaos
+specs all share so the polling logic and selectors live in one place.
+
