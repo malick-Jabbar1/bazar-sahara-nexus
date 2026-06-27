@@ -85,6 +85,22 @@ export default function AdminPanel() {
     return [10, 25, 50, 100].includes(v) ? v : 25;
   });
   const [customRangeOpen, setCustomRangeOpen] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<SupplierNormalizationDiagnostic[]>([]);
+  const refreshDiagnostics = useCallback(() => {
+    const report = getSupplierNormalizationReport();
+    setDiagnostics(report);
+    if (report.length) {
+      // eslint-disable-next-line no-console
+      console.groupCollapsed(`[Storage Diagnostics] ${report.length} supplier(s) needed normalization`);
+      report.forEach(d => {
+        // eslint-disable-next-line no-console
+        console.log(`• ${d.name} (${d.id})`, d.normalizedFields);
+      });
+      // eslint-disable-next-line no-console
+      console.groupEnd();
+    }
+  }, []);
+  useEffect(() => { refreshDiagnostics(); }, [refreshDiagnostics]);
 
   // Per-filter pagination: key by filter signature so each saved view restores its own page.
   const filterKey = `${auditActionFilter}|${auditDateFrom}|${auditDateTo}|${auditSearch.trim().toLowerCase()}`;
