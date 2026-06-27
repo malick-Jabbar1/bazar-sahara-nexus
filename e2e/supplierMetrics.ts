@@ -74,3 +74,61 @@ export async function expectHeaderTotal(
     })
     .toBe(expected);
 }
+
+/**
+ * Convergence helper used by realtime / chaos / visual / axe specs:
+ * waits until BOTH the table row count AND the dashboard-facing
+ * "X of Y suppliers" header total reach the expected values.
+ *
+ * Polling cadence and total timeout are configurable via env vars so
+ * slower CI networking can be tuned without editing each spec:
+ *
+ *   E2E_CONVERGE_TIMEOUT_MS   default 30000
+ *   E2E_HEADER_TIMEOUT_MS     default 15000
+ *   E2E_CONVERGE_INTERVALS    comma-separated ms, default "500,1000,1500,2000"
+ */
+function parseIntervals(raw: string | undefined, fallback: number[]): number[] {
+  if (!raw) return fallback;
+  const parts = raw
+    .split(",")
+    .map((s) => Number(s.trim()))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  return parts.length ? parts : fallback;
+}
+
+export interface ConvergenceOpts {
+  rowTimeout?: number;
+  headerTimeout?: number;
+  intervals?: number[];
+  message?: string;
+}
+
+export async function expectSupplierConvergence(
+  page: Page,
+  expected: { rows: number; headerTotal: number },
+  opts: ConvergenceOpts = {},
+) {
+  const rowTimeout =
+    opts.rowTimeout ?? Number(process.env.E2E_CONVERGE_TIMEOUT_MS) || 30_000;
+  const headerTimeout =
+    opts.headerTimeout ?? Number(process.env.E2E_HEADER_TIMEOUT_MS) || 15_000;
+  const intervals = opts.intervals
+    ?? parseIntervals(process.env.E2E_CONVERGE_INTERVALS, [500, 1000, 1500, 2000]);
+  const tag = opts.message ? `${opts.message}: ` : "";
+
+  await expect
+    .poll(() => rowCount(page), {
+      timeout: rowTimeout,
+      intervals,
+      message: `${tag}supplier row count should converge to ${expected.rows}`,
+    })
+    .toBe(expected.rows);
+
+  await expect
+    .poll(async () => (await headerCounts(page))?.total ?? -1, {
+      timeout: headerTimeout,
+      intervals,
+      message: `${tag}dashboard header total should converge to ${expected.headerTotal}`,
+    })
+    .toBe(expected.headerTotal);
+}
