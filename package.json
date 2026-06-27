@@ -19,7 +19,7 @@
     "e2e:visual:update:desktop": "PLAYWRIGHT_VIEWPORT=desktop playwright test suppliers-visual-regression --project=chromium --update-snapshots",
     "e2e:visual:update:mobile": "PLAYWRIGHT_VIEWPORT=mobile playwright test suppliers-visual-regression --project=chromium --update-snapshots",
     "e2e:visual:update": "npm run e2e:visual:update:desktop && npm run e2e:visual:update:mobile",
-    "e2e:visual:rerun": "PLAYWRIGHT_VIEWPORT=${VIEWPORT:-desktop} playwright test suppliers-visual-regression --project=chromium --retries=2"
+    "e2e:visual:rerun": "node scripts/visual-rerun.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
