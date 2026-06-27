@@ -720,6 +720,61 @@ export default function AdminPanel() {
             </CardContent>
           </Card>
         </TabsContent>
+
+        <TabsContent value="diagnostics">
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between gap-3">
+              <div>
+                <CardTitle className="flex items-center gap-2"><Wrench className="h-5 w-5" /> Storage Diagnostics</CardTitle>
+                <CardDescription>
+                  Fields that were normalized on read from local storage. Useful when
+                  troubleshooting migrations from legacy supplier data shapes.
+                </CardDescription>
+              </div>
+              <Button variant="outline" size="sm" onClick={refreshDiagnostics} className="gap-2">
+                <RefreshCw className="h-4 w-4" /> Refresh
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {diagnostics.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No normalization needed — all supplier rows are already in the current schema.
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    {diagnostics.length} supplier(s) had at least one field normalized. Details also
+                    logged to the browser console for copy/paste.
+                  </p>
+                  <div className="rounded-md border">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Supplier</TableHead>
+                          <TableHead>Field</TableHead>
+                          <TableHead>Before</TableHead>
+                          <TableHead>After</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {diagnostics.flatMap(d =>
+                          d.normalizedFields.map((f, i) => (
+                            <TableRow key={`${d.id}-${f.field}-${i}`}>
+                              <TableCell className="font-medium">{d.name}</TableCell>
+                              <TableCell><code className="text-xs">{f.field}</code></TableCell>
+                              <TableCell><code className="text-xs">{JSON.stringify(f.before)}</code></TableCell>
+                              <TableCell><code className="text-xs">{JSON.stringify(f.after)}</code></TableCell>
+                            </TableRow>
+                          )),
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
       </Tabs>
 
       {/* Confirm Dialog */}
