@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures/captureArtifacts";
 import { chromium, Page, BrowserContext } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
-import { rowCount, headerCounts } from "./supplierMetrics";
+import { rowCount, headerCounts, expectSupplierConvergence } from "./supplierMetrics";
 
 /**
  * POS chaos test — rapidly toggles the realtime websocket and REST
@@ -9,13 +9,20 @@ import { rowCount, headerCounts } from "./supplierMetrics";
  * mutating. After each cycle B must converge to the correct figure
  * (baseline + total mutations so far). This is the realtime stack's
  * "soak under disruption" check.
+ *
+ * Tunable via env vars for slower CI networking:
+ *   E2E_CHAOS_CYCLES          default 4
+ *   E2E_CHAOS_ADDS_PER_CYCLE  default 2
+ *   E2E_CONVERGE_TIMEOUT_MS   default 30000  (row convergence)
+ *   E2E_HEADER_TIMEOUT_MS     default 15000  (dashboard header convergence)
+ *   E2E_CONVERGE_INTERVALS    default "500,1000,1500,2000"
  */
 
-test.describe.configure({ retries: 3, timeout: 240_000 });
-test.use({ actionTimeout: 20_000, navigationTimeout: 45_000 });
+const CYCLES = Number(process.env.E2E_CHAOS_CYCLES) || 4;
+const ADDS_PER_CYCLE = Number(process.env.E2E_CHAOS_ADDS_PER_CYCLE) || 2;
 
-const CYCLES = 4;
-const ADDS_PER_CYCLE = 2;
+test.describe.configure({ retries: 3, timeout: 60_000 + CYCLES * 60_000 });
+test.use({ actionTimeout: 20_000, navigationTimeout: 45_000 });
 
 async function addSupplier(page: Page, name: string, stamp: string) {
   await page.getByRole("button", { name: /add supplier/i }).first().click();
@@ -69,38 +76,22 @@ test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashb
     let totalAdded = 0;
 
     for (let cycle = 1; cycle <= CYCLES; cycle++) {
-      // Drop connectivity on B
       await severRealtime(ctxB, pageB);
 
-      // A keeps mutating while B is offline
       for (let i = 0; i < ADDS_PER_CYCLE; i++) {
         const stamp = `${Date.now().toString().slice(-6)}c${cycle}i${i}`;
         await addSupplier(pageA, `Chaos ${cycle}-${i} ${stamp}`, stamp);
         totalAdded++;
       }
 
-      // Pause so the realtime client notices the gap, then reconnect
       await pageB.waitForTimeout(400);
       await restoreRealtime(ctxB, pageB);
 
-      const expectedRows = baselineRows + totalAdded;
-      const expectedHeader = baselineHeader + totalAdded;
-
-      await expect
-        .poll(() => rowCount(pageB), {
-          timeout: 30_000,
-          intervals: [500, 1000, 1500, 2000],
-          message: `Cycle ${cycle}: B row count should converge to ${expectedRows}`,
-        })
-        .toBe(expectedRows);
-
-      await expect
-        .poll(async () => (await headerCounts(pageB))?.total ?? -1, {
-          timeout: 15_000,
-          intervals: [500, 1000, 1500],
-          message: `Cycle ${cycle}: dashboard header total should converge to ${expectedHeader}`,
-        })
-        .toBe(expectedHeader);
+      await expectSupplierConvergence(
+        pageB,
+        { rows: baselineRows + totalAdded, headerTotal: baselineHeader + totalAdded },
+        { message: `cycle ${cycle}` },
+      );
     }
   } finally {
     await ctxA.close();

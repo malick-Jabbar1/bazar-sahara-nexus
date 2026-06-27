@@ -138,6 +138,28 @@ jobs:
             --retries=2 \
             --output=test-results/suppliers-new-mobile
 
+      # POS chaos: rapid websocket disconnect/reconnect cycles. Reuses the
+      # captureArtifacts fixture (HAR + console + websocket.log) so failures
+      # surface in the realtime-visual-failure-logs upload below.
+      - name: Run POS chaos reconnect spec
+        if: always()
+        env:
+          E2E_VIEWPORT_WIDTH: "1280"
+          E2E_VIEWPORT_HEIGHT: "800"
+          E2E_VIEWPORT_LABEL: "desktop"
+          # Slightly more generous on CI than local defaults to absorb
+          # the longer realtime reconnect latency on shared runners.
+          E2E_CHAOS_CYCLES: "4"
+          E2E_CHAOS_ADDS_PER_CYCLE: "2"
+          E2E_CONVERGE_TIMEOUT_MS: "60000"
+          E2E_HEADER_TIMEOUT_MS: "30000"
+          E2E_CONVERGE_INTERVALS: "750,1500,2500,4000"
+        run: |
+          bunx playwright test \
+            e2e/pos-chaos-reconnect.spec.ts \
+            --retries=3 \
+            --output=test-results/pos-chaos-reconnect
+
 
       - name: Upload Playwright HTML report
         if: always()
