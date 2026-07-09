@@ -18,7 +18,9 @@ async function openAdminSession(ctx: BrowserContext, path: string): Promise<Page
   return page;
 }
 
-import { rowCount as readRowCount, headerCounts } from "./supplierMetrics";
+import { rowCount as readRowCount, headerCounts, expectRowCount, expectHeaderTotal } from "./supplierMetrics";
+
+
 
 async function readBadgeTotal(page: Page): Promise<number> {
   return (await headerCounts(page))?.total ?? -1;
