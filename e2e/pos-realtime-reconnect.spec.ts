@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures/captureArtifacts";
 import { chromium, Page } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
-import { rowCount, headerCounts } from "./supplierMetrics";
+import { rowCount, headerCounts, expectSupplierConvergence } from "./supplierMetrics";
 
 /**
  * POS / WebSocket reconnect resilience.
