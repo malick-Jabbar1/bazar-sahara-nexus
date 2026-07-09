@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures/captureArtifacts";
 import { chromium, Page } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
-import { rowCount } from "./supplierMetrics";
+import { rowCount, expectRowCount, expectSupplierConvergence, headerCounts } from "./supplierMetrics";
 
 /**
  * Two-client realtime resilience test.
@@ -46,6 +46,7 @@ test("supplier count recovers on B after a brief WebSocket disconnect", async ()
     await waitForRoleGate(pageB);
 
     const baseline = await rowCount(pageB);
+    const baselineHeader = (await headerCounts(pageB))?.total ?? baseline;
 
     // --- Simulate WebSocket disconnect on B by blocking realtime endpoints. ---
     // Supabase realtime uses /realtime/v1/websocket; we block both supabase + any
@@ -77,14 +78,13 @@ test("supplier count recovers on B after a brief WebSocket disconnect", async ()
     await pageB.evaluate(() => window.dispatchEvent(new Event("online")));
     await pageB.evaluate(() => window.dispatchEvent(new Event("focus")));
 
-    // B should converge to baseline + 2 after reconnect
-    await expect
-      .poll(() => rowCount(pageB), {
-        timeout: 30_000,
-        intervals: [500, 1000, 1500, 2000],
-        message: "Session B should catch up to A's two adds after WebSocket reconnect",
-      })
-      .toBe(baseline + 2);
+    // B should converge to baseline + 2 (rows + header) after reconnect
+    await expectSupplierConvergence(
+      pageB,
+      { rows: baseline + 2, headerTotal: baselineHeader + 2 },
+      { message: "reconnect" },
+    );
+
 
     await expect(pageB.getByText(n1)).toBeVisible();
     await expect(pageB.getByText(n2)).toBeVisible();

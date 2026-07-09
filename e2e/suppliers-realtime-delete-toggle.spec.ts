@@ -10,7 +10,7 @@ import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./he
  * reload, and an active-status toggle in A flips the corresponding badge in B.
  */
 
-import { rowCount, activeBadgeCount as activeBadges } from "./supplierMetrics";
+import { rowCount, activeBadgeCount as activeBadges, expectRowCount } from "./supplierMetrics";
 
 // Realtime over WebSocket is inherently jittery on shared CI runners;
 // give it extra retries + a generous expect timeout for poll loops.
@@ -89,13 +89,11 @@ test.describe("Realtime — delete + toggle propagate to second session", () => 
       await expect(confirm).toBeVisible();
       await confirm.getByRole("button", { name: /delete|confirm/i }).click();
 
-      await expect
-        .poll(() => rowCount(pageB), {
-          timeout: 15_000,
-          intervals: [200, 400, 800, 1200],
-          message: "Session B should receive realtime supplier delete (-1 row)",
-        })
-        .toBe(rowsBefore - 1);
+      await expectRowCount(pageB, rowsBefore - 1, {
+        timeout: 15_000,
+        message: "Session B should receive realtime supplier delete (-1 row)",
+      });
+
       await expect(pageB.getByText(name)).toHaveCount(0);
     } finally {
       await ctxA.close();

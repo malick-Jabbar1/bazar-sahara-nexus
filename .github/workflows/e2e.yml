@@ -238,6 +238,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      # Dedicated bundle for POS chaos failures: websocket console output,
+      # network HAR, plain-text cycle-by-cycle timeline, and the
+      # desktop/tablet/mobile *-actual.png screenshots captured by the spec
+      # when it fails. Naming mirrors suppliers-visual-diffs so triage flow
+      # is identical.
+      - name: Upload POS chaos reconnect artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pos-chaos-artifacts
+          path: |
+            test-results/**/pos-chaos-reconnect*/**/websocket.log
+            test-results/**/pos-chaos-reconnect*/**/console.log
+            test-results/**/pos-chaos-reconnect*/**/network.har
+            test-results/**/pos-chaos-reconnect*/**/chaos-timeline.txt
+            test-results/**/pos-chaos-reconnect*/**/chaos-suppliers-*-actual.png
+            test-results/pos-chaos-reconnect/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+
       - name: Upload server + runner logs
         if: always()
         uses: actions/upload-artifact@v4

@@ -18,7 +18,9 @@ async function openAdminSession(ctx: BrowserContext, path: string): Promise<Page
   return page;
 }
 
-import { rowCount as readRowCount, headerCounts } from "./supplierMetrics";
+import { rowCount as readRowCount, headerCounts, expectRowCount, expectHeaderTotal } from "./supplierMetrics";
+
+
 
 async function readBadgeTotal(page: Page): Promise<number> {
   return (await headerCounts(page))?.total ?? -1;
@@ -55,9 +57,9 @@ test.describe("Suppliers realtime multi-user sync", () => {
     await expect(pageB_sup.getByText(newName)).toBeVisible({ timeout: 15_000 });
 
     // Row count unchanged (an edit, not a create/delete)
-    await expect.poll(async () => readRowCount(pageB_sup), { timeout: 10_000 }).toBe(initialRows);
+    await expectRowCount(pageB_sup, initialRows, { timeout: 10_000, message: "edit should not change row count" });
     if (initialBadge >= 0) {
-      await expect.poll(async () => readBadgeTotal(pageB_sup), { timeout: 10_000 }).toBe(initialBadge);
+      await expectHeaderTotal(pageB_sup, initialBadge, { timeout: 10_000, message: "edit should not change header total" });
     }
 
     // --- Session A: add a new supplier → Session B Dashboard total grows ---
@@ -71,7 +73,8 @@ test.describe("Suppliers realtime multi-user sync", () => {
     await addDlg.getByRole("button", { name: /^add supplier$/i }).click();
     await expect(addDlg).toBeHidden();
 
-    await expect.poll(async () => readRowCount(pageB_sup), { timeout: 15_000 }).toBe(totalBefore + 1);
+    await expectRowCount(pageB_sup, totalBefore + 1, { timeout: 15_000, message: "add on A should propagate to B" });
+
 
     // Dashboard surfaces an aggregate; just verify it stays mounted and is not broken
     await expect(pageB_dash.locator("h1").first()).toBeVisible();

@@ -339,17 +339,48 @@ it alongside the realtime + visual suites and uploads the same artifacts
 (trace, HAR, console, websocket.log) under
 `realtime-visual-failure-logs`.
 
-Tune it for slower networks with these env vars:
+### Convergence / chaos tuning env vars — local vs CI
 
-| Var                         | Default | Purpose                              |
-| --------------------------- | ------- | ------------------------------------ |
-| `E2E_CHAOS_CYCLES`          | `4`     | Number of disconnect/reconnect loops |
-| `E2E_CHAOS_ADDS_PER_CYCLE`  | `2`     | Mutations on session A per cycle     |
-| `E2E_CONVERGE_TIMEOUT_MS`   | `30000` | Row-count convergence timeout        |
-| `E2E_HEADER_TIMEOUT_MS`     | `15000` | Header-total convergence timeout     |
-| `E2E_CONVERGE_INTERVALS`    | `500,1000,1500,2000` | Poll cadence (ms)       |
+All variables below are honored by both `expectSupplierConvergence` (in
+`e2e/supplierMetrics.ts`) and the chaos spec. Realtime/visual/axe specs
+that assert supplier-count and dashboard totals go through the same
+helper, so tweaking one variable retunes every spec.
 
-The same env vars are honored by `expectSupplierConvergence` in
-`e2e/supplierMetrics.ts`, which the realtime, visual, axe, and chaos
-specs all share so the polling logic and selectors live in one place.
+| Var                         | Local default        | CI default             | Purpose                                              |
+| --------------------------- | -------------------- | ---------------------- | ---------------------------------------------------- |
+| `E2E_CHAOS_CYCLES`          | `4`                  | `4`                    | Number of disconnect/reconnect loops                 |
+| `E2E_CHAOS_ADDS_PER_CYCLE`  | `2`                  | `2`                    | Mutations on session A per cycle                     |
+| `E2E_CONVERGE_TIMEOUT_MS`   | `30000` (30s)        | `60000` (60s)          | Row-count convergence timeout                        |
+| `E2E_HEADER_TIMEOUT_MS`     | `15000` (15s)        | `30000` (30s)          | Header-total ("X of Y suppliers") convergence timeout|
+| `E2E_CONVERGE_INTERVALS`    | `500,1000,1500,2000` | `750,1500,2500,4000`   | Poll backoff cadence in ms (comma-separated)         |
+
+Recommendations:
+
+- **Local dev laptop**: keep defaults — realtime latency is usually
+  sub-second, so tighter polling surfaces regressions faster.
+- **Shared CI runners**: use the CI column above (already wired in
+  `.github/workflows/e2e.yml`). The longer backoff avoids false
+  failures when the runner is under load.
+- **Very slow / long-haul CI**: raise `E2E_CONVERGE_TIMEOUT_MS` to
+  `90000` and set intervals to `1000,2500,5000,7500`. Increase
+  `E2E_CHAOS_CYCLES` only when hunting reconnect regressions — every
+  extra cycle adds ~60s to the chaos spec's outer timeout.
+
+### CI artifacts on chaos failure
+
+When `pos-chaos-reconnect.spec.ts` fails, the dedicated
+`pos-chaos-artifacts` upload contains:
+
+| File                                       | Purpose                                                                          |
+| ------------------------------------------ | -------------------------------------------------------------------------------- |
+| `websocket.log`                            | Per-page WS-OPEN/WS-CLOSE/WS-SENT/WS-RECV lines from session B                    |
+| `console.log`                              | Browser console + `pageerror` from session B                                     |
+| `network.har`                              | Full network log so aborted `/realtime/v1/websocket` and REST calls are visible  |
+| `chaos-timeline.txt`                       | Plain-text cycle-by-cycle timeline; header names the first failing cycle         |
+| `chaos-suppliers-{desktop,tablet,mobile}-actual.png` | Post-failure screenshots of session B's Suppliers table + header, named to match the visual-diff convention |
+
+The same files are also present in `realtime-visual-failure-logs` and
+`suppliers-visual-diffs` (via the shared `*-actual.png` glob), so triage
+can start from whichever artifact you already have open.
+
 

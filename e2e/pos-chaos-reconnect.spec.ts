@@ -53,12 +53,26 @@ async function restoreRealtime(ctx: BrowserContext, page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 }
 
-test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashboard figures", async () => {
+test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashboard figures", async ({}, testInfo) => {
   const browser = await chromium.launch();
   const ctxA = await browser.newContext();
   const ctxB = await browser.newContext();
   const pageA = await ctxA.newPage();
   const pageB = await ctxB.newPage();
+
+  // --- Plain-text timeline of chaos events. Written on failure only. ---
+  const timeline: string[] = [];
+  const t0 = Date.now();
+  const tstamp = () => `+${String(Date.now() - t0).padStart(6, " ")}ms`;
+  const log = (msg: string) => timeline.push(`[${tstamp()}] ${msg}`);
+  let firstFailingCycle: number | null = null;
+
+  // Surface WS events from session B into the timeline (in addition to the
+  // fixture-level websocket.log so cycle boundaries are legible in one file).
+  pageB.on("websocket", (ws) => {
+    log(`B WS-OPEN ${ws.url()}`);
+    ws.on("close", () => log(`B WS-CLOSE ${ws.url()}`));
+  });
 
   try {
     await loginAsAdmin(pageA);
@@ -72,30 +86,86 @@ test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashb
 
     const baselineRows = await rowCount(pageB);
     const baselineHeader = (await headerCounts(pageB))?.total ?? baselineRows;
+    log(`baseline rows=${baselineRows} header=${baselineHeader}`);
 
     let totalAdded = 0;
 
     for (let cycle = 1; cycle <= CYCLES; cycle++) {
+      log(`cycle ${cycle}/${CYCLES} — sever realtime on B`);
       await severRealtime(ctxB, pageB);
 
       for (let i = 0; i < ADDS_PER_CYCLE; i++) {
         const stamp = `${Date.now().toString().slice(-6)}c${cycle}i${i}`;
         await addSupplier(pageA, `Chaos ${cycle}-${i} ${stamp}`, stamp);
         totalAdded++;
+        log(`cycle ${cycle} — A added supplier #${totalAdded}`);
       }
 
       await pageB.waitForTimeout(400);
+      log(`cycle ${cycle} — restore realtime on B`);
       await restoreRealtime(ctxB, pageB);
 
-      await expectSupplierConvergence(
-        pageB,
-        { rows: baselineRows + totalAdded, headerTotal: baselineHeader + totalAdded },
-        { message: `cycle ${cycle}` },
-      );
+      try {
+        await expectSupplierConvergence(
+          pageB,
+          { rows: baselineRows + totalAdded, headerTotal: baselineHeader + totalAdded },
+          { message: `cycle ${cycle}` },
+        );
+        log(`cycle ${cycle} — converged rows=${baselineRows + totalAdded} header=${baselineHeader + totalAdded}`);
+      } catch (err) {
+        firstFailingCycle = cycle;
+        const rowsNow = await rowCount(pageB).catch(() => -1);
+        const headerNow = (await headerCounts(pageB).catch(() => null))?.total ?? -1;
+        log(
+          `cycle ${cycle} — FAILED convergence: expected rows=${baselineRows + totalAdded} header=${baselineHeader + totalAdded}; got rows=${rowsNow} header=${headerNow}`,
+        );
+        throw err;
+      }
     }
   } finally {
+    // On failure: capture desktop/tablet/mobile screenshots of session B
+    // (Suppliers table + dashboard header) using the same *-actual.png
+    // naming convention as the visual regression suite so the CI
+    // "visual-diffs" artifact picks them up automatically.
+    if (testInfo.status !== "passed") {
+      const { mkdir, writeFile } = await import("node:fs/promises");
+      const { join } = await import("node:path");
+      await mkdir(testInfo.outputDir, { recursive: true });
+
+      const timelinePath = join(testInfo.outputDir, "chaos-timeline.txt");
+      const header = firstFailingCycle
+        ? `# POS chaos timeline — first failing cycle: ${firstFailingCycle}\n`
+        : `# POS chaos timeline\n`;
+      await writeFile(timelinePath, header + timeline.join("\n"), "utf8");
+      await testInfo.attach("chaos-timeline.txt", {
+        path: timelinePath,
+        contentType: "text/plain",
+      });
+
+      const viewports = [
+        { name: "desktop", width: 1280, height: 800 },
+        { name: "tablet", width: 820, height: 1180 },
+        { name: "mobile", width: 390, height: 844 },
+      ] as const;
+      for (const vp of viewports) {
+        try {
+          await pageB.setViewportSize({ width: vp.width, height: vp.height });
+          await pageB.waitForTimeout(150);
+          const path = join(testInfo.outputDir, `chaos-suppliers-${vp.name}-actual.png`);
+          await pageB.screenshot({ path, fullPage: false });
+          await testInfo.attach(`chaos-suppliers-${vp.name}-actual.png`, {
+            path,
+            contentType: "image/png",
+          });
+        } catch {
+          /* best-effort */
+        }
+      }
+    }
+
     await ctxA.close();
     await ctxB.close();
     await browser.close();
   }
 });
+

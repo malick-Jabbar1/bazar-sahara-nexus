@@ -1,7 +1,7 @@
 import { test, expect } from "./fixtures/captureArtifacts";
 import { chromium, Page } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
-import { rowCount, headerCounts } from "./supplierMetrics";
+import { rowCount, headerCounts, expectSupplierConvergence } from "./supplierMetrics";
 
 /**
  * POS / WebSocket reconnect resilience.
@@ -82,23 +82,13 @@ test("POS websocket auto-updates resume after a client disconnect/reconnect (das
     await pageB.evaluate(() => window.dispatchEvent(new Event("online")));
     await pageB.evaluate(() => window.dispatchEvent(new Event("focus")));
 
-    // Row count converges
-    await expect
-      .poll(() => rowCount(pageB), {
-        timeout: 30_000,
-        intervals: [500, 1000, 1500, 2000],
-        message: "B should catch up with A's two adds after websocket reconnect",
-      })
-      .toBe(baselineRows + 2);
+    // Row count + dashboard header figure converge together
+    await expectSupplierConvergence(
+      pageB,
+      { rows: baselineRows + 2, headerTotal: baselineHeader + 2 },
+      { message: "pos-reconnect" },
+    );
 
-    // Dashboard-facing header figure changes by the same delta
-    await expect
-      .poll(async () => (await headerCounts(pageB))?.total ?? -1, {
-        timeout: 15_000,
-        intervals: [500, 1000, 1500],
-        message: "Dashboard 'X of Y suppliers' figure should reflect +2 after reconnect",
-      })
-      .toBe(baselineHeader + 2);
 
     // The actual rows are visible
     await expect(pageB.getByText(n1)).toBeVisible();
