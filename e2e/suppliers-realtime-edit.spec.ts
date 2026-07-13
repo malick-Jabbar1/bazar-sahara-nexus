@@ -19,7 +19,7 @@ async function openAdminSession(ctx: BrowserContext, path: string): Promise<Page
   return page;
 }
 
-import { rowCount as readRowCount, headerCounts, expectRowCount, expectHeaderTotal } from "./supplierMetrics";
+import { rowCount as readRowCount, headerCounts, expectSupplierConvergence } from "./supplierMetrics";
 
 
 
