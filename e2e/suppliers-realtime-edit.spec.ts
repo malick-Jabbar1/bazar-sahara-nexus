@@ -1,4 +1,5 @@
-import { test, expect, Page, BrowserContext } from "@playwright/test";
+import { test, expect, Page } from "./fixtures/captureArtifacts";
+import type { BrowserContext } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate } from "./helpers";
 import { seedSuppliers } from "./seed";
 
