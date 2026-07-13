@@ -384,3 +384,42 @@ The same files are also present in `realtime-visual-failure-logs` and
 can start from whichever artifact you already have open.
 
 
+## Verbose WS + REST logging (`E2E_VERBOSE_LOGS`)
+
+The `captureArtifacts` fixture (used by every realtime, visual, and POS
+spec) records `network.har` + `console.log` + `websocket.log` +
+`timeline.txt` on failure by default. WS frame payloads are truncated to
+200 chars and REST bodies are not captured, so normal runs stay small.
+
+For a one-off debug run — typically when convergence fails and you need
+to see *what supabase returned* — set `E2E_VERBOSE_LOGS=1`:
+
+```bash
+E2E_VERBOSE_LOGS=1 bunx playwright test e2e/pos-chaos-reconnect.spec.ts
+```
+
+Effects:
+
+- REST requests + responses (`/rest/v1/**`, `/auth/v1/**`) are appended to
+  `console.log` and `timeline.txt` as `REST-REQ` / `REST-RES` lines,
+  bounded to 2 KB per direction.
+- WS frame bodies grow from 200 → 2000 chars and `WS-SENT` / `WS-RECV`
+  lines are interleaved into `timeline.txt` (not just `websocket.log`).
+- Total artifact size grows ~3–5×. Do not leave this on for regular CI
+  runs.
+
+On GitHub Actions, trigger a manual `workflow_dispatch` and set the
+**verbose_logs** input to `true` — the workflow forwards it as
+`E2E_VERBOSE_LOGS=1` for that run only.
+
+### `timeline.txt` — the file to open first
+
+Every failing realtime/POS/visual test now attaches a merged
+`timeline.txt` with `TEST-START` / `TEST-END` bookends and interleaved
+`CONSOLE.*`, `PAGEERROR`, `WS-OPEN`, `WS-CLOSE`, and (when verbose)
+`REST-REQ` / `REST-RES` events in real-time order. When a convergence
+assertion fails, scroll to the `TEST-END status=failed` marker and read
+backwards — you will usually see either a missing `WS-RECV` for the
+INSERT event or a REST 4xx from Supabase within the last few seconds.
+
+
