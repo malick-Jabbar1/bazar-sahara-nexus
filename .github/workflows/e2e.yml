@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      verbose_logs:
+        description: "Enable verbose WS + REST request/response logging (E2E_VERBOSE_LOGS=1)"
+        required: false
+        default: "false"
+        type: choice
+        options: ["false", "true"]
 
 jobs:
   playwright:
@@ -15,6 +22,10 @@ jobs:
       E2E_BASE_URL: http://localhost:4173
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
       E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      # Opt-in verbose logging for one-off debug runs via workflow_dispatch.
+      # When "true", captureArtifacts fixture records REST bodies + full WS
+      # frames into console.log/websocket.log/timeline.txt.
+      E2E_VERBOSE_LOGS: ${{ github.event.inputs.verbose_logs == 'true' && '1' || '0' }}
       # Pin viewport so the export-scope responsive specs are reproducible.
       E2E_VIEWPORT_WIDTH: "1280"
       E2E_VIEWPORT_HEIGHT: "800"
