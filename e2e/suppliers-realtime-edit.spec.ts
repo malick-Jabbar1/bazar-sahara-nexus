@@ -57,14 +57,16 @@ test.describe("Suppliers realtime multi-user sync", () => {
     // --- Session B: Suppliers table should reflect the rename in realtime ---
     await expect(pageB_sup.getByText(newName)).toBeVisible({ timeout: 15_000 });
 
-    // Row count unchanged (an edit, not a create/delete)
-    await expectRowCount(pageB_sup, initialRows, { timeout: 10_000, message: "edit should not change row count" });
-    if (initialBadge >= 0) {
-      await expectHeaderTotal(pageB_sup, initialBadge, { timeout: 10_000, message: "edit should not change header total" });
-    }
+    // Row count + header total unchanged (an edit, not a create/delete)
+    await expectSupplierConvergence(
+      pageB_sup,
+      { rows: initialRows, headerTotal: initialBadge >= 0 ? initialBadge : (await headerCounts(pageB_sup))?.total ?? initialRows },
+      { message: "edit should not change totals" },
+    );
 
     // --- Session A: add a new supplier → Session B Dashboard total grows ---
     const totalBefore = await readRowCount(pageB_sup);
+    const headerBefore = (await headerCounts(pageB_sup))?.total ?? totalBefore;
     await pageA.getByRole("button", { name: /add supplier/i }).first().click();
     const addDlg = pageA.getByRole("dialog");
     await addDlg.getByLabel(/^name$/i).fill(`RT New ${Date.now()}`);
@@ -74,7 +76,11 @@ test.describe("Suppliers realtime multi-user sync", () => {
     await addDlg.getByRole("button", { name: /^add supplier$/i }).click();
     await expect(addDlg).toBeHidden();
 
-    await expectRowCount(pageB_sup, totalBefore + 1, { timeout: 15_000, message: "add on A should propagate to B" });
+    await expectSupplierConvergence(
+      pageB_sup,
+      { rows: totalBefore + 1, headerTotal: headerBefore + 1 },
+      { message: "add on A should propagate to B" },
+    );
 
 
     // Dashboard surfaces an aggregate; just verify it stays mounted and is not broken
