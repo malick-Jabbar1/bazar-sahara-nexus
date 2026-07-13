@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      verbose_logs:
+        description: "Enable verbose WS + REST request/response logging (E2E_VERBOSE_LOGS=1)"
+        required: false
+        default: "false"
+        type: choice
+        options: ["false", "true"]
 
 jobs:
   playwright:
@@ -15,6 +22,10 @@ jobs:
       E2E_BASE_URL: http://localhost:4173
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
       E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      # Opt-in verbose logging for one-off debug runs via workflow_dispatch.
+      # When "true", captureArtifacts fixture records REST bodies + full WS
+      # frames into console.log/websocket.log/timeline.txt.
+      E2E_VERBOSE_LOGS: ${{ github.event.inputs.verbose_logs == 'true' && '1' || '0' }}
       # Pin viewport so the export-scope responsive specs are reproducible.
       E2E_VIEWPORT_WIDTH: "1280"
       E2E_VIEWPORT_HEIGHT: "800"
@@ -186,12 +197,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      # Realtime + visual specs attach HAR, console.log, and websocket.log via
-      # the captureArtifacts fixture (e2e/fixtures/captureArtifacts.ts). They
-      # are only written on failure. Upload them as a focused bundle so
-      # debugging WebSocket / pixel-diff regressions doesn't require sifting
-      # through the entire artifacts archive.
-      - name: Upload realtime/visual failure logs (HAR + console + WS)
+      # Realtime + visual + POS specs attach HAR, console.log, websocket.log,
+      # and timeline.txt via the captureArtifacts fixture
+      # (e2e/fixtures/captureArtifacts.ts). They are only written on failure.
+      # Every failing realtime/POS test — not just chaos — surfaces the full
+      # bundle here so a single upload covers the whole realtime surface.
+      - name: Upload realtime/visual failure logs (HAR + console + WS + timeline)
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -200,9 +211,11 @@ jobs:
             test-results/**/network.har
             test-results/**/console.log
             test-results/**/websocket.log
+            test-results/**/timeline.txt
             test-results/**/*realtime*/**
             test-results/**/*visual*/**
             test-results/**/*chaos*/**
+            test-results/**/*pos-*/**
             test-results/pos-chaos-reconnect/**
           if-no-files-found: ignore
           retention-days: 14
