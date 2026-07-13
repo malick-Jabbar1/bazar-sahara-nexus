@@ -80,8 +80,9 @@ test.describe("Realtime — delete + toggle propagate to second session", () => 
         })
         .toBe(activeBefore - 1);
 
-      // ---- DELETE the row from A; B's row count drops by 1 ----
+      // ---- DELETE the row from A; B's row count + header total drop by 1 ----
       const rowsBefore = await rowCount(pageB);
+      const headerBefore = (await headerCounts(pageB))?.total ?? rowsBefore;
       const row = pageA.getByRole("row", { name: new RegExp(name) }).first();
       await row.getByRole("button").last().click();
       await pageA.getByRole("menuitem", { name: /delete/i }).click();
@@ -89,10 +90,11 @@ test.describe("Realtime — delete + toggle propagate to second session", () => 
       await expect(confirm).toBeVisible();
       await confirm.getByRole("button", { name: /delete|confirm/i }).click();
 
-      await expectRowCount(pageB, rowsBefore - 1, {
-        timeout: 15_000,
-        message: "Session B should receive realtime supplier delete (-1 row)",
-      });
+      await expectSupplierConvergence(
+        pageB,
+        { rows: rowsBefore - 1, headerTotal: headerBefore - 1 },
+        { message: "delete on A should propagate to B" },
+      );
 
       await expect(pageB.getByText(name)).toHaveCount(0);
     } finally {
