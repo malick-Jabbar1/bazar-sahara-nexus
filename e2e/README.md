@@ -231,7 +231,7 @@ the following artifacts (each retained 14 days):
 | ------------------------------ | ----------------------------------------------------------------------- |
 | `suppliers-visual-diffs`       | `*-diff.png`, `*-actual.png`, `*-expected.png` for every failed snapshot |
 | `playwright-failure-artifacts` | Full `*.zip` traces, videos, screenshots for all attempts                |
-| `realtime-visual-failure-logs` | `network.har`, `console.log`, `websocket.log` for realtime/visual specs  |
+| `realtime-visual-failure-logs` | `network.har`, `console.log`, `websocket.log`, `timeline.txt` for every failing realtime/visual/POS spec (not just chaos) |
 | `playwright-report`            | HTML report — open `index.html` locally to browse failures               |
 | `playwright-logs`              | `preview.log` + per-test `stdout`/`stderr`                               |
 
