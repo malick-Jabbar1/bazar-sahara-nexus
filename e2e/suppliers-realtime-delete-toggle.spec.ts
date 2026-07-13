@@ -10,7 +10,7 @@ import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./he
  * reload, and an active-status toggle in A flips the corresponding badge in B.
  */
 
-import { rowCount, activeBadgeCount as activeBadges, expectRowCount } from "./supplierMetrics";
+import { rowCount, activeBadgeCount as activeBadges, expectSupplierConvergence, headerCounts } from "./supplierMetrics";
 
 // Realtime over WebSocket is inherently jittery on shared CI runners;
 // give it extra retries + a generous expect timeout for poll loops.
