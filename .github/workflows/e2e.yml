@@ -7,9 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       verbose_logs:
-        description: "Enable verbose WS + REST request/response logging (E2E_VERBOSE_LOGS=1)"
+        description: "Force verbose WS + REST logging on the whole run (E2E_VERBOSE_LOGS=1)"
         required: false
         default: "false"
+        type: choice
+        options: ["false", "true"]
+      verbose_on_failure:
+        description: "Re-run only failed specs with E2E_VERBOSE_LOGS=1 (quiet main run, deep debug on failure)"
+        required: false
+        default: "true"
         type: choice
         options: ["false", "true"]
 
@@ -170,6 +176,35 @@ jobs:
             e2e/pos-chaos-reconnect.spec.ts \
             --retries=3 \
             --output=test-results/pos-chaos-reconnect
+
+      # Auto-verbose retry: when the main suite fails AND the user hasn't
+      # already opted into full-run verbose logging, re-run ONLY the failed
+      # specs with E2E_VERBOSE_LOGS=1. This keeps the primary run quiet
+      # while guaranteeing that any spec that flakes gets a second attempt
+      # with REST bodies + full WS frames captured into timeline.txt.
+      #
+      # Triggered by the `verbose_on_failure` workflow input (default: true
+      # on manual dispatch; effectively true on push/PR because the input
+      # only exists on workflow_dispatch and we treat a missing value as
+      # "yes, please retry"). Set the input to "false" to disable.
+      - name: Re-run failed specs with verbose logging
+        if: failure() && github.event.inputs.verbose_logs != 'true' && github.event.inputs.verbose_on_failure != 'false'
+        env:
+          E2E_VERBOSE_LOGS: "1"
+        run: |
+          echo "Main run failed; retrying last-failed specs with verbose logging"
+          bunx playwright test --last-failed --retries=1 \
+            --output=test-results/verbose-retry || true
+
+      # Meta spec: proves verbose logging actually records REST payloads.
+      # Only meaningful when E2E_VERBOSE_LOGS=1, so we run it inside the
+      # verbose retry env (or when the operator forced verbose for the
+      # whole run).
+      - name: Verify verbose logging captures REST payloads
+        if: always() && (github.event.inputs.verbose_logs == 'true')
+        env:
+          E2E_VERBOSE_LOGS: "1"
+        run: bunx playwright test e2e/verbose-logs-verify.spec.ts --retries=1
 
 
       - name: Upload Playwright HTML report
