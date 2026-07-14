@@ -1,6 +1,6 @@
-import { test as base, expect, Page, BrowserContext } from "@playwright/test";
+import { test as base, expect, Page, BrowserContext, TestInfo } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join, dirname } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 
 /**
  * Drop-in test fixture that captures extra failure artifacts useful for
@@ -11,19 +11,50 @@ import { join, dirname } from "node:path";
  *  - A plain-text `timeline.txt` merging console + WS + (optional) REST
  *    events in chronological order — the single artifact to open first
  *    when a realtime/POS test fails.
+ *  - `summary.html` — a single-file triage dashboard with links to the
+ *    HAR, console log, websocket log, timeline, trace, and any
+ *    screenshots captured for the failing attempt.
  *
- * Set `E2E_VERBOSE_LOGS=1` to also record REST request/response payloads
- * (bounded to 2 KB per direction) and full WS frames. Off by default so
- * normal runs stay small; CI can toggle it on for a single debug run.
+ * Verbose payload logging (REST bodies + full WS frames) is off by
+ * default and can be enabled with any of:
+ *   - `E2E_VERBOSE_LOGS=1` — everything, everywhere
+ *   - `E2E_VERBOSE_LOGS_SPECS=<regex>` — only when the test file path or
+ *     the test title matches. Example:
+ *       E2E_VERBOSE_LOGS_SPECS='pos-chaos|@verbose'
+ *     enables verbose logging for `pos-chaos-*` specs and for any test
+ *     whose title contains the `@verbose` tag, leaving the rest of the
+ *     suite noise-free.
  *
  * Specs opt-in by importing `test` from this file instead of @playwright/test.
  *
  *   import { test, expect } from "./fixtures/captureArtifacts";
  */
 
-const VERBOSE = process.env.E2E_VERBOSE_LOGS === "1" || process.env.E2E_VERBOSE_LOGS === "true";
-const WS_FRAME_LIMIT = VERBOSE ? 2000 : 200;
+const GLOBAL_VERBOSE =
+  process.env.E2E_VERBOSE_LOGS === "1" || process.env.E2E_VERBOSE_LOGS === "true";
+const VERBOSE_SPEC_PATTERN = (() => {
+  const raw = process.env.E2E_VERBOSE_LOGS_SPECS?.trim();
+  if (!raw) return null;
+  try {
+    return new RegExp(raw, "i");
+  } catch {
+    // eslint-disable-next-line no-console
+    console.warn(`[captureArtifacts] Invalid E2E_VERBOSE_LOGS_SPECS regex: ${raw}`);
+    return null;
+  }
+})();
 const REST_BODY_LIMIT = 2000;
+
+function isVerboseFor(testInfo: TestInfo): boolean {
+  if (GLOBAL_VERBOSE) return true;
+  if (!VERBOSE_SPEC_PATTERN) return false;
+  const haystack = [
+    testInfo.file,
+    basename(testInfo.file),
+    testInfo.titlePath.join(" › "),
+  ].join(" | ");
+  return VERBOSE_SPEC_PATTERN.test(haystack);
+}
 
 type Fixtures = {
   consoleLog: string[];
@@ -43,6 +74,86 @@ async function safeWrite(path: string, body: string) {
 function truncate(s: string, n: number) {
   return s.length > n ? `${s.slice(0, n)}…[+${s.length - n}]` : s;
 }
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Write a single-file HTML triage dashboard listing every artifact that
+ * exists next to the failing test's output directory. Linked paths are
+ * relative so the report works whether opened locally or from a
+ * downloaded CI artifact bundle.
+ */
+async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
+  const out = testInfo.outputDir;
+  const candidates = [
+    { file: "timeline.txt", label: "Merged timeline (open first)" },
+    { file: "network.har", label: "Network HAR" },
+    { file: "console.log", label: "Browser console + page errors" },
+    { file: "websocket.log", label: "WebSocket open/close/frame log" },
+    { file: "trace.zip", label: "Playwright trace (drop into trace.playwright.dev)" },
+    { file: "converge-failure.png", label: "Convergence-failure full-page screenshot" },
+    { file: "video.webm", label: "Video recording" },
+  ];
+  const { readdir } = await import("node:fs/promises");
+  let entries: string[] = [];
+  try {
+    entries = await readdir(out);
+  } catch {
+    entries = [];
+  }
+  const rows = candidates
+    .filter((c) => entries.includes(c.file))
+    .map(
+      (c) =>
+        `<tr><td><a href="${escapeHtml(c.file)}">${escapeHtml(c.file)}</a></td><td>${escapeHtml(c.label)}</td></tr>`,
+    )
+    .join("\n");
+  const screenshots = entries
+    .filter((f) => f.endsWith(".png"))
+    .map(
+      (f) =>
+        `<figure><figcaption>${escapeHtml(f)}</figcaption><img src="${escapeHtml(f)}" loading="lazy" /></figure>`,
+    )
+    .join("\n");
+  const title = testInfo.titlePath.join(" › ");
+  const html = `<!doctype html>
+<html><head><meta charset="utf-8"><title>Failure: ${escapeHtml(title)}</title>
+<style>
+  body { font: 14px/1.5 -apple-system, system-ui, sans-serif; margin: 24px; color: #0f172a; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .meta { color: #475569; margin-bottom: 20px; }
+  table { border-collapse: collapse; margin-bottom: 24px; }
+  td, th { border: 1px solid #e2e8f0; padding: 6px 12px; text-align: left; }
+  a { color: #2563eb; }
+  figure { margin: 0 0 16px; }
+  figcaption { font-family: ui-monospace, monospace; font-size: 12px; color: #475569; margin-bottom: 4px; }
+  img { max-width: 100%; border: 1px solid #e2e8f0; }
+  .tag { display: inline-block; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; }
+</style></head>
+<body>
+  <h1>${escapeHtml(title)}</h1>
+  <div class="meta">
+    <span class="tag">status: ${escapeHtml(testInfo.status ?? "unknown")}</span>
+    <span class="tag">retry: ${testInfo.retry}</span>
+    <span class="tag">duration: ${testInfo.duration}ms</span>
+    <span class="tag">verbose: ${verbose ? "on" : "off"}</span>
+  </div>
+  <h2>Artifacts</h2>
+  ${rows ? `<table><thead><tr><th>File</th><th>Purpose</th></tr></thead><tbody>${rows}</tbody></table>` : "<p><em>No artifacts written.</em></p>"}
+  ${screenshots ? `<h2>Screenshots</h2>${screenshots}` : ""}
+</body></html>`;
+  const p = join(out, "summary.html");
+  await safeWrite(p, html);
+  await testInfo.attach("summary.html", { path: p, contentType: "text/html" });
+}
+
+
 
 export const test = base.extend<Fixtures>({
   context: async ({ context }, use, testInfo) => {
