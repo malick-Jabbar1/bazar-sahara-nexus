@@ -408,9 +408,23 @@ Effects:
 - Total artifact size grows ~3–5×. Do not leave this on for regular CI
   runs.
 
-On GitHub Actions, trigger a manual `workflow_dispatch` and set the
-**verbose_logs** input to `true` — the workflow forwards it as
-`E2E_VERBOSE_LOGS=1` for that run only.
+On GitHub Actions there are two knobs, both on `workflow_dispatch`:
+
+| Input                 | Effect                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------- |
+| `verbose_logs`        | Forces `E2E_VERBOSE_LOGS=1` for the *entire* run. Loud, expensive, use only for one-off deep dives. |
+| `verbose_on_failure`  | Default `true`. When the main run fails, a follow-up step reruns **only the failed specs** with `E2E_VERBOSE_LOGS=1` via `playwright test --last-failed`. Keeps normal runs quiet while still giving every flake a verbose second look. |
+
+The verbose retry writes into `test-results/verbose-retry/` and its
+artifacts are picked up by the same `realtime-visual-failure-logs`
+upload as the primary run, so `timeline.txt` with `REST-REQ` /
+`REST-RES` lines is available on the same PR without a manual rerun.
+
+A meta spec — `e2e/verbose-logs-verify.spec.ts` — asserts that when
+`E2E_VERBOSE_LOGS=1` is set the merged timeline actually contains
+`REST-REQ` and `REST-RES` entries. It is skipped when the flag is off
+and runs automatically inside the manual verbose workflow, catching any
+regression that silently drops payload logging.
 
 ### `timeline.txt` — the file to open first
 
