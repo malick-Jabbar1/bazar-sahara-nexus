@@ -48,7 +48,7 @@ test.describe("Suppliers — dashboard-style count auto-updates", () => {
     await dialog.getByLabel(/country/i).fill("Pakistan");
     await dialog.getByRole("button", { name: /save|create|add/i }).last().click();
     await expect(dialog).toBeHidden();
-    await expect.poll(() => readTotal(page), { timeout: 8_000 }).toBe(before + 1);
+    await expectHeaderTotal(page, before + 1, { timeout: 8_000 });
 
     // EDIT (rename) — total unchanged but row text should change
     const row = page.getByRole("row", { name: new RegExp(name) }).first();
