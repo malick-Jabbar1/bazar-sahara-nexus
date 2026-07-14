@@ -217,13 +217,19 @@ jobs:
         run: bunx playwright test e2e/verbose-logs-verify.spec.ts --retries=1
 
 
+      # Artifact naming convention:
+      #   <purpose>__<job>__attempt-<run_attempt>__run-<run_number>
+      # so a retry run's artifacts sort next to the original attempt and
+      # never overwrite it. `run_attempt` bumps every time the job is
+      # re-run manually; `run_number` is the workflow run counter. Both
+      # are stable identifiers exposed by GitHub Actions.
       - name: Upload Playwright HTML report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report__${{ github.job }}__attempt-${{ github.run_attempt }}__run-${{ github.run_number }}
           path: playwright-report
-          retention-days: 14
+          retention-days: 30
 
       # Playwright writes per-attempt directories like
       # `<test>-retry1/`, `<test>-retry2/` under each --output root, so
@@ -232,89 +238,86 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-failure-artifacts
+          name: playwright-failure-artifacts__${{ github.job }}__attempt-${{ github.run_attempt }}__run-${{ github.run_number }}
           path: |
             test-results/**/*.zip
             test-results/**/*.png
             test-results/**/*.webm
             test-results/**/trace/**
             test-results/**/attachments/**
+            test-results/**/summary.html
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
 
       # Realtime + visual + POS specs attach HAR, console.log, websocket.log,
-      # and timeline.txt via the captureArtifacts fixture
-      # (e2e/fixtures/captureArtifacts.ts). They are only written on failure.
-      # Every failing realtime/POS test — not just chaos — surfaces the full
-      # bundle here so a single upload covers the whole realtime surface.
-      - name: Upload realtime/visual failure logs (HAR + console + WS + timeline)
+      # timeline.txt, converge-failure.png, trace.zip, and the summary.html
+      # triage dashboard via the captureArtifacts fixture. They are only
+      # written on failure. A single upload covers every failing spec that
+      # imports from the fixture — realtime, POS, chaos, visual, dashboard
+      # counts, verbose-logs-verify.
+      - name: Upload realtime/visual failure logs (HAR + console + WS + timeline + summary)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: realtime-visual-failure-logs
+          name: realtime-visual-failure-logs__${{ github.job }}__attempt-${{ github.run_attempt }}__run-${{ github.run_number }}
           path: |
             test-results/**/network.har
             test-results/**/console.log
             test-results/**/websocket.log
             test-results/**/timeline.txt
+            test-results/**/summary.html
+            test-results/**/converge-failure*.png
+            test-results/**/trace.zip
             test-results/**/*realtime*/**
             test-results/**/*visual*/**
             test-results/**/*chaos*/**
             test-results/**/*pos-*/**
             test-results/pos-chaos-reconnect/**
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload downloaded export files (all attempts)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-downloads
+          name: playwright-downloads__${{ github.job }}__attempt-${{ github.run_attempt }}__run-${{ github.run_number }}
           path: |
             test-results/**/downloads/**
             test-results/**/*.csv
             test-results/**/*.pdf
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
 
       # Dedicated upload for visual regression diff/actual/expected PNGs.
-      # Playwright writes these next to the failing snapshot assertion as
-      # `<name>-expected.png`, `<name>-actual.png`, `<name>-diff.png` inside
-      # `test-results/<spec>-<test>-retry<N>/`. Surfacing them as their own
-      # artifact means a Suppliers screenshot regression can be reviewed
-      # without downloading the entire failure bundle.
       - name: Upload visual regression diff images (suppliers)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: suppliers-visual-diffs
+          name: suppliers-visual-diffs__${{ github.job }}__attempt-${{ github.run_attempt }}__run-${{ github.run_number }}
           path: |
             test-results/**/*-diff.png
             test-results/**/*-actual.png
             test-results/**/*-expected.png
             test-results/**/*visual*/**/*.png
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
 
-      # Dedicated bundle for POS chaos failures: websocket console output,
-      # network HAR, plain-text cycle-by-cycle timeline, and the
-      # desktop/tablet/mobile *-actual.png screenshots captured by the spec
-      # when it fails. Naming mirrors suppliers-visual-diffs so triage flow
-      # is identical.
+      # Dedicated bundle for POS chaos failures.
       - name: Upload POS chaos reconnect artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: pos-chaos-artifacts
+          name: pos-chaos-artifacts__${{ github.job }}__attempt-${{ github.run_attempt }}__run-${{ github.run_number }}
           path: |
             test-results/**/pos-chaos-reconnect*/**/websocket.log
             test-results/**/pos-chaos-reconnect*/**/console.log
             test-results/**/pos-chaos-reconnect*/**/network.har
             test-results/**/pos-chaos-reconnect*/**/chaos-timeline.txt
             test-results/**/pos-chaos-reconnect*/**/chaos-suppliers-*-actual.png
+            test-results/**/pos-chaos-reconnect*/**/summary.html
             test-results/pos-chaos-reconnect/**
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
 
 
       - name: Upload server + runner logs
