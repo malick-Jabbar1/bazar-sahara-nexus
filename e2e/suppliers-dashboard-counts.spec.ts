@@ -1,25 +1,27 @@
-import { test, expect, Page } from "@playwright/test";
+import { test, expect, Page } from "./fixtures/captureArtifacts";
 import { loginAsAdmin, waitForRoleGate } from "./helpers";
+import {
+  activeBadgeCount as readActiveBadgeCount,
+  expectHeaderTotal,
+  headerCounts,
+} from "./supplierMetrics";
 
 /**
  * Verifies the supplier count surface ("X of Y suppliers" badge on /suppliers,
  * which is the dashboard-style aggregate the app exposes for suppliers) updates
  * immediately after add / edit / delete / toggle-active operations performed
  * from the Suppliers page — no manual reload.
+ *
+ * Uses the shared `expectHeaderTotal` / `headerCounts` helpers from
+ * supplierMetrics.ts so selector + polling logic stays consistent with the
+ * realtime / chaos / visual specs, and imports `test` from captureArtifacts
+ * so HAR + console + websocket + timeline artifacts upload on failure.
  */
 
 async function readTotal(page: Page): Promise<number> {
-  const badge = page.getByText(/\d+\s+of\s+\d+\s+suppliers/i).first();
-  await expect(badge).toBeVisible();
-  const m = (await badge.innerText()).match(/of\s+(\d+)\s+suppliers/i);
-  if (!m) throw new Error("badge total not parseable");
-  return Number(m[1]);
-}
-
-async function readActiveBadgeCount(page: Page): Promise<number> {
-  // Each visible row has an Active/Inactive Badge; count the "Active" ones
-  // across both desktop table and mobile cards (only one is rendered at a time).
-  return page.getByText(/^Active$/).count();
+  const counts = await headerCounts(page);
+  if (!counts) throw new Error("badge total not parseable");
+  return counts.total;
 }
 
 test.describe("Suppliers — dashboard-style count auto-updates", () => {
