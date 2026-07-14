@@ -70,7 +70,7 @@ test.describe("Suppliers — dashboard-style count auto-updates", () => {
     const confirm = page.getByRole("alertdialog");
     await expect(confirm).toBeVisible();
     await confirm.getByRole("button", { name: /delete|confirm/i }).click();
-    await expect.poll(() => readTotal(page), { timeout: 8_000 }).toBe(before);
+    await expectHeaderTotal(page, before, { timeout: 8_000 });
   });
 
   test("toggling supplier active status updates the active-badge count immediately", async ({ page }) => {
