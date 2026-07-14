@@ -7,9 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       verbose_logs:
-        description: "Enable verbose WS + REST request/response logging (E2E_VERBOSE_LOGS=1)"
+        description: "Force verbose WS + REST logging on the whole run (E2E_VERBOSE_LOGS=1)"
         required: false
         default: "false"
+        type: choice
+        options: ["false", "true"]
+      verbose_on_failure:
+        description: "Re-run only failed specs with E2E_VERBOSE_LOGS=1 (quiet main run, deep debug on failure)"
+        required: false
+        default: "true"
         type: choice
         options: ["false", "true"]
 
