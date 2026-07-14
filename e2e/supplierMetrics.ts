@@ -104,6 +104,36 @@ export interface ConvergenceOpts {
   message?: string;
 }
 
+/**
+ * On convergence failure, capture a full-page screenshot AND force a
+ * `trace.zip` export next to it so a reviewer can inspect the exact
+ * UI state alongside the HAR / websocket / timeline artifacts. The
+ * screenshot filename (`converge-failure.png`) is what the fixture's
+ * `summary.html` links to.
+ */
+async function captureConvergenceSnapshot(page: Page, tag: string) {
+  try {
+    const info = test.info();
+    const png = join(info.outputDir, "converge-failure.png");
+    await page.screenshot({ path: png, fullPage: true }).catch(() => {});
+    await info.attach(`converge-failure${tag ? `-${tag}` : ""}.png`, {
+      path: png,
+      contentType: "image/png",
+    }).catch(() => {});
+    // Force a trace export so it lands as `trace.zip` in the test's
+    // output dir even if the project-level trace mode is "retain-on-failure"
+    // (which only writes on final retry).
+    const traceZip = join(info.outputDir, "trace.zip");
+    await page.context().tracing.stop({ path: traceZip }).catch(() => {});
+    await info.attach("trace.zip", { path: traceZip, contentType: "application/zip" }).catch(() => {});
+    // Restart tracing so any subsequent assertions in the same test are
+    // still recorded (best-effort — some projects disable tracing).
+    await page.context().tracing.start({ screenshots: true, snapshots: true }).catch(() => {});
+  } catch {
+    /* noop */
+  }
+}
+
 export async function expectSupplierConvergence(
   page: Page,
   expected: { rows: number; headerTotal: number },
@@ -117,19 +147,24 @@ export async function expectSupplierConvergence(
     ?? parseIntervals(process.env.E2E_CONVERGE_INTERVALS, [500, 1000, 1500, 2000]);
   const tag = opts.message ? `${opts.message}: ` : "";
 
-  await expect
-    .poll(() => rowCount(page), {
-      timeout: rowTimeout,
-      intervals,
-      message: `${tag}supplier row count should converge to ${expected.rows}`,
-    })
-    .toBe(expected.rows);
+  try {
+    await expect
+      .poll(() => rowCount(page), {
+        timeout: rowTimeout,
+        intervals,
+        message: `${tag}supplier row count should converge to ${expected.rows}`,
+      })
+      .toBe(expected.rows);
 
-  await expect
-    .poll(async () => (await headerCounts(page))?.total ?? -1, {
-      timeout: headerTimeout,
-      intervals,
-      message: `${tag}dashboard header total should converge to ${expected.headerTotal}`,
-    })
-    .toBe(expected.headerTotal);
+    await expect
+      .poll(async () => (await headerCounts(page))?.total ?? -1, {
+        timeout: headerTimeout,
+        intervals,
+        message: `${tag}dashboard header total should converge to ${expected.headerTotal}`,
+      })
+      .toBe(expected.headerTotal);
+  } catch (err) {
+    await captureConvergenceSnapshot(page, opts.message ?? "");
+    throw err;
+  }
 }
