@@ -233,6 +233,8 @@ export const test = base.extend<Fixtures>({
   },
 
   wsLog: async ({ page, timelineLog }, use, testInfo) => {
+    const verbose = isVerboseFor(testInfo);
+    const WS_FRAME_LIMIT = verbose ? 2000 : 200;
     const lines: string[] = [];
     page.on("websocket", (ws) => {
       const openLine = `[${nowIso()}] WS-OPEN ${ws.url()}`;
@@ -251,12 +253,12 @@ export const test = base.extend<Fixtures>({
       ws.on("framesent", (f) => {
         const l = `[${nowIso()}] WS-SENT ${ws.url()} ${truncate(String(f.payload), WS_FRAME_LIMIT)}`;
         lines.push(l);
-        if (VERBOSE) timelineLog.push(l);
+        if (verbose) timelineLog.push(l);
       });
       ws.on("framereceived", (f) => {
         const l = `[${nowIso()}] WS-RECV ${ws.url()} ${truncate(String(f.payload), WS_FRAME_LIMIT)}`;
         lines.push(l);
-        if (VERBOSE) timelineLog.push(l);
+        if (verbose) timelineLog.push(l);
       });
     });
     await use(lines);
