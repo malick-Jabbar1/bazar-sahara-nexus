@@ -190,6 +190,7 @@ export const test = base.extend<Fixtures>({
   },
 
   consoleLog: async ({ page, timelineLog }, use, testInfo) => {
+    const verbose = isVerboseFor(testInfo);
     const lines: string[] = [];
     page.on("console", (msg) => {
       const line = `[${nowIso()}] CONSOLE.${msg.type().toUpperCase()} ${msg.text()}`;
@@ -203,7 +204,7 @@ export const test = base.extend<Fixtures>({
     });
     // Optional verbose REST logging — useful when convergence fails and
     // we need to see what supabase/rest returned.
-    if (VERBOSE) {
+    if (verbose) {
       page.on("request", (req) => {
         const url = req.url();
         if (!/\/rest\/v1\/|\/auth\/v1\/|\/realtime\/v1\//.test(url)) return;
