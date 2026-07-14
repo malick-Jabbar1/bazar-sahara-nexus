@@ -176,14 +176,16 @@ export const test = base.extend<Fixtures>({
   },
 
   timelineLog: async ({ page }, use, testInfo) => {
+    const verbose = isVerboseFor(testInfo);
     const lines: string[] = [];
-    lines.push(`[${nowIso()}] TEST-START ${testInfo.titlePath.join(" › ")} verbose=${VERBOSE}`);
+    lines.push(`[${nowIso()}] TEST-START ${testInfo.titlePath.join(" › ")} verbose=${verbose}`);
     await use(lines);
     lines.push(`[${nowIso()}] TEST-END status=${testInfo.status}`);
     if (testInfo.status !== "passed") {
       const p = join(testInfo.outputDir, "timeline.txt");
       await safeWrite(p, lines.join("\n"));
       await testInfo.attach("timeline.txt", { path: p, contentType: "text/plain" });
+      await writeFailureSummary(testInfo, verbose).catch(() => {/* noop */});
     }
   },
 
