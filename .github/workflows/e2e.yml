@@ -324,19 +324,19 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-logs
+          name: playwright-logs__${{ github.job }}__attempt-${{ github.run_attempt }}__run-${{ github.run_number }}
           path: |
             preview.log
             test-results/**/stdout.txt
             test-results/**/stderr.txt
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
 
       - name: Upload JUnit results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-junit
+          name: playwright-junit__${{ github.job }}__attempt-${{ github.run_attempt }}__run-${{ github.run_number }}
           path: playwright-report/results.xml
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30
