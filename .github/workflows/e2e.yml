@@ -37,6 +37,11 @@ jobs:
       # When "true", captureArtifacts fixture records REST bodies + full WS
       # frames into console.log/websocket.log/timeline.txt.
       E2E_VERBOSE_LOGS: ${{ github.event.inputs.verbose_logs == 'true' && '1' || '0' }}
+      # Per-spec verbose logging: enable REST/WS payload capture only for
+      # specs whose file path or title matches this regex. Keeps the main
+      # run quiet while still giving noisy-but-flaky suites deep logging.
+      # Example: 'pos-chaos|realtime-reconnect|@verbose'
+      E2E_VERBOSE_LOGS_SPECS: ${{ github.event.inputs.verbose_logs_specs }}
       # Pin viewport so the export-scope responsive specs are reproducible.
       E2E_VIEWPORT_WIDTH: "1280"
       E2E_VIEWPORT_HEIGHT: "800"
