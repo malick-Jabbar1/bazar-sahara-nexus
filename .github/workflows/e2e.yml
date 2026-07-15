@@ -42,6 +42,12 @@ jobs:
       # run quiet while still giving noisy-but-flaky suites deep logging.
       # Example: 'pos-chaos|realtime-reconnect|@verbose'
       E2E_VERBOSE_LOGS_SPECS: ${{ github.event.inputs.verbose_logs_specs }}
+      # Stable ID shared by every artifact from this workflow run — makes
+      # original failures and their retries trivially correlatable.
+      E2E_RUN_CORRELATION_ID: "gh-${{ github.run_id }}-${{ github.run_attempt }}"
+      # Which viewports to capture on convergence failure (comma-separated
+      # subset of mobile,tablet,desktop, or "none").
+      E2E_SCREENSHOT_VIEWPORTS: ${{ github.event.inputs.screenshot_viewports || 'desktop,tablet,mobile' }}
       # Pin viewport so the export-scope responsive specs are reproducible.
       E2E_VIEWPORT_WIDTH: "1280"
       E2E_VIEWPORT_HEIGHT: "800"
