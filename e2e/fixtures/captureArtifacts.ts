@@ -1,6 +1,7 @@
 import { test as base, expect, Page, BrowserContext, TestInfo } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
+import { cycleTag, getCurrentCycle, readConvergenceFailure, RUN_CORRELATION_ID } from "./runContext";
 
 /**
  * Drop-in test fixture that captures extra failure artifacts useful for
