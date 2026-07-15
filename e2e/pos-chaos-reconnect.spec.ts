@@ -2,6 +2,7 @@ import { test, expect } from "./fixtures/captureArtifacts";
 import { chromium, Page, BrowserContext } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
 import { rowCount, headerCounts, expectSupplierConvergence } from "./supplierMetrics";
+import { setCurrentCycle } from "./fixtures/runContext";
 
 /**
  * POS chaos test — rapidly toggles the realtime websocket and REST
