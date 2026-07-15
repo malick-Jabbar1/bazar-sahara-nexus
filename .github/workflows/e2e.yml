@@ -23,6 +23,11 @@ on:
         required: false
         default: ""
         type: string
+      screenshot_viewports:
+        description: "Viewports captured on convergence failure (comma-separated of mobile,tablet,desktop, or 'none')."
+        required: false
+        default: "desktop,tablet,mobile"
+        type: string
 
 jobs:
   playwright:
