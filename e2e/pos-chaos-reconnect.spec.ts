@@ -92,6 +92,7 @@ test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashb
     let totalAdded = 0;
 
     for (let cycle = 1; cycle <= CYCLES; cycle++) {
+      setCurrentCycle(cycle);
       log(`cycle ${cycle}/${CYCLES} — sever realtime on B`);
       await severRealtime(ctxB, pageB);
 
