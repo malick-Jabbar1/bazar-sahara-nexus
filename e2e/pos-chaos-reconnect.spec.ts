@@ -169,6 +169,7 @@ test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashb
       }
     }
 
+    setCurrentCycle(null);
     await ctxA.close();
     await ctxB.close();
     await browser.close();
