@@ -99,7 +99,11 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
     { file: "websocket.log", label: "WebSocket open/close/frame log" },
     { file: "trace.zip", label: "Playwright trace (drop into trace.playwright.dev)" },
     { file: "converge-failure.png", label: "Convergence-failure full-page screenshot" },
+    { file: "converge-failure-desktop.png", label: "Convergence failure — desktop viewport" },
+    { file: "converge-failure-tablet.png", label: "Convergence failure — tablet viewport" },
+    { file: "converge-failure-mobile.png", label: "Convergence failure — mobile viewport" },
     { file: "video.webm", label: "Video recording" },
+    { file: "failure-summary.json", label: "Machine-readable failure summary" },
   ];
   const { readdir } = await import("node:fs/promises");
   let entries: string[] = [];
@@ -123,6 +127,53 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
     )
     .join("\n");
   const title = testInfo.titlePath.join(" › ");
+  const convergence = readConvergenceFailure(testInfo.testId);
+
+  // ------------------------------------------------------------------
+  // Machine-readable failure summary. CI can parse this to route
+  // notifications, correlate retries via runCorrelationId, or dashboard
+  // convergence metrics over time.
+  // ------------------------------------------------------------------
+  const jsonSummary = {
+    runCorrelationId: RUN_CORRELATION_ID,
+    specFile: relative(process.cwd(), testInfo.file),
+    testTitle: title,
+    testId: testInfo.testId,
+    project: testInfo.project.name,
+    attempt: testInfo.retry,
+    status: testInfo.status ?? "unknown",
+    durationMs: testInfo.duration,
+    verbose,
+    artifacts: {
+      trace: entries.includes("trace.zip") ? "trace.zip" : null,
+      har: entries.includes("network.har") ? "network.har" : null,
+      timeline: entries.includes("timeline.txt") ? "timeline.txt" : null,
+      console: entries.includes("console.log") ? "console.log" : null,
+      websocket: entries.includes("websocket.log") ? "websocket.log" : null,
+      screenshots: entries.filter((f) => f.endsWith(".png")),
+    },
+    convergence: convergence ?? null,
+  };
+  const jsonPath = join(out, "failure-summary.json");
+  await safeWrite(jsonPath, JSON.stringify(jsonSummary, null, 2));
+  await testInfo.attach("failure-summary.json", {
+    path: jsonPath,
+    contentType: "application/json",
+  });
+
+  const convergenceHtml = convergence
+    ? `<h2>Convergence failure</h2>
+  <table><tbody>
+    <tr><td>message</td><td>${escapeHtml(convergence.message || "—")}</td></tr>
+    <tr><td>cycle</td><td>${convergence.cycle ?? "—"}</td></tr>
+    <tr><td>expected rows</td><td>${convergence.expectedRows}</td></tr>
+    <tr><td>actual rows</td><td>${convergence.actualRows}</td></tr>
+    <tr><td>expected header total</td><td>${convergence.expectedHeaderTotal}</td></tr>
+    <tr><td>actual header total</td><td>${convergence.actualHeaderTotal}</td></tr>
+    <tr><td>at</td><td>${escapeHtml(convergence.timestamp)}</td></tr>
+  </tbody></table>`
+    : "";
+
   const html = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Failure: ${escapeHtml(title)}</title>
 <style>
@@ -135,23 +186,27 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
   figure { margin: 0 0 16px; }
   figcaption { font-family: ui-monospace, monospace; font-size: 12px; color: #475569; margin-bottom: 4px; }
   img { max-width: 100%; border: 1px solid #e2e8f0; }
-  .tag { display: inline-block; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; }
+  .tag { display: inline-block; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; margin-right: 4px; }
 </style></head>
 <body>
   <h1>${escapeHtml(title)}</h1>
   <div class="meta">
+    <span class="tag">run: ${escapeHtml(RUN_CORRELATION_ID)}</span>
     <span class="tag">status: ${escapeHtml(testInfo.status ?? "unknown")}</span>
-    <span class="tag">retry: ${testInfo.retry}</span>
+    <span class="tag">attempt: ${testInfo.retry}</span>
     <span class="tag">duration: ${testInfo.duration}ms</span>
     <span class="tag">verbose: ${verbose ? "on" : "off"}</span>
+    ${convergence?.cycle != null ? `<span class="tag">cycle: ${convergence.cycle}</span>` : ""}
   </div>
+  ${convergenceHtml}
   <h2>Artifacts</h2>
   ${rows ? `<table><thead><tr><th>File</th><th>Purpose</th></tr></thead><tbody>${rows}</tbody></table>` : "<p><em>No artifacts written.</em></p>"}
   ${screenshots ? `<h2>Screenshots</h2>${screenshots}` : ""}
 </body></html>`;
   const p = join(out, "summary.html");
   await safeWrite(p, html);
-  await testInfo.attach("summary.html", { path: p, contentType: "text/html" });
+  const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
+  await testInfo.attach(`summary__${attachSuffix}.html`, { path: p, contentType: "text/html" });
 }
 
 
