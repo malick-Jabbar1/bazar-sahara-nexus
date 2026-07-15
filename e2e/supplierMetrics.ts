@@ -1,5 +1,11 @@
 import { Page, expect, test } from "@playwright/test";
 import { join } from "node:path";
+import {
+  getCurrentCycle,
+  parseScreenshotViewports,
+  recordConvergenceFailure,
+  RUN_CORRELATION_ID,
+} from "./fixtures/runContext";
 
 /**
  * Single source of truth for reading supplier metrics off the UI.
