@@ -144,11 +144,15 @@ test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashb
         contentType: "text/plain",
       });
 
-      const viewports = [
-        { name: "desktop", width: 1280, height: 800 },
-        { name: "tablet", width: 820, height: 1180 },
-        { name: "mobile", width: 390, height: 844 },
-      ] as const;
+      const { parseScreenshotViewports } = await import("./fixtures/runContext");
+      const envViewports = parseScreenshotViewports();
+      const viewports = envViewports.length
+        ? envViewports
+        : ([
+            { name: "desktop", width: 1280, height: 800 },
+            { name: "tablet", width: 820, height: 1180 },
+            { name: "mobile", width: 390, height: 844 },
+          ] as const);
       for (const vp of viewports) {
         try {
           await pageB.setViewportSize({ width: vp.width, height: vp.height });
