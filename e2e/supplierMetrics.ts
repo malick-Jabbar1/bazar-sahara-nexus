@@ -120,20 +120,47 @@ export interface ConvergenceOpts {
 async function captureConvergenceSnapshot(page: Page, tag: string) {
   try {
     const info = test.info();
-    const png = join(info.outputDir, "converge-failure.png");
-    await page.screenshot({ path: png, fullPage: true }).catch(() => {});
-    await info.attach(`converge-failure${tag ? `-${tag}` : ""}.png`, {
-      path: png,
-      contentType: "image/png",
-    }).catch(() => {});
+    const suffix = `${RUN_CORRELATION_ID}__attempt-${info.retry}`;
+
+    // Per-viewport screenshots. Set of viewports is env-driven so CI
+    // can trim the artifact size without a code change:
+    //   E2E_SCREENSHOT_VIEWPORTS=mobile,desktop
+    //   E2E_SCREENSHOT_VIEWPORTS=none   # skip extra viewport captures
+    const originalViewport = page.viewportSize();
+    const viewports = parseScreenshotViewports();
+    if (viewports.length === 0) {
+      const png = join(info.outputDir, "converge-failure.png");
+      await page.screenshot({ path: png, fullPage: true }).catch(() => {});
+      await info.attach(`converge-failure__${suffix}${tag ? `__${tag}` : ""}.png`, {
+        path: png,
+        contentType: "image/png",
+      }).catch(() => {});
+    } else {
+      for (const vp of viewports) {
+        try {
+          await page.setViewportSize({ width: vp.width, height: vp.height });
+          await page.waitForTimeout(150);
+          const png = join(info.outputDir, `converge-failure-${vp.name}.png`);
+          await page.screenshot({ path: png, fullPage: true }).catch(() => {});
+          await info.attach(
+            `converge-failure-${vp.name}__${suffix}${tag ? `__${tag}` : ""}.png`,
+            { path: png, contentType: "image/png" },
+          ).catch(() => {});
+        } catch {
+          /* best-effort */
+        }
+      }
+      if (originalViewport) {
+        await page.setViewportSize(originalViewport).catch(() => {});
+      }
+    }
+
     // Force a trace export so it lands as `trace.zip` in the test's
     // output dir even if the project-level trace mode is "retain-on-failure"
     // (which only writes on final retry).
     const traceZip = join(info.outputDir, "trace.zip");
     await page.context().tracing.stop({ path: traceZip }).catch(() => {});
     await info.attach("trace.zip", { path: traceZip, contentType: "application/zip" }).catch(() => {});
-    // Restart tracing so any subsequent assertions in the same test are
-    // still recorded (best-effort — some projects disable tracing).
     await page.context().tracing.start({ screenshots: true, snapshots: true }).catch(() => {});
   } catch {
     /* noop */
@@ -170,7 +197,24 @@ export async function expectSupplierConvergence(
       })
       .toBe(expected.headerTotal);
   } catch (err) {
+    // Record what we observed at the moment of failure so the
+    // captureArtifacts fixture can persist it into failure-summary.json.
+    try {
+      const info = test.info();
+      const actualRows = await rowCount(page).catch(() => -1);
+      const actualHeaderTotal = (await headerCounts(page).catch(() => null))?.total ?? -1;
+      recordConvergenceFailure(info.testId, {
+        expectedRows: expected.rows,
+        expectedHeaderTotal: expected.headerTotal,
+        actualRows,
+        actualHeaderTotal,
+        cycle: getCurrentCycle(),
+        message: opts.message ?? "",
+        timestamp: new Date().toISOString(),
+      });
+    } catch { /* noop */ }
     await captureConvergenceSnapshot(page, opts.message ?? "");
     throw err;
   }
 }
+
