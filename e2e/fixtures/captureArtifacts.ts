@@ -222,11 +222,15 @@ export const test = base.extend<Fixtures>({
       updateContent: "embed",
     }).catch(() => {/* older Playwright: silently skip */});
     await use(context);
+    const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
     try {
       if (testInfo.status === "passed") {
         await import("node:fs/promises").then((fs) => fs.rm(harPath).catch(() => {}));
       } else {
-        await testInfo.attach("network.har", { path: harPath, contentType: "application/json" });
+        await testInfo.attach(`network__${attachSuffix}.har`, {
+          path: harPath,
+          contentType: "application/json",
+        });
       }
     } catch { /* noop */ }
   },
@@ -234,13 +238,14 @@ export const test = base.extend<Fixtures>({
   timelineLog: async ({ page }, use, testInfo) => {
     const verbose = isVerboseFor(testInfo);
     const lines: string[] = [];
-    lines.push(`[${nowIso()}] TEST-START ${testInfo.titlePath.join(" › ")} verbose=${verbose}`);
+    lines.push(`[${nowIso()}]${cycleTag()} TEST-START ${testInfo.titlePath.join(" › ")} runId=${RUN_CORRELATION_ID} verbose=${verbose}`);
     await use(lines);
-    lines.push(`[${nowIso()}] TEST-END status=${testInfo.status}`);
+    lines.push(`[${nowIso()}]${cycleTag()} TEST-END status=${testInfo.status}`);
     if (testInfo.status !== "passed") {
       const p = join(testInfo.outputDir, "timeline.txt");
       await safeWrite(p, lines.join("\n"));
-      await testInfo.attach("timeline.txt", { path: p, contentType: "text/plain" });
+      const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
+      await testInfo.attach(`timeline__${attachSuffix}.txt`, { path: p, contentType: "text/plain" });
       await writeFailureSummary(testInfo, verbose).catch(() => {/* noop */});
     }
   },
@@ -249,24 +254,22 @@ export const test = base.extend<Fixtures>({
     const verbose = isVerboseFor(testInfo);
     const lines: string[] = [];
     page.on("console", (msg) => {
-      const line = `[${nowIso()}] CONSOLE.${msg.type().toUpperCase()} ${msg.text()}`;
+      const line = `[${nowIso()}]${cycleTag()} CONSOLE.${msg.type().toUpperCase()} ${msg.text()}`;
       lines.push(line);
       timelineLog.push(line);
     });
     page.on("pageerror", (err) => {
-      const line = `[${nowIso()}] PAGEERROR ${err.message}`;
+      const line = `[${nowIso()}]${cycleTag()} PAGEERROR ${err.message}`;
       lines.push(line);
       timelineLog.push(line);
     });
-    // Optional verbose REST logging — useful when convergence fails and
-    // we need to see what supabase/rest returned.
     if (verbose) {
       page.on("request", (req) => {
         const url = req.url();
         if (!/\/rest\/v1\/|\/auth\/v1\/|\/realtime\/v1\//.test(url)) return;
         let body = "";
         try { body = req.postData() ?? ""; } catch { /* noop */ }
-        const line = `[${nowIso()}] REST-REQ ${req.method()} ${url} ${truncate(body, REST_BODY_LIMIT)}`;
+        const line = `[${nowIso()}]${cycleTag()} REST-REQ ${req.method()} ${url} ${truncate(body, REST_BODY_LIMIT)}`;
         lines.push(line);
         timelineLog.push(line);
       });
@@ -275,7 +278,7 @@ export const test = base.extend<Fixtures>({
         if (!/\/rest\/v1\/|\/auth\/v1\//.test(url)) return;
         let body = "";
         try { body = truncate(await res.text(), REST_BODY_LIMIT); } catch { /* noop */ }
-        const line = `[${nowIso()}] REST-RES ${res.status()} ${url} ${body}`;
+        const line = `[${nowIso()}]${cycleTag()} REST-RES ${res.status()} ${url} ${body}`;
         lines.push(line);
         timelineLog.push(line);
       });
@@ -284,7 +287,8 @@ export const test = base.extend<Fixtures>({
     if (testInfo.status !== "passed") {
       const p = join(testInfo.outputDir, "console.log");
       await safeWrite(p, lines.join("\n"));
-      await testInfo.attach("console.log", { path: p, contentType: "text/plain" });
+      const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
+      await testInfo.attach(`console__${attachSuffix}.log`, { path: p, contentType: "text/plain" });
     }
   },
 
@@ -293,26 +297,26 @@ export const test = base.extend<Fixtures>({
     const WS_FRAME_LIMIT = verbose ? 2000 : 200;
     const lines: string[] = [];
     page.on("websocket", (ws) => {
-      const openLine = `[${nowIso()}] WS-OPEN ${ws.url()}`;
+      const openLine = `[${nowIso()}]${cycleTag()} WS-OPEN ${ws.url()}`;
       lines.push(openLine);
       timelineLog.push(openLine);
       ws.on("close", () => {
-        const l = `[${nowIso()}] WS-CLOSE ${ws.url()}`;
+        const l = `[${nowIso()}]${cycleTag()} WS-CLOSE ${ws.url()}`;
         lines.push(l);
         timelineLog.push(l);
       });
       ws.on("socketerror", (e) => {
-        const l = `[${nowIso()}] WS-ERR ${ws.url()} ${e}`;
+        const l = `[${nowIso()}]${cycleTag()} WS-ERR ${ws.url()} ${e}`;
         lines.push(l);
         timelineLog.push(l);
       });
       ws.on("framesent", (f) => {
-        const l = `[${nowIso()}] WS-SENT ${ws.url()} ${truncate(String(f.payload), WS_FRAME_LIMIT)}`;
+        const l = `[${nowIso()}]${cycleTag()} WS-SENT ${ws.url()} ${truncate(String(f.payload), WS_FRAME_LIMIT)}`;
         lines.push(l);
         if (verbose) timelineLog.push(l);
       });
       ws.on("framereceived", (f) => {
-        const l = `[${nowIso()}] WS-RECV ${ws.url()} ${truncate(String(f.payload), WS_FRAME_LIMIT)}`;
+        const l = `[${nowIso()}]${cycleTag()} WS-RECV ${ws.url()} ${truncate(String(f.payload), WS_FRAME_LIMIT)}`;
         lines.push(l);
         if (verbose) timelineLog.push(l);
       });
@@ -321,7 +325,8 @@ export const test = base.extend<Fixtures>({
     if (testInfo.status !== "passed") {
       const p = join(testInfo.outputDir, "websocket.log");
       await safeWrite(p, lines.join("\n"));
-      await testInfo.attach("websocket.log", { path: p, contentType: "text/plain" });
+      const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
+      await testInfo.attach(`websocket__${attachSuffix}.log`, { path: p, contentType: "text/plain" });
     }
   },
 });
