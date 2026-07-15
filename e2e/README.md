@@ -437,3 +437,66 @@ backwards — you will usually see either a missing `WS-RECV` for the
 INSERT event or a REST 4xx from Supabase within the last few seconds.
 
 
+
+### Cross-attempt correlation & convergence metrics
+
+Every artifact from a failing test is now prefixed with a stable
+`runCorrelationId` and the attempt number, so you can line up the
+original failure with each retry at a glance:
+
+```
+timeline__run-2026-07-15T10-11-22Z-a1b2c3__attempt-0.txt
+timeline__run-2026-07-15T10-11-22Z-a1b2c3__attempt-1.txt
+network__run-2026-07-15T10-11-22Z-a1b2c3__attempt-1.har
+summary__run-2026-07-15T10-11-22Z-a1b2c3__attempt-1.html
+```
+
+CI sets `E2E_RUN_CORRELATION_ID` from the workflow run so the same ID
+appears in the GitHub run name and in every uploaded artifact.
+Locally it is generated once per `playwright test` invocation.
+
+Alongside `summary.html`, every failure now also emits
+`failure-summary.json` for CI consumption:
+
+```json
+{
+  "runCorrelationId": "run-…",
+  "specFile": "e2e/pos-chaos-reconnect.spec.ts",
+  "testTitle": "POS chaos: rapid disconnect/reconnect …",
+  "attempt": 1,
+  "status": "failed",
+  "artifacts": { "trace": "trace.zip", "har": "network.har", … },
+  "convergence": {
+    "expectedRows": 12, "actualRows": 10,
+    "expectedHeaderTotal": 12, "actualHeaderTotal": 10,
+    "cycle": 3, "message": "cycle 3",
+    "timestamp": "2026-07-15T10:11:38.201Z"
+  }
+}
+```
+
+### Cycle-aware log lines
+
+Chaos and multi-cycle specs call `setCurrentCycle(n)` at the top of
+each cycle. While a cycle is active, every `CONSOLE.*`, `PAGEERROR`,
+`WS-*`, and (verbose) `REST-*` line in `timeline.txt` is tagged with
+`CYCLE=<n>` right after the timestamp:
+
+```
+[2026-07-15T10:11:38.187Z] CYCLE=3 WS-CLOSE wss://…/realtime/v1/websocket
+[2026-07-15T10:11:38.201Z] CYCLE=3 REST-RES 200 https://…/rest/v1/suppliers …
+```
+
+`grep 'CYCLE=3' timeline.txt` scoped to a single failing cycle is now
+the fastest way to reproduce which WS/REST event went missing.
+
+### `E2E_SCREENSHOT_VIEWPORTS`
+
+Which viewports get captured when supplier convergence fails.
+Comma-separated subset of `mobile,tablet,desktop`. Defaults to all
+three. Use `none` to skip extra screenshots entirely.
+
+```bash
+E2E_SCREENSHOT_VIEWPORTS=desktop bun x playwright test suppliers-realtime
+E2E_SCREENSHOT_VIEWPORTS=none    bun x playwright test pos-chaos-reconnect
+```

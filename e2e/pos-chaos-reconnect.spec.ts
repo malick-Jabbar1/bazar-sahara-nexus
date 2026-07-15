@@ -2,6 +2,7 @@ import { test, expect } from "./fixtures/captureArtifacts";
 import { chromium, Page, BrowserContext } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
 import { rowCount, headerCounts, expectSupplierConvergence } from "./supplierMetrics";
+import { setCurrentCycle } from "./fixtures/runContext";
 
 /**
  * POS chaos test — rapidly toggles the realtime websocket and REST
@@ -91,6 +92,7 @@ test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashb
     let totalAdded = 0;
 
     for (let cycle = 1; cycle <= CYCLES; cycle++) {
+      setCurrentCycle(cycle);
       log(`cycle ${cycle}/${CYCLES} — sever realtime on B`);
       await severRealtime(ctxB, pageB);
 
@@ -142,11 +144,15 @@ test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashb
         contentType: "text/plain",
       });
 
-      const viewports = [
-        { name: "desktop", width: 1280, height: 800 },
-        { name: "tablet", width: 820, height: 1180 },
-        { name: "mobile", width: 390, height: 844 },
-      ] as const;
+      const { parseScreenshotViewports } = await import("./fixtures/runContext");
+      const envViewports = parseScreenshotViewports();
+      const viewports = envViewports.length
+        ? envViewports
+        : ([
+            { name: "desktop", width: 1280, height: 800 },
+            { name: "tablet", width: 820, height: 1180 },
+            { name: "mobile", width: 390, height: 844 },
+          ] as const);
       for (const vp of viewports) {
         try {
           await pageB.setViewportSize({ width: vp.width, height: vp.height });
@@ -163,6 +169,7 @@ test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashb
       }
     }
 
+    setCurrentCycle(null);
     await ctxA.close();
     await ctxB.close();
     await browser.close();

@@ -1,6 +1,7 @@
 import { test as base, expect, Page, BrowserContext, TestInfo } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { basename, dirname, join, relative } from "node:path";
+import { cycleTag, readConvergenceFailure, RUN_CORRELATION_ID } from "./runContext";
 
 /**
  * Drop-in test fixture that captures extra failure artifacts useful for
@@ -98,7 +99,11 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
     { file: "websocket.log", label: "WebSocket open/close/frame log" },
     { file: "trace.zip", label: "Playwright trace (drop into trace.playwright.dev)" },
     { file: "converge-failure.png", label: "Convergence-failure full-page screenshot" },
+    { file: "converge-failure-desktop.png", label: "Convergence failure — desktop viewport" },
+    { file: "converge-failure-tablet.png", label: "Convergence failure — tablet viewport" },
+    { file: "converge-failure-mobile.png", label: "Convergence failure — mobile viewport" },
     { file: "video.webm", label: "Video recording" },
+    { file: "failure-summary.json", label: "Machine-readable failure summary" },
   ];
   const { readdir } = await import("node:fs/promises");
   let entries: string[] = [];
@@ -122,6 +127,53 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
     )
     .join("\n");
   const title = testInfo.titlePath.join(" › ");
+  const convergence = readConvergenceFailure(testInfo.testId);
+
+  // ------------------------------------------------------------------
+  // Machine-readable failure summary. CI can parse this to route
+  // notifications, correlate retries via runCorrelationId, or dashboard
+  // convergence metrics over time.
+  // ------------------------------------------------------------------
+  const jsonSummary = {
+    runCorrelationId: RUN_CORRELATION_ID,
+    specFile: relative(process.cwd(), testInfo.file),
+    testTitle: title,
+    testId: testInfo.testId,
+    project: testInfo.project.name,
+    attempt: testInfo.retry,
+    status: testInfo.status ?? "unknown",
+    durationMs: testInfo.duration,
+    verbose,
+    artifacts: {
+      trace: entries.includes("trace.zip") ? "trace.zip" : null,
+      har: entries.includes("network.har") ? "network.har" : null,
+      timeline: entries.includes("timeline.txt") ? "timeline.txt" : null,
+      console: entries.includes("console.log") ? "console.log" : null,
+      websocket: entries.includes("websocket.log") ? "websocket.log" : null,
+      screenshots: entries.filter((f) => f.endsWith(".png")),
+    },
+    convergence: convergence ?? null,
+  };
+  const jsonPath = join(out, "failure-summary.json");
+  await safeWrite(jsonPath, JSON.stringify(jsonSummary, null, 2));
+  await testInfo.attach("failure-summary.json", {
+    path: jsonPath,
+    contentType: "application/json",
+  });
+
+  const convergenceHtml = convergence
+    ? `<h2>Convergence failure</h2>
+  <table><tbody>
+    <tr><td>message</td><td>${escapeHtml(convergence.message || "—")}</td></tr>
+    <tr><td>cycle</td><td>${convergence.cycle ?? "—"}</td></tr>
+    <tr><td>expected rows</td><td>${convergence.expectedRows}</td></tr>
+    <tr><td>actual rows</td><td>${convergence.actualRows}</td></tr>
+    <tr><td>expected header total</td><td>${convergence.expectedHeaderTotal}</td></tr>
+    <tr><td>actual header total</td><td>${convergence.actualHeaderTotal}</td></tr>
+    <tr><td>at</td><td>${escapeHtml(convergence.timestamp)}</td></tr>
+  </tbody></table>`
+    : "";
+
   const html = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Failure: ${escapeHtml(title)}</title>
 <style>
@@ -134,23 +186,27 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
   figure { margin: 0 0 16px; }
   figcaption { font-family: ui-monospace, monospace; font-size: 12px; color: #475569; margin-bottom: 4px; }
   img { max-width: 100%; border: 1px solid #e2e8f0; }
-  .tag { display: inline-block; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; }
+  .tag { display: inline-block; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; margin-right: 4px; }
 </style></head>
 <body>
   <h1>${escapeHtml(title)}</h1>
   <div class="meta">
+    <span class="tag">run: ${escapeHtml(RUN_CORRELATION_ID)}</span>
     <span class="tag">status: ${escapeHtml(testInfo.status ?? "unknown")}</span>
-    <span class="tag">retry: ${testInfo.retry}</span>
+    <span class="tag">attempt: ${testInfo.retry}</span>
     <span class="tag">duration: ${testInfo.duration}ms</span>
     <span class="tag">verbose: ${verbose ? "on" : "off"}</span>
+    ${convergence?.cycle != null ? `<span class="tag">cycle: ${convergence.cycle}</span>` : ""}
   </div>
+  ${convergenceHtml}
   <h2>Artifacts</h2>
   ${rows ? `<table><thead><tr><th>File</th><th>Purpose</th></tr></thead><tbody>${rows}</tbody></table>` : "<p><em>No artifacts written.</em></p>"}
   ${screenshots ? `<h2>Screenshots</h2>${screenshots}` : ""}
 </body></html>`;
   const p = join(out, "summary.html");
   await safeWrite(p, html);
-  await testInfo.attach("summary.html", { path: p, contentType: "text/html" });
+  const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
+  await testInfo.attach(`summary__${attachSuffix}.html`, { path: p, contentType: "text/html" });
 }
 
 
@@ -166,11 +222,15 @@ export const test = base.extend<Fixtures>({
       updateContent: "embed",
     }).catch(() => {/* older Playwright: silently skip */});
     await use(context);
+    const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
     try {
       if (testInfo.status === "passed") {
         await import("node:fs/promises").then((fs) => fs.rm(harPath).catch(() => {}));
       } else {
-        await testInfo.attach("network.har", { path: harPath, contentType: "application/json" });
+        await testInfo.attach(`network__${attachSuffix}.har`, {
+          path: harPath,
+          contentType: "application/json",
+        });
       }
     } catch { /* noop */ }
   },
@@ -178,13 +238,14 @@ export const test = base.extend<Fixtures>({
   timelineLog: async ({ page }, use, testInfo) => {
     const verbose = isVerboseFor(testInfo);
     const lines: string[] = [];
-    lines.push(`[${nowIso()}] TEST-START ${testInfo.titlePath.join(" › ")} verbose=${verbose}`);
+    lines.push(`[${nowIso()}]${cycleTag()} TEST-START ${testInfo.titlePath.join(" › ")} runId=${RUN_CORRELATION_ID} verbose=${verbose}`);
     await use(lines);
-    lines.push(`[${nowIso()}] TEST-END status=${testInfo.status}`);
+    lines.push(`[${nowIso()}]${cycleTag()} TEST-END status=${testInfo.status}`);
     if (testInfo.status !== "passed") {
       const p = join(testInfo.outputDir, "timeline.txt");
       await safeWrite(p, lines.join("\n"));
-      await testInfo.attach("timeline.txt", { path: p, contentType: "text/plain" });
+      const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
+      await testInfo.attach(`timeline__${attachSuffix}.txt`, { path: p, contentType: "text/plain" });
       await writeFailureSummary(testInfo, verbose).catch(() => {/* noop */});
     }
   },
@@ -193,24 +254,22 @@ export const test = base.extend<Fixtures>({
     const verbose = isVerboseFor(testInfo);
     const lines: string[] = [];
     page.on("console", (msg) => {
-      const line = `[${nowIso()}] CONSOLE.${msg.type().toUpperCase()} ${msg.text()}`;
+      const line = `[${nowIso()}]${cycleTag()} CONSOLE.${msg.type().toUpperCase()} ${msg.text()}`;
       lines.push(line);
       timelineLog.push(line);
     });
     page.on("pageerror", (err) => {
-      const line = `[${nowIso()}] PAGEERROR ${err.message}`;
+      const line = `[${nowIso()}]${cycleTag()} PAGEERROR ${err.message}`;
       lines.push(line);
       timelineLog.push(line);
     });
-    // Optional verbose REST logging — useful when convergence fails and
-    // we need to see what supabase/rest returned.
     if (verbose) {
       page.on("request", (req) => {
         const url = req.url();
         if (!/\/rest\/v1\/|\/auth\/v1\/|\/realtime\/v1\//.test(url)) return;
         let body = "";
         try { body = req.postData() ?? ""; } catch { /* noop */ }
-        const line = `[${nowIso()}] REST-REQ ${req.method()} ${url} ${truncate(body, REST_BODY_LIMIT)}`;
+        const line = `[${nowIso()}]${cycleTag()} REST-REQ ${req.method()} ${url} ${truncate(body, REST_BODY_LIMIT)}`;
         lines.push(line);
         timelineLog.push(line);
       });
@@ -219,7 +278,7 @@ export const test = base.extend<Fixtures>({
         if (!/\/rest\/v1\/|\/auth\/v1\//.test(url)) return;
         let body = "";
         try { body = truncate(await res.text(), REST_BODY_LIMIT); } catch { /* noop */ }
-        const line = `[${nowIso()}] REST-RES ${res.status()} ${url} ${body}`;
+        const line = `[${nowIso()}]${cycleTag()} REST-RES ${res.status()} ${url} ${body}`;
         lines.push(line);
         timelineLog.push(line);
       });
@@ -228,7 +287,8 @@ export const test = base.extend<Fixtures>({
     if (testInfo.status !== "passed") {
       const p = join(testInfo.outputDir, "console.log");
       await safeWrite(p, lines.join("\n"));
-      await testInfo.attach("console.log", { path: p, contentType: "text/plain" });
+      const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
+      await testInfo.attach(`console__${attachSuffix}.log`, { path: p, contentType: "text/plain" });
     }
   },
 
@@ -237,26 +297,26 @@ export const test = base.extend<Fixtures>({
     const WS_FRAME_LIMIT = verbose ? 2000 : 200;
     const lines: string[] = [];
     page.on("websocket", (ws) => {
-      const openLine = `[${nowIso()}] WS-OPEN ${ws.url()}`;
+      const openLine = `[${nowIso()}]${cycleTag()} WS-OPEN ${ws.url()}`;
       lines.push(openLine);
       timelineLog.push(openLine);
       ws.on("close", () => {
-        const l = `[${nowIso()}] WS-CLOSE ${ws.url()}`;
+        const l = `[${nowIso()}]${cycleTag()} WS-CLOSE ${ws.url()}`;
         lines.push(l);
         timelineLog.push(l);
       });
       ws.on("socketerror", (e) => {
-        const l = `[${nowIso()}] WS-ERR ${ws.url()} ${e}`;
+        const l = `[${nowIso()}]${cycleTag()} WS-ERR ${ws.url()} ${e}`;
         lines.push(l);
         timelineLog.push(l);
       });
       ws.on("framesent", (f) => {
-        const l = `[${nowIso()}] WS-SENT ${ws.url()} ${truncate(String(f.payload), WS_FRAME_LIMIT)}`;
+        const l = `[${nowIso()}]${cycleTag()} WS-SENT ${ws.url()} ${truncate(String(f.payload), WS_FRAME_LIMIT)}`;
         lines.push(l);
         if (verbose) timelineLog.push(l);
       });
       ws.on("framereceived", (f) => {
-        const l = `[${nowIso()}] WS-RECV ${ws.url()} ${truncate(String(f.payload), WS_FRAME_LIMIT)}`;
+        const l = `[${nowIso()}]${cycleTag()} WS-RECV ${ws.url()} ${truncate(String(f.payload), WS_FRAME_LIMIT)}`;
         lines.push(l);
         if (verbose) timelineLog.push(l);
       });
@@ -265,7 +325,8 @@ export const test = base.extend<Fixtures>({
     if (testInfo.status !== "passed") {
       const p = join(testInfo.outputDir, "websocket.log");
       await safeWrite(p, lines.join("\n"));
-      await testInfo.attach("websocket.log", { path: p, contentType: "text/plain" });
+      const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
+      await testInfo.attach(`websocket__${attachSuffix}.log`, { path: p, contentType: "text/plain" });
     }
   },
 });
