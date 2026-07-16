@@ -286,6 +286,8 @@ jobs:
             test-results/**/websocket.log
             test-results/**/timeline.txt
             test-results/**/summary.html
+            test-results/**/failure-summary.json
+            test-results/**/cycle-events.json
             test-results/**/converge-failure*.png
             test-results/**/trace.zip
             test-results/**/*realtime*/**
