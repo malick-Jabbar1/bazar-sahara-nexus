@@ -90,7 +90,43 @@ function escapeHtml(s: string): string {
  * relative so the report works whether opened locally or from a
  * downloaded CI artifact bundle.
  */
-async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
+/**
+ * Parse the merged timeline into events grouped by their `CYCLE=N` tag.
+ * Lines with no CYCLE tag land under the sentinel key `"none"`. This
+ * powers both `cycle-events.json` (machine-parseable per-cycle event
+ * bundle for CI) and the summary.html cycle selector.
+ */
+function groupTimelineByCycle(lines: string[]): {
+  cycles: { cycle: number | "none"; kinds: Record<string, number>; events: string[] }[];
+} {
+  const byCycle = new Map<number | "none", string[]>();
+  for (const line of lines) {
+    const m = line.match(/ CYCLE=(\d+) /);
+    const key: number | "none" = m ? Number(m[1]) : "none";
+    if (!byCycle.has(key)) byCycle.set(key, []);
+    byCycle.get(key)!.push(line);
+  }
+  const keys = [...byCycle.keys()].sort((a, b) => {
+    if (a === "none") return -1;
+    if (b === "none") return 1;
+    return (a as number) - (b as number);
+  });
+  return {
+    cycles: keys.map((cycle) => {
+      const events = byCycle.get(cycle)!;
+      const kinds: Record<string, number> = {};
+      for (const e of events) {
+        // Kind = first token after the `[ts] CYCLE=N ` prefix.
+        const km = e.match(/\]\s*(?:CYCLE=\d+\s+)?([A-Z][A-Z0-9.\-]+)/);
+        const kind = km ? km[1] : "OTHER";
+        kinds[kind] = (kinds[kind] ?? 0) + 1;
+      }
+      return { cycle, kinds, events };
+    }),
+  };
+}
+
+async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelineLines: string[]) {
   const out = testInfo.outputDir;
   const candidates = [
     { file: "timeline.txt", label: "Merged timeline (open first)" },
