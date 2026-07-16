@@ -140,6 +140,7 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
     { file: "converge-failure-mobile.png", label: "Convergence failure — mobile viewport" },
     { file: "video.webm", label: "Video recording" },
     { file: "failure-summary.json", label: "Machine-readable failure summary" },
+    { file: "cycle-events.json", label: "Timeline events grouped by chaos/convergence cycle" },
   ];
   const { readdir } = await import("node:fs/promises");
   let entries: string[] = [];
