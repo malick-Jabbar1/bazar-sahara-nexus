@@ -90,7 +90,43 @@ function escapeHtml(s: string): string {
  * relative so the report works whether opened locally or from a
  * downloaded CI artifact bundle.
  */
-async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
+/**
+ * Parse the merged timeline into events grouped by their `CYCLE=N` tag.
+ * Lines with no CYCLE tag land under the sentinel key `"none"`. This
+ * powers both `cycle-events.json` (machine-parseable per-cycle event
+ * bundle for CI) and the summary.html cycle selector.
+ */
+function groupTimelineByCycle(lines: string[]): {
+  cycles: { cycle: number | "none"; kinds: Record<string, number>; events: string[] }[];
+} {
+  const byCycle = new Map<number | "none", string[]>();
+  for (const line of lines) {
+    const m = line.match(/ CYCLE=(\d+) /);
+    const key: number | "none" = m ? Number(m[1]) : "none";
+    if (!byCycle.has(key)) byCycle.set(key, []);
+    byCycle.get(key)!.push(line);
+  }
+  const keys = [...byCycle.keys()].sort((a, b) => {
+    if (a === "none") return -1;
+    if (b === "none") return 1;
+    return (a as number) - (b as number);
+  });
+  return {
+    cycles: keys.map((cycle) => {
+      const events = byCycle.get(cycle)!;
+      const kinds: Record<string, number> = {};
+      for (const e of events) {
+        // Kind = first token after the `[ts] CYCLE=N ` prefix.
+        const km = e.match(/\]\s*(?:CYCLE=\d+\s+)?([A-Z][A-Z0-9.\-]+)/);
+        const kind = km ? km[1] : "OTHER";
+        kinds[kind] = (kinds[kind] ?? 0) + 1;
+      }
+      return { cycle, kinds, events };
+    }),
+  };
+}
+
+async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelineLines: string[]) {
   const out = testInfo.outputDir;
   const candidates = [
     { file: "timeline.txt", label: "Merged timeline (open first)" },
@@ -104,6 +140,7 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
     { file: "converge-failure-mobile.png", label: "Convergence failure — mobile viewport" },
     { file: "video.webm", label: "Video recording" },
     { file: "failure-summary.json", label: "Machine-readable failure summary" },
+    { file: "cycle-events.json", label: "Timeline events grouped by chaos/convergence cycle" },
   ];
   const { readdir } = await import("node:fs/promises");
   let entries: string[] = [];
@@ -150,6 +187,8 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
       timeline: entries.includes("timeline.txt") ? "timeline.txt" : null,
       console: entries.includes("console.log") ? "console.log" : null,
       websocket: entries.includes("websocket.log") ? "websocket.log" : null,
+      cycleEvents: "cycle-events.json",
+      summaryHtml: "summary.html",
       screenshots: entries.filter((f) => f.endsWith(".png")),
     },
     convergence: convergence ?? null,
@@ -158,6 +197,31 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
   await safeWrite(jsonPath, JSON.stringify(jsonSummary, null, 2));
   await testInfo.attach("failure-summary.json", {
     path: jsonPath,
+    contentType: "application/json",
+  });
+
+  // ------------------------------------------------------------------
+  // Cycle-events JSON — every WS / REST / console line grouped by its
+  // CYCLE=N tag. CI (and the summary.html cycle selector) can pinpoint
+  // the exact failing cycle without parsing timeline.txt line by line.
+  // ------------------------------------------------------------------
+  const grouped = groupTimelineByCycle(timelineLines);
+  const cycleJson = {
+    runCorrelationId: RUN_CORRELATION_ID,
+    testId: testInfo.testId,
+    testTitle: title,
+    convergenceCycle: convergence?.cycle ?? null,
+    cycles: grouped.cycles.map((c) => ({
+      cycle: c.cycle,
+      eventCount: c.events.length,
+      kinds: c.kinds,
+      events: c.events,
+    })),
+  };
+  const cyclePath = join(out, "cycle-events.json");
+  await safeWrite(cyclePath, JSON.stringify(cycleJson, null, 2));
+  await testInfo.attach("cycle-events.json", {
+    path: cyclePath,
     contentType: "application/json",
   });
 
@@ -174,6 +238,21 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
   </tbody></table>`
     : "";
 
+  // Cycle picker: filters the events list + surfaces per-cycle event
+  // counts (WS-OPEN/WS-CLOSE/REST-REQ/…). Downloading the filter result
+  // uses a Blob so the reviewer can hand a single-cycle event log to
+  // support without repackaging the whole timeline.
+  const cycleOptions = grouped.cycles
+    .map((c) => {
+      const label =
+        c.cycle === "none"
+          ? "— (untagged)"
+          : `Cycle ${c.cycle}${convergence?.cycle === c.cycle ? " ← failing" : ""}`;
+      return `<option value="${escapeHtml(String(c.cycle))}">${escapeHtml(label)} (${c.events.length})</option>`;
+    })
+    .join("");
+  const cyclePayload = JSON.stringify(grouped.cycles).replace(/</g, "\\u003c");
+
   const html = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Failure: ${escapeHtml(title)}</title>
 <style>
@@ -187,6 +266,10 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
   figcaption { font-family: ui-monospace, monospace; font-size: 12px; color: #475569; margin-bottom: 4px; }
   img { max-width: 100%; border: 1px solid #e2e8f0; }
   .tag { display: inline-block; padding: 2px 6px; background: #f1f5f9; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; margin-right: 4px; }
+  .cycle-panel { border: 1px solid #e2e8f0; padding: 12px 16px; border-radius: 6px; margin-bottom: 24px; }
+  .cycle-panel select, .cycle-panel button { font: inherit; padding: 4px 8px; }
+  .kind-pill { display: inline-block; padding: 2px 6px; background: #eef2ff; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; margin: 2px 4px 2px 0; }
+  pre.events { max-height: 360px; overflow: auto; background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; font-size: 12px; }
 </style></head>
 <body>
   <h1>${escapeHtml(title)}</h1>
@@ -199,6 +282,65 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean) {
     ${convergence?.cycle != null ? `<span class="tag">cycle: ${convergence.cycle}</span>` : ""}
   </div>
   ${convergenceHtml}
+  <h2>Cycle inspector</h2>
+  <div class="cycle-panel">
+    <label>Filter by cycle:
+      <select id="cycle-select">
+        <option value="__all__">All cycles</option>
+        ${cycleOptions}
+      </select>
+    </label>
+    <button id="cycle-download">Download filtered events</button>
+    <a id="cycle-console-link" href="console.log">console.log</a> ·
+    <a id="cycle-ws-link" href="websocket.log">websocket.log</a> ·
+    <a id="cycle-timeline-link" href="timeline.txt">timeline.txt</a>
+    <div id="cycle-kinds" style="margin-top:8px;"></div>
+    <pre class="events" id="cycle-events">Select a cycle to view its events.</pre>
+  </div>
+  <script>
+    const CYCLES = ${cyclePayload};
+    const sel = document.getElementById('cycle-select');
+    const box = document.getElementById('cycle-events');
+    const kindsEl = document.getElementById('cycle-kinds');
+    const dl = document.getElementById('cycle-download');
+    const consoleA = document.getElementById('cycle-console-link');
+    const wsA = document.getElementById('cycle-ws-link');
+    const tlA = document.getElementById('cycle-timeline-link');
+    function currentEvents() {
+      const v = sel.value;
+      if (v === '__all__') return CYCLES.flatMap(c => c.events);
+      const c = CYCLES.find(c => String(c.cycle) === v);
+      return c ? c.events : [];
+    }
+    function render() {
+      const events = currentEvents();
+      box.textContent = events.length ? events.join('\\n') : '(no events for this cycle)';
+      const c = CYCLES.find(c => String(c.cycle) === sel.value);
+      kindsEl.innerHTML = c
+        ? Object.entries(c.kinds).map(([k,n]) => '<span class="kind-pill">'+k+': '+n+'</span>').join('')
+        : '';
+      // Deep-link into console/ws/timeline text files using the CYCLE tag —
+      // most browsers won't scroll to a text fragment, but the value gives
+      // a copy/paste search term for the reviewer.
+      const suffix = sel.value === '__all__' ? '' : '#CYCLE=' + sel.value;
+      consoleA.href = 'console.log' + suffix;
+      wsA.href = 'websocket.log' + suffix;
+      tlA.href = 'timeline.txt' + suffix;
+    }
+    sel.addEventListener('change', render);
+    dl.addEventListener('click', () => {
+      const events = currentEvents();
+      const blob = new Blob([events.join('\\n')], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'cycle-' + sel.value + '-events.txt';
+      a.click();
+    });
+    // Auto-select the failing cycle if we know it.
+    const failing = ${convergence?.cycle ?? "null"};
+    if (failing != null) { sel.value = String(failing); }
+    render();
+  </script>
   <h2>Artifacts</h2>
   ${rows ? `<table><thead><tr><th>File</th><th>Purpose</th></tr></thead><tbody>${rows}</tbody></table>` : "<p><em>No artifacts written.</em></p>"}
   ${screenshots ? `<h2>Screenshots</h2>${screenshots}` : ""}
@@ -246,7 +388,7 @@ export const test = base.extend<Fixtures>({
       await safeWrite(p, lines.join("\n"));
       const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
       await testInfo.attach(`timeline__${attachSuffix}.txt`, { path: p, contentType: "text/plain" });
-      await writeFailureSummary(testInfo, verbose).catch(() => {/* noop */});
+      await writeFailureSummary(testInfo, verbose, lines).catch(() => {/* noop */});
     }
   },
 
