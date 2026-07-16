@@ -388,7 +388,7 @@ export const test = base.extend<Fixtures>({
       await safeWrite(p, lines.join("\n"));
       const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
       await testInfo.attach(`timeline__${attachSuffix}.txt`, { path: p, contentType: "text/plain" });
-      await writeFailureSummary(testInfo, verbose).catch(() => {/* noop */});
+      await writeFailureSummary(testInfo, verbose, lines).catch(() => {/* noop */});
     }
   },
 
