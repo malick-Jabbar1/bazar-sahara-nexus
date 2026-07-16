@@ -187,6 +187,8 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
       timeline: entries.includes("timeline.txt") ? "timeline.txt" : null,
       console: entries.includes("console.log") ? "console.log" : null,
       websocket: entries.includes("websocket.log") ? "websocket.log" : null,
+      cycleEvents: "cycle-events.json",
+      summaryHtml: "summary.html",
       screenshots: entries.filter((f) => f.endsWith(".png")),
     },
     convergence: convergence ?? null,
