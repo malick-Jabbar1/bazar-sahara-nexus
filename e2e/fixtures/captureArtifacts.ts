@@ -291,6 +291,7 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
       </select>
     </label>
     <button id="cycle-download">Download filtered events</button>
+    <button id="cycle-bundle" title="Bundle console/WS/REST logs + timeline slice + network.har into one text file">Download cycle bundle</button>
     <a id="cycle-console-link" href="console.log">console.log</a> ·
     <a id="cycle-ws-link" href="websocket.log">websocket.log</a> ·
     <a id="cycle-timeline-link" href="timeline.txt">timeline.txt</a>
@@ -335,6 +336,57 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
       a.href = URL.createObjectURL(blob);
       a.download = 'cycle-' + sel.value + '-events.txt';
       a.click();
+    });
+    // Per-cycle "download filtered artifacts" bundle: pulls timeline.txt
+    // and network.har via fetch() (works when summary.html is served over
+    // http, e.g. \`npx serve test-results\`), filters both by the selected
+    // CYCLE tag, and concatenates them with clear section headers into a
+    // single text file. When fetch fails (file:// origin), the bundle
+    // still contains the in-memory event slice grouped by kind.
+    const bundleBtn = document.getElementById('cycle-bundle');
+    async function safeFetchText(url) {
+      try { const r = await fetch(url); if (!r.ok) return null; return await r.text(); }
+      catch { return null; }
+    }
+    function filterByCycle(text, cycle) {
+      if (!text) return '';
+      if (cycle === '__all__') return text;
+      const needle = 'CYCLE=' + cycle;
+      return text.split('\\n').filter(l => l.includes(needle)).join('\\n');
+    }
+    bundleBtn.addEventListener('click', async () => {
+      bundleBtn.disabled = true;
+      const cycle = sel.value;
+      const events = currentEvents();
+      const grouped = { CONSOLE: [], WS: [], REST: [], OTHER: [] };
+      for (const e of events) {
+        if (/\\bREST-/.test(e)) grouped.REST.push(e);
+        else if (/\\bWS-/.test(e)) grouped.WS.push(e);
+        else if (/\\bCONSOLE\\./.test(e)) grouped.CONSOLE.push(e);
+        else grouped.OTHER.push(e);
+      }
+      const [timeline, har] = await Promise.all([
+        safeFetchText('timeline.txt'),
+        safeFetchText('network.har'),
+      ]);
+      const sect = (title, body) =>
+        '\\n===== ' + title + ' =====\\n' + (body || '(unavailable — open summary.html over http to include)') + '\\n';
+      const parts = [
+        'Cycle bundle for cycle=' + cycle,
+        'Generated at ' + new Date().toISOString(),
+        sect('CONSOLE (' + grouped.CONSOLE.length + ')', grouped.CONSOLE.join('\\n')),
+        sect('WEBSOCKET (' + grouped.WS.length + ')', grouped.WS.join('\\n')),
+        sect('REST (' + grouped.REST.length + ')', grouped.REST.join('\\n')),
+        sect('OTHER (' + grouped.OTHER.length + ')', grouped.OTHER.join('\\n')),
+        sect('timeline.txt (cycle-filtered)', filterByCycle(timeline, cycle)),
+        sect('network.har (raw JSON)', har),
+      ];
+      const blob = new Blob([parts.join('\\n')], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'cycle-' + cycle + '-bundle.txt';
+      a.click();
+      bundleBtn.disabled = false;
     });
     // Auto-select the failing cycle if we know it.
     const failing = ${convergence?.cycle ?? "null"};
