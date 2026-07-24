@@ -500,3 +500,68 @@ three. Use `none` to skip extra screenshots entirely.
 E2E_SCREENSHOT_VIEWPORTS=desktop bun x playwright test suppliers-realtime
 E2E_SCREENSHOT_VIEWPORTS=none    bun x playwright test pos-chaos-reconnect
 ```
+
+### Triage tooling: `failure-summary.json`, `cycle-events.json`, `summary.html`
+
+Every failing spec now writes three machine-readable siblings next to
+`trace.zip` / `network.har`:
+
+| File                   | Purpose                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| `failure-summary.json` | Spec + test title, `runCorrelationId`, attempt, status, expected vs actual convergence metrics, and relative paths to every artifact. |
+| `cycle-events.json`    | All timeline events grouped by `CYCLE=n`, with per-cycle event kind counts (`WS-OPEN`, `REST-REQ`, …). Pinpoints the failing cycle without grepping. |
+| `summary.html`         | Interactive triage dashboard. Auto-selects the failing cycle, filters events, and deep-links into `console.log` / `websocket.log` / `timeline.txt` via `#CYCLE=n`. |
+
+#### `scripts/print-failure-summary.mjs`
+
+```bash
+# Human-readable (default): scans test-results/ recursively.
+node scripts/print-failure-summary.mjs
+
+# One or more explicit summary files or directories:
+node scripts/print-failure-summary.mjs test-results/pos-chaos-reconnect/failure-summary.json
+
+# GitHub Actions annotations (::error::) with expected vs actual deltas
+# and which metric diverged most:
+node scripts/print-failure-summary.mjs --github
+
+# Structured JSON for CI pipelines (jq-friendly). Combine with --github
+# to also emit annotations after the JSON document:
+node scripts/print-failure-summary.mjs --json | jq '.records[].failingCycle'
+node scripts/print-failure-summary.mjs --json --github
+
+# Optional: exit non-zero when any failure summary was found (gate mode).
+node scripts/print-failure-summary.mjs --fail-on-any
+```
+
+The `--github` annotation includes the supplier-count delta and
+highlights the worst-diverged metric so the PR checks tab tells you at
+a glance whether the table rows or the dashboard header drifted more:
+
+```
+::error file=e2e/pos-chaos-reconnect.spec.ts,title=E2E convergence failure::
+  POS chaos … — convergence failed (cycle=3):
+  rows expected=12 actual=10 delta=-2,
+  header expected=12 actual=11 delta=-1
+  [worst=supplierRows -2]
+```
+
+The printer has unit tests in `scripts/print-failure-summary.test.mjs`
+that cover the arg parser, delta computation, and structured record
+shape — run them with `npm test`.
+
+#### `summary.html` cycle selector
+
+Open `summary.html` in a browser (or via `npx serve test-results/`)
+and use the **Filter by cycle** dropdown. Two download buttons are
+available for the currently selected cycle:
+
+- **Download filtered events** — plain-text list of the events for that
+  cycle only (fastest to paste into a bug report).
+- **Download cycle bundle** — a single `cycle-<n>-bundle.txt` with
+  sectioned `CONSOLE` / `WEBSOCKET` / `REST` / `OTHER` slices plus the
+  cycle-filtered `timeline.txt` and the full `network.har` (JSON)
+  inlined at the bottom. Requires serving over `http://` so `fetch()`
+  can read the sibling files — opening `summary.html` directly via
+  `file://` yields just the in-memory event slices.
+

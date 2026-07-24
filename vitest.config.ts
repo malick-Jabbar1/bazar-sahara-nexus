@@ -11,6 +11,7 @@ export default defineConfig({
       "src/**/*.test.ts",
       "src/**/*.test.tsx",
       "e2e/**/*.test.ts",
+      "scripts/**/*.test.mjs",
     ],
     // Don't try to execute Playwright .spec.ts files via vitest.
     exclude: ["e2e/**/*.spec.ts", "node_modules/**", "dist/**"],
