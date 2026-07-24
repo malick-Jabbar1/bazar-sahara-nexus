@@ -227,12 +227,17 @@ jobs:
           E2E_VERBOSE_LOGS: "1"
         run: bunx playwright test e2e/verbose-logs-verify.spec.ts --retries=1
 
-      # Surface failing spec title + expected/actual supplier-count metrics
-      # from every failure-summary.json as GitHub Actions annotations so
-      # they show up on the PR checks tab without downloading artifacts.
+      # Surface failing spec title + expected/actual supplier-count deltas
+      # (including which metric diverged most) as GitHub Actions
+      # annotations so they show up on the PR checks tab without
+      # downloading artifacts. Also emit failure-summary.json to stdout
+      # in --json mode for any downstream step that needs to `jq` the
+      # failing cycle or artifact paths.
       - name: Annotate convergence failures
         if: failure()
-        run: node scripts/print-failure-summary.mjs --github || true
+        run: |
+          node scripts/print-failure-summary.mjs --json > failure-summaries.json || true
+          node scripts/print-failure-summary.mjs --github || true
 
 
 
