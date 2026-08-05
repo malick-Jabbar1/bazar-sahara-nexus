@@ -233,10 +233,17 @@ jobs:
       # downloading artifacts. Also emit failure-summary.json to stdout
       # in --json mode for any downstream step that needs to `jq` the
       # failing cycle or artifact paths.
+      # Fail fast on malformed artifacts (exact JSON paths in the log)
+      # before any downstream step tries to parse them.
+      - name: Validate failure artifact schemas
+        if: failure()
+        run: node scripts/print-failure-summary.mjs --validate-only --github || true
+
       - name: Annotate convergence failures
         if: failure()
         run: |
           node scripts/print-failure-summary.mjs --json --bundle-dir cycle-bundles > failure-summaries.json || true
+          node scripts/print-failure-summary.mjs --csv=divergences.csv || true
           node scripts/print-failure-summary.mjs --github || true
 
       # Per-cycle filtered artifacts (the same set summary.html's cycle

@@ -588,3 +588,33 @@ Each bundle directory contains `console.cycle-N.log`,
 `cycle-events.cycle-N.json`, `network.har`, `summary.html`, and a
 `bundle-manifest.json`. CI uploads them as the standalone
 `cycle-bundle__<job>__attempt-N__run-N` artifact on failure.
+
+
+### `--validate-only`, schema versions, and `--csv`
+
+Both JSON artifacts now carry a `schemaVersion` field (currently `2`).
+Artifacts written before versioning existed have no field and are
+validated as legacy **v1** (relaxed requirements); a version newer than
+the printer understands is validated against the newest known version
+with a warning instead of hard-failing.
+
+```bash
+# Pure schema gate — prints every problem with its exact JSON path and
+# exits non-zero if anything is malformed. Also checks the sibling
+# cycle-events.json when present.
+node scripts/print-failure-summary.mjs --validate-only
+node scripts/print-failure-summary.mjs --validate-only test-results/pos-chaos-reconnect
+
+# CSV of the stable divergences list for CI dashboards
+node scripts/print-failure-summary.mjs --csv=divergences.csv
+node scripts/print-failure-summary.mjs --csv            # stdout
+```
+
+CSV columns (stable order): `runCorrelationId, specFile, testTitle,
+attempt, cycle, metricKey, expected, actual, delta, diverged, topMetric,
+summaryPath` — one row per metric per failure.
+
+When validation fails, `summary.html` renders a red **“Schema validation
+failed”** banner at the top listing the exact missing/malformed JSON
+paths (e.g. `failure-summary.json.testId — required string, got
+undefined`), so triage starts from the artifact itself.
