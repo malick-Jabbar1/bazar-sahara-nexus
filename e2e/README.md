@@ -565,3 +565,26 @@ available for the currently selected cycle:
   can read the sibling files — opening `summary.html` directly via
   `file://` yields just the in-memory event slices.
 
+
+### Schema validation, `--cycle`, and per-cycle bundles
+
+`scripts/print-failure-summary.mjs` validates both `failure-summary.json`
+and `cycle-events.json` against a strict schema before reporting. A
+missing or mistyped field fails fast with a precise message
+(`failure-summary.json.convergence.actualHeaderTotal: required number`)
+instead of printing `undefined`.
+
+```bash
+# Target a specific failing cycle instead of auto-detection
+node scripts/print-failure-summary.mjs --cycle 3
+
+# Emit structured JSON (includes `divergences[]` with expected/actual/delta
+# per metric, plus `topMetric`) and write per-cycle bundles
+node scripts/print-failure-summary.mjs --json --cycle 3 --bundle-dir cycle-bundles
+```
+
+Each bundle directory contains `console.cycle-N.log`,
+`websocket.cycle-N.log`, `timeline.cycle-N.txt`,
+`cycle-events.cycle-N.json`, `network.har`, `summary.html`, and a
+`bundle-manifest.json`. CI uploads them as the standalone
+`cycle-bundle__<job>__attempt-N__run-N` artifact on failure.
