@@ -11,6 +11,8 @@
  *   node scripts/print-failure-summary.mjs --github               # emit ::error:: annotations
  *   node scripts/print-failure-summary.mjs --json                 # structured output on stdout
  *   node scripts/print-failure-summary.mjs --json --fail-on-any   # non-zero exit on failures
+ *   node scripts/print-failure-summary.mjs --cycle 3              # target an explicit cycle
+ *   node scripts/print-failure-summary.mjs --bundle-dir out/      # write per-cycle bundles
  *
  * `--json` prints a JSON document (never mixed with the human-readable
  * table) so CI steps can `jq` the failing cycle, deltas, and artifact
@@ -18,11 +20,15 @@
  * stdout and can be combined with `--json` — the JSON document is
  * printed first, annotations after.
  *
+ * Both `failure-summary.json` and `cycle-events.json` are schema-checked
+ * before use so a malformed/partial artifact fails fast with a precise
+ * message instead of surfacing as `undefined` deep in the output.
+ *
  * Exit code is 0 even when failures are found — this script is a
  * reporter, not a gate. CI can flip that with `--fail-on-any`.
  */
-import { readFile, readdir, stat } from "node:fs/promises";
-import { dirname, join, relative, resolve } from "node:path";
+import { readFile, readdir, stat, mkdir, writeFile } from "node:fs/promises";
+import { dirname, join, relative, resolve, basename } from "node:path";
 
 /**
  * Parse CLI args. Exported so the vitest suite can exercise the same
@@ -30,12 +36,144 @@ import { dirname, join, relative, resolve } from "node:path";
  */
 export function parseArgs(argv) {
   const flags = new Set(argv.filter((a) => a.startsWith("--")));
+  const valueOf = (name) => {
+    const inline = argv.find((a) => a.startsWith(`${name}=`));
+    if (inline) return inline.slice(name.length + 1);
+    const i = argv.indexOf(name);
+    if (i !== -1 && argv[i + 1] && !argv[i + 1].startsWith("--")) return argv[i + 1];
+    return undefined;
+  };
+  const rawCycle = valueOf("--cycle");
+  const cycle = rawCycle === undefined ? null : Number(rawCycle);
+  if (rawCycle !== undefined && !Number.isFinite(cycle)) {
+    throw new Error(`--cycle expects a number, received "${rawCycle}"`);
+  }
+  const bundleDir = valueOf("--bundle-dir") ?? null;
+  const consumed = new Set();
+  for (const name of ["--cycle", "--bundle-dir"]) {
+    const i = argv.indexOf(name);
+    if (i !== -1 && argv[i + 1] && !argv[i + 1].startsWith("--")) consumed.add(argv[i + 1]);
+  }
   return {
     useGithub: flags.has("--github") || process.env.GITHUB_ACTIONS === "true",
     jsonMode: flags.has("--json"),
     failOnAny: flags.has("--fail-on-any"),
-    paths: argv.filter((a) => !a.startsWith("--")),
+    cycle,
+    bundleDir,
+    paths: argv.filter((a) => !a.startsWith("--") && !consumed.has(a)),
   };
+}
+
+// ---------------------------------------------------------------------
+// Schema validation. Deliberately hand-rolled (no runtime dependency in
+// a CI-only script) but strict: every field the reporter reads is
+// declared here with its expected type, and violations are reported all
+// at once with a JSON-pointer-ish path.
+// ---------------------------------------------------------------------
+
+const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+function checkField(errors, obj, path, key, type, { required = false } = {}) {
+  const v = obj?.[key];
+  const at = `${path}.${key}`;
+  if (v === undefined || v === null) {
+    if (required) errors.push(`${at}: required ${type}, got ${v === undefined ? "undefined" : "null"}`);
+    return;
+  }
+  const actual = Array.isArray(v) ? "array" : typeof v;
+  if (type === "number" && (actual !== "number" || !Number.isFinite(v))) {
+    errors.push(`${at}: expected finite number, got ${actual === "number" ? String(v) : actual}`);
+  } else if (type !== "number" && actual !== type) {
+    errors.push(`${at}: expected ${type}, got ${actual}`);
+  }
+}
+
+/**
+ * Validate a parsed `failure-summary.json` document.
+ * Returns `{ valid, errors }` — exported for unit tests.
+ */
+export function validateFailureSummary(doc, label = "failure-summary.json") {
+  const errors = [];
+  if (!isObj(doc)) return { valid: false, errors: [`${label}: expected a JSON object at the root`] };
+
+  checkField(errors, doc, label, "runCorrelationId", "string", { required: true });
+  checkField(errors, doc, label, "specFile", "string", { required: true });
+  checkField(errors, doc, label, "testTitle", "string", { required: true });
+  checkField(errors, doc, label, "testId", "string");
+  checkField(errors, doc, label, "status", "string");
+  checkField(errors, doc, label, "attempt", "number");
+  checkField(errors, doc, label, "durationMs", "number");
+
+  if (doc.artifacts !== undefined && doc.artifacts !== null) {
+    if (!isObj(doc.artifacts)) {
+      errors.push(`${label}.artifacts: expected object, got ${Array.isArray(doc.artifacts) ? "array" : typeof doc.artifacts}`);
+    } else {
+      const a = `${label}.artifacts`;
+      for (const k of ["trace", "har", "timeline", "console", "websocket", "cycleEvents", "summaryHtml"]) {
+        checkField(errors, doc.artifacts, a, k, "string");
+      }
+      if (doc.artifacts.screenshots !== undefined && doc.artifacts.screenshots !== null) {
+        if (!Array.isArray(doc.artifacts.screenshots)) {
+          errors.push(`${a}.screenshots: expected array of strings`);
+        } else {
+          doc.artifacts.screenshots.forEach((s, i) => {
+            if (typeof s !== "string") errors.push(`${a}.screenshots[${i}]: expected string, got ${typeof s}`);
+          });
+        }
+      }
+    }
+  }
+
+  if (doc.convergence !== undefined && doc.convergence !== null) {
+    if (!isObj(doc.convergence)) {
+      errors.push(`${label}.convergence: expected object or null`);
+    } else {
+      const c = `${label}.convergence`;
+      for (const k of ["expectedRows", "actualRows", "expectedHeaderTotal", "actualHeaderTotal"]) {
+        checkField(errors, doc.convergence, c, k, "number", { required: true });
+      }
+      checkField(errors, doc.convergence, c, "cycle", "number");
+      checkField(errors, doc.convergence, c, "message", "string");
+    }
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
+/**
+ * Validate a parsed `cycle-events.json` document.
+ */
+export function validateCycleEvents(doc, label = "cycle-events.json") {
+  const errors = [];
+  if (!isObj(doc)) return { valid: false, errors: [`${label}: expected a JSON object at the root`] };
+  checkField(errors, doc, label, "runCorrelationId", "string", { required: true });
+  checkField(errors, doc, label, "testId", "string");
+  checkField(errors, doc, label, "convergenceCycle", "number");
+  if (!Array.isArray(doc.cycles)) {
+    errors.push(`${label}.cycles: expected array, got ${doc.cycles === undefined ? "undefined" : typeof doc.cycles}`);
+  } else {
+    doc.cycles.forEach((c, i) => {
+      const at = `${label}.cycles[${i}]`;
+      if (!isObj(c)) {
+        errors.push(`${at}: expected object`);
+        return;
+      }
+      checkField(errors, c, at, "cycle", "number", { required: true });
+      checkField(errors, c, at, "eventCount", "number");
+      if (c.events !== undefined && !Array.isArray(c.events)) errors.push(`${at}.events: expected array`);
+      if (c.kinds !== undefined && !Array.isArray(c.kinds)) errors.push(`${at}.kinds: expected array`);
+    });
+  }
+  return { valid: errors.length === 0, errors };
+}
+
+class SchemaError extends Error {
+  constructor(file, errors) {
+    super(`Invalid ${basename(file)} (${errors.length} problem${errors.length === 1 ? "" : "s"}):\n  - ${errors.join("\n  - ")}`);
+    this.name = "SchemaError";
+    this.file = file;
+    this.errors = errors;
+  }
 }
 
 async function walk(dir, out = []) {
@@ -65,6 +203,27 @@ async function resolveInputs(paths) {
 function pad(s, n) { return String(s).padEnd(n); }
 
 /**
+ * Stable, ordered list of metric divergences. Downstream consumers can
+ * rely on the key names and the array order never changing, even when a
+ * metric happens to match.
+ */
+export function computeDivergences(convergence) {
+  if (!convergence) return [];
+  const mk = (key, label, expected, actual) => ({
+    key,
+    label,
+    expected,
+    actual,
+    delta: actual - expected,
+    diverged: actual !== expected,
+  });
+  return [
+    mk("supplierRows", "supplier rows", convergence.expectedRows, convergence.actualRows),
+    mk("headerTotal", "header total", convergence.expectedHeaderTotal, convergence.actualHeaderTotal),
+  ];
+}
+
+/**
  * Compute expected/actual deltas and pick which metric diverged most.
  * Exported for unit tests: given a `convergence` block, the annotation
  * layer and the JSON output both derive from this so they can never
@@ -72,8 +231,9 @@ function pad(s, n) { return String(s).padEnd(n); }
  */
 export function computeDeltas(convergence) {
   if (!convergence) return null;
-  const rowsDelta = convergence.actualRows - convergence.expectedRows;
-  const headerDelta = convergence.actualHeaderTotal - convergence.expectedHeaderTotal;
+  const divergences = computeDivergences(convergence);
+  const rowsDelta = divergences[0].delta;
+  const headerDelta = divergences[1].delta;
   const rowsAbs = Math.abs(rowsDelta);
   const headerAbs = Math.abs(headerDelta);
   let worstMetric = "none";
@@ -87,19 +247,25 @@ export function computeDeltas(convergence) {
     worstMetric = "headerTotal";
     worstDelta = headerDelta;
   }
-  return { rowsDelta, headerDelta, worstMetric, worstDelta };
+  return { rowsDelta, headerDelta, worstMetric, worstDelta, divergences, topMetric: worstMetric };
 }
 
 /**
  * Build the structured record consumed by `--json`. Kept pure so tests
  * can assert stable output shape without touching the filesystem.
+ *
+ * `options.cycle` overrides auto-detection of the failing cycle.
  */
-export function buildStructuredRecord(summary, jsonPath) {
+export function buildStructuredRecord(summary, jsonPath, options = {}) {
+  const { valid, errors } = validateFailureSummary(summary, relative(process.cwd(), jsonPath));
+  if (!valid) throw new SchemaError(jsonPath, errors);
+
   const dir = dirname(jsonPath);
   const rel = (f) => (f ? relative(process.cwd(), join(dir, f)) : null);
   const a = summary.artifacts ?? {};
   const c = summary.convergence ?? null;
   const deltas = computeDeltas(c);
+  const requestedCycle = options.cycle ?? null;
   return {
     summaryPath: relative(process.cwd(), jsonPath),
     runCorrelationId: summary.runCorrelationId ?? null,
@@ -108,9 +274,13 @@ export function buildStructuredRecord(summary, jsonPath) {
     testId: summary.testId ?? null,
     attempt: summary.attempt ?? null,
     status: summary.status ?? "unknown",
-    failingCycle: c?.cycle ?? null,
+    failingCycle: requestedCycle ?? c?.cycle ?? null,
+    cycleSource: requestedCycle !== null ? "cli" : c?.cycle != null ? "auto" : "none",
+    requestedCycle,
     convergence: c,
     deltas,
+    divergences: deltas?.divergences ?? [],
+    topMetric: deltas?.worstMetric ?? "none",
     artifacts: {
       trace: rel(a.trace),
       har: rel(a.har),
@@ -124,7 +294,17 @@ export function buildStructuredRecord(summary, jsonPath) {
   };
 }
 
-function printSummary(record, summary, useGithub) {
+/**
+ * Extract a single cycle's events out of a validated cycle-events doc.
+ */
+export function selectCycle(cycleDoc, cycle) {
+  const { valid, errors } = validateCycleEvents(cycleDoc);
+  if (!valid) throw new SchemaError("cycle-events.json", errors);
+  const found = cycleDoc.cycles.find((c) => c.cycle === cycle);
+  return found ?? null;
+}
+
+function printSummary(record, useGithub) {
   const a = record.artifacts;
   const c = record.convergence;
   const d = record.deltas;
@@ -136,11 +316,12 @@ function printSummary(record, summary, useGithub) {
   console.log(`  run:     ${record.runCorrelationId}  attempt=${record.attempt}  status=${record.status}`);
   if (c && d) {
     const sign = (n) => (n >= 0 ? `+${n}` : String(n));
-    console.log(`  cycle:   ${c.cycle ?? "—"}   message: ${c.message || "—"}`);
+    console.log(`  cycle:   ${record.failingCycle ?? "—"} (${record.cycleSource})   message: ${c.message || "—"}`);
     console.log(`  worst:   ${d.worstMetric} (${sign(d.worstDelta)})`);
     console.log(`  ${pad("metric", 22)} ${pad("expected", 10)} ${pad("actual", 10)} delta`);
-    console.log(`  ${pad("supplier rows", 22)} ${pad(c.expectedRows, 10)} ${pad(c.actualRows, 10)} ${sign(d.rowsDelta)}`);
-    console.log(`  ${pad("header total", 22)} ${pad(c.expectedHeaderTotal, 10)} ${pad(c.actualHeaderTotal, 10)} ${sign(d.headerDelta)}`);
+    for (const m of d.divergences) {
+      console.log(`  ${pad(m.label, 22)} ${pad(m.expected, 10)} ${pad(m.actual, 10)} ${sign(m.delta)}`);
+    }
   } else {
     console.log("  (no convergence metrics captured for this failure)");
   }
@@ -157,49 +338,99 @@ function printSummary(record, summary, useGithub) {
     for (const s of a.screenshots) console.log(`      - ${s}`);
   }
 
-  if (useGithub) {
-    const specFile = record.specFile || "";
-    const title = record.testTitle || "test";
-    if (c && d) {
-      const sign = (n) => (n >= 0 ? `+${n}` : String(n));
-      const msg =
-        `${title} — convergence failed (cycle=${c.cycle ?? "n/a"}): ` +
-        `rows expected=${c.expectedRows} actual=${c.actualRows} delta=${sign(d.rowsDelta)}, ` +
-        `header expected=${c.expectedHeaderTotal} actual=${c.actualHeaderTotal} delta=${sign(d.headerDelta)} ` +
-        `[worst=${d.worstMetric} ${sign(d.worstDelta)}]`;
-      console.log(`::error file=${specFile},title=E2E convergence failure::${msg}`);
-    } else {
-      console.log(`::error file=${specFile},title=E2E failure::${title} (status=${record.status})`);
-    }
-  }
+  if (useGithub) printSummaryAnnotationsOnly(record);
 }
 
-async function loadRecord(f) {
+async function loadRecord(f, options) {
   const body = await readFile(f, "utf8");
-  const summary = JSON.parse(body);
-  return { summary, record: buildStructuredRecord(summary, f) };
+  let summary;
+  try { summary = JSON.parse(body); }
+  catch (e) { throw new SchemaError(f, [`not valid JSON: ${e.message}`]); }
+  return { summary, record: buildStructuredRecord(summary, f, options) };
+}
+
+/**
+ * Write a per-cycle filtered bundle next to (or into) `bundleDir`:
+ * the same artifact set summary.html's cycle selector exposes —
+ * filtered console/WS/REST lines, the cycle's events JSON, plus the
+ * HAR and timeline for the run. CI zips this directory as one artifact.
+ */
+async function writeCycleBundle(record, bundleDir, cycle) {
+  if (cycle === null || cycle === undefined) return null;
+  const dir = dirname(join(process.cwd(), record.summaryPath));
+  const target = join(bundleDir, `cycle-${cycle}__${(record.testId || "test").slice(0, 24)}`);
+  await mkdir(target, { recursive: true });
+
+  const written = [];
+  const copyIfExists = async (relPath, name) => {
+    if (!relPath) return;
+    const body = await readFile(relPath).catch(() => null);
+    if (body === null) return;
+    await writeFile(join(target, name), body);
+    written.push(name);
+  };
+
+  // Filtered text logs — keep only lines tagged with this cycle.
+  const filterLines = async (relPath, name) => {
+    if (!relPath) return;
+    const body = await readFile(relPath, "utf8").catch(() => null);
+    if (body === null) return;
+    const tag = `CYCLE=${cycle}`;
+    const lines = body.split("\n").filter((l) => l.includes(tag));
+    await writeFile(join(target, name), lines.join("\n") + "\n");
+    written.push(name);
+  };
+
+  await filterLines(record.artifacts.console, `console.cycle-${cycle}.log`);
+  await filterLines(record.artifacts.websocket, `websocket.cycle-${cycle}.log`);
+  await filterLines(record.artifacts.timeline, `timeline.cycle-${cycle}.txt`);
+  await copyIfExists(record.artifacts.har, "network.har");
+  await copyIfExists(record.artifacts.summaryHtml, "summary.html");
+
+  // Cycle-events, narrowed to the selected cycle (schema-validated).
+  if (record.artifacts.cycleEvents) {
+    const raw = await readFile(record.artifacts.cycleEvents, "utf8").catch(() => null);
+    if (raw !== null) {
+      let doc;
+      try { doc = JSON.parse(raw); }
+      catch (e) { throw new SchemaError(record.artifacts.cycleEvents, [`not valid JSON: ${e.message}`]); }
+      const selected = selectCycle(doc, cycle);
+      await writeFile(
+        join(target, `cycle-events.cycle-${cycle}.json`),
+        JSON.stringify({ runCorrelationId: doc.runCorrelationId, testId: doc.testId, cycle, found: Boolean(selected), events: selected?.events ?? [] }, null, 2),
+      );
+      written.push(`cycle-events.cycle-${cycle}.json`);
+    }
+  }
+
+  await writeFile(
+    join(target, "bundle-manifest.json"),
+    JSON.stringify({ cycle, source: record.summaryPath, runCorrelationId: record.runCorrelationId, testTitle: record.testTitle, files: written }, null, 2),
+  );
+  void dir;
+  return relative(process.cwd(), target);
 }
 
 async function main() {
-  const { useGithub, jsonMode, failOnAny, paths } = parseArgs(process.argv.slice(2));
+  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, paths } = parseArgs(process.argv.slice(2));
   const files = await resolveInputs(paths);
 
   if (jsonMode) {
     const records = [];
     for (const f of files) {
-      try { records.push((await loadRecord(f)).record); }
-      catch (e) { records.push({ summaryPath: relative(process.cwd(), f), error: e.message }); }
+      try {
+        const { record } = await loadRecord(f, { cycle });
+        if (bundleDir) record.cycleBundle = await writeCycleBundle(record, bundleDir, record.failingCycle);
+        records.push(record);
+      } catch (e) {
+        records.push({ summaryPath: relative(process.cwd(), f), error: e.message, schemaErrors: e.errors ?? null });
+      }
     }
     // JSON always goes first on stdout so `jq` consumers don't have to
     // strip trailing GitHub annotations.
     process.stdout.write(JSON.stringify({ count: records.length, records }, null, 2) + "\n");
     if (useGithub) {
-      for (const f of files) {
-        try {
-          const { summary, record } = await loadRecord(f);
-          printSummaryAnnotationsOnly(record, summary);
-        } catch { /* noop */ }
-      }
+      for (const r of records) if (!r.error) printSummaryAnnotationsOnly(r);
     }
     if (failOnAny && files.length > 0) process.exit(1);
     return;
@@ -210,15 +441,22 @@ async function main() {
     return;
   }
   console.log(`Found ${files.length} failure summary file(s).`);
+  let schemaFailures = 0;
   for (const f of files) {
     try {
-      const { summary, record } = await loadRecord(f);
-      printSummary(record, summary, useGithub);
+      const { record } = await loadRecord(f, { cycle });
+      if (bundleDir) {
+        const bundle = await writeCycleBundle(record, bundleDir, record.failingCycle);
+        if (bundle) console.log(`  cycle bundle → ${bundle}`);
+      }
+      printSummary(record, useGithub);
     } catch (e) {
+      schemaFailures++;
       console.error(`Could not read ${f}: ${e.message}`);
+      if (useGithub) console.log(`::error file=${relative(process.cwd(), f)},title=Malformed artifact::${e.message.split("\n")[0]}`);
     }
   }
-  if (failOnAny && files.length > 0) process.exit(1);
+  if (failOnAny && (files.length > 0 || schemaFailures > 0)) process.exit(1);
 }
 
 function printSummaryAnnotationsOnly(record) {
@@ -228,11 +466,12 @@ function printSummaryAnnotationsOnly(record) {
   const title = record.testTitle || "test";
   if (c && d) {
     const sign = (n) => (n >= 0 ? `+${n}` : String(n));
+    const metrics = d.divergences
+      .map((m) => `${m.key} expected=${m.expected} actual=${m.actual} delta=${sign(m.delta)}`)
+      .join(", ");
     const msg =
-      `${title} — convergence failed (cycle=${c.cycle ?? "n/a"}): ` +
-      `rows expected=${c.expectedRows} actual=${c.actualRows} delta=${sign(d.rowsDelta)}, ` +
-      `header expected=${c.expectedHeaderTotal} actual=${c.actualHeaderTotal} delta=${sign(d.headerDelta)} ` +
-      `[worst=${d.worstMetric} ${sign(d.worstDelta)}]`;
+      `${title} — convergence failed (cycle=${record.failingCycle ?? "n/a"}): ` +
+      `${metrics} [top=${d.worstMetric} ${sign(d.worstDelta)}]`;
     console.log(`::error file=${specFile},title=E2E convergence failure::${msg}`);
   } else {
     console.log(`::error file=${specFile},title=E2E failure::${title} (status=${record.status})`);

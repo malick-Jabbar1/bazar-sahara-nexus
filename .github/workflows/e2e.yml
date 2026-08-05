@@ -236,8 +236,25 @@ jobs:
       - name: Annotate convergence failures
         if: failure()
         run: |
-          node scripts/print-failure-summary.mjs --json > failure-summaries.json || true
+          node scripts/print-failure-summary.mjs --json --bundle-dir cycle-bundles > failure-summaries.json || true
           node scripts/print-failure-summary.mjs --github || true
+
+      # Per-cycle filtered artifacts (the same set summary.html's cycle
+      # selector exposes): cycle-tagged console/WS/timeline lines, the
+      # cycle's events JSON, network.har and summary.html. Uploaded as a
+      # standalone zip so the failing cycle can be triaged without
+      # downloading the full artifact set.
+      - name: Upload per-cycle filtered bundle
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cycle-bundle__${{ github.job }}__attempt-${{ github.run_attempt }}__run-${{ github.run_number }}
+          path: |
+            cycle-bundles/**
+            failure-summaries.json
+          if-no-files-found: ignore
+          retention-days: 30
+
 
 
 

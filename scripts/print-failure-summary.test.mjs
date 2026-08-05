@@ -6,6 +6,10 @@ import {
   parseArgs,
   computeDeltas,
   buildStructuredRecord,
+  computeDivergences,
+  validateFailureSummary,
+  validateCycleEvents,
+  selectCycle,
 } from "./print-failure-summary.mjs";
 
 function fixtureSummary(overrides = {}) {
@@ -126,5 +130,141 @@ describe("buildStructuredRecord", () => {
     expect(rec.failingCycle).toBeNull();
     expect(rec.artifacts.trace).toBeNull();
     expect(rec.artifacts.screenshots).toEqual([]);
+  });
+});
+
+describe("parseArgs --cycle / --bundle-dir", () => {
+  it("parses --cycle as a number and keeps it out of paths", () => {
+    const r = parseArgs(["--cycle", "3", "a.json"]);
+    expect(r.cycle).toBe(3);
+    expect(r.paths).toEqual(["a.json"]);
+  });
+
+  it("supports --cycle=N and --bundle-dir=DIR inline form", () => {
+    const r = parseArgs(["--cycle=7", "--bundle-dir=out/bundles"]);
+    expect(r.cycle).toBe(7);
+    expect(r.bundleDir).toBe("out/bundles");
+    expect(r.paths).toEqual([]);
+  });
+
+  it("throws on a non-numeric cycle", () => {
+    expect(() => parseArgs(["--cycle", "abc"])).toThrow(/--cycle expects a number/);
+  });
+
+  it("defaults cycle and bundleDir to null", () => {
+    const r = parseArgs([]);
+    expect(r.cycle).toBeNull();
+    expect(r.bundleDir).toBeNull();
+  });
+});
+
+describe("validateFailureSummary", () => {
+  it("accepts the fixture", () => {
+    expect(validateFailureSummary(fixtureSummary()).valid).toBe(true);
+  });
+
+  it("rejects a non-object root", () => {
+    const r = validateFailureSummary(null);
+    expect(r.valid).toBe(false);
+    expect(r.errors[0]).toMatch(/expected a JSON object/);
+  });
+
+  it("reports missing required fields", () => {
+    const s = fixtureSummary();
+    delete s.runCorrelationId;
+    delete s.specFile;
+    const r = validateFailureSummary(s);
+    expect(r.valid).toBe(false);
+    expect(r.errors.join("\n")).toMatch(/runCorrelationId/);
+    expect(r.errors.join("\n")).toMatch(/specFile/);
+  });
+
+  it("reports malformed convergence metrics", () => {
+    const r = validateFailureSummary(
+      fixtureSummary({ convergence: { expectedRows: "12", actualRows: 10, expectedHeaderTotal: 12 } }),
+    );
+    expect(r.valid).toBe(false);
+    expect(r.errors.join("\n")).toMatch(/expectedRows: expected finite number, got string/);
+    expect(r.errors.join("\n")).toMatch(/actualHeaderTotal: required number/);
+  });
+
+  it("reports malformed artifacts", () => {
+    const r = validateFailureSummary(fixtureSummary({ artifacts: { trace: 5, screenshots: [1] } }));
+    expect(r.valid).toBe(false);
+    expect(r.errors.join("\n")).toMatch(/artifacts.trace: expected string/);
+    expect(r.errors.join("\n")).toMatch(/screenshots\[0\]/);
+  });
+});
+
+describe("validateCycleEvents", () => {
+  const doc = {
+    runCorrelationId: "run-fixed-abc",
+    testId: "t1",
+    convergenceCycle: 3,
+    cycles: [{ cycle: 3, eventCount: 2, kinds: ["WS-OPEN"], events: ["a", "b"] }],
+  };
+
+  it("accepts a well-formed document", () => {
+    expect(validateCycleEvents(doc).valid).toBe(true);
+  });
+
+  it("rejects a missing cycles array", () => {
+    const r = validateCycleEvents({ runCorrelationId: "x" });
+    expect(r.valid).toBe(false);
+    expect(r.errors.join()).toMatch(/cycles: expected array/);
+  });
+
+  it("rejects a cycle entry without a numeric cycle", () => {
+    const r = validateCycleEvents({ runCorrelationId: "x", cycles: [{ eventCount: 1 }] });
+    expect(r.valid).toBe(false);
+    expect(r.errors.join()).toMatch(/cycles\[0\].cycle: required number/);
+  });
+
+  it("selectCycle returns the matching cycle or null", () => {
+    expect(selectCycle(doc, 3).eventCount).toBe(2);
+    expect(selectCycle(doc, 99)).toBeNull();
+  });
+
+  it("selectCycle throws on a malformed doc", () => {
+    expect(() => selectCycle({ cycles: "nope" }, 1)).toThrow(/Invalid cycle-events\.json/);
+  });
+});
+
+describe("computeDivergences", () => {
+  it("returns a stable ordered metric list", () => {
+    const d = computeDivergences({
+      expectedRows: 12, actualRows: 10,
+      expectedHeaderTotal: 12, actualHeaderTotal: 12,
+    });
+    expect(d.map((m) => m.key)).toEqual(["supplierRows", "headerTotal"]);
+    expect(d[0]).toMatchObject({ expected: 12, actual: 10, delta: -2, diverged: true });
+    expect(d[1]).toMatchObject({ delta: 0, diverged: false });
+  });
+
+  it("returns an empty list without convergence data", () => {
+    expect(computeDivergences(null)).toEqual([]);
+  });
+});
+
+describe("buildStructuredRecord validation + cycle override", () => {
+  it("throws a schema error for a malformed summary", () => {
+    expect(() => buildStructuredRecord({ foo: 1 }, "/tmp/failure-summary.json")).toThrow(
+      /Invalid failure-summary\.json/,
+    );
+  });
+
+  it("uses the auto-detected cycle by default", () => {
+    const rec = buildStructuredRecord(fixtureSummary(), "/tmp/failure-summary.json");
+    expect(rec.failingCycle).toBe(3);
+    expect(rec.cycleSource).toBe("auto");
+    expect(rec.topMetric).toBe("supplierRows");
+    expect(rec.divergences).toHaveLength(2);
+  });
+
+  it("honours an explicit --cycle override", () => {
+    const rec = buildStructuredRecord(fixtureSummary(), "/tmp/failure-summary.json", { cycle: 9 });
+    expect(rec.failingCycle).toBe(9);
+    expect(rec.requestedCycle).toBe(9);
+    expect(rec.cycleSource).toBe("cli");
   });
 });
