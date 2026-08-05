@@ -78,6 +78,60 @@ export function parseArgs(argv) {
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
+/**
+ * Current schema version emitted by the captureArtifacts fixture.
+ * Artifacts written before versioning existed have no `schemaVersion`
+ * field and are treated as version 1 (legacy, relaxed requirements).
+ */
+export const CURRENT_SCHEMA_VERSION = 2;
+
+/**
+ * Required fields per schema version. Version N inherits everything
+ * from the versions below it, so older artifacts keep validating while
+ * newer ones are held to the stricter contract.
+ */
+const SCHEMA_REQUIREMENTS = {
+  "failure-summary": {
+    1: [["runCorrelationId", "string"], ["specFile", "string"], ["testTitle", "string"]],
+    2: [["schemaVersion", "number"], ["testId", "string"], ["status", "string"], ["attempt", "number"]],
+  },
+  "cycle-events": {
+    1: [["runCorrelationId", "string"]],
+    2: [["schemaVersion", "number"], ["testId", "string"], ["testTitle", "string"]],
+  },
+};
+
+/**
+ * Resolve the declared schema version of a document.
+ * Missing → 1 (legacy). Newer-than-known → clamped to current, with a
+ * warning, so a future producer never hard-fails an older printer.
+ */
+export function resolveSchemaVersion(doc, kind) {
+  const warnings = [];
+  const raw = doc?.schemaVersion;
+  if (raw === undefined || raw === null) {
+    warnings.push(`${kind}: no schemaVersion field — treating as legacy v1`);
+    return { version: 1, declared: null, warnings };
+  }
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) {
+    return { version: 1, declared: raw, warnings, invalid: true };
+  }
+  if (raw > CURRENT_SCHEMA_VERSION) {
+    warnings.push(
+      `${kind}: schemaVersion ${raw} is newer than this printer supports (${CURRENT_SCHEMA_VERSION}) — validating against v${CURRENT_SCHEMA_VERSION}`,
+    );
+    return { version: CURRENT_SCHEMA_VERSION, declared: raw, warnings };
+  }
+  return { version: raw, declared: raw, warnings };
+}
+
+function requiredForVersion(kind, version) {
+  const table = SCHEMA_REQUIREMENTS[kind];
+  const out = [];
+  for (let v = 1; v <= version; v++) out.push(...(table[v] ?? []));
+  return out;
+}
+
 function checkField(errors, obj, path, key, type, { required = false } = {}) {
   const v = obj?.[key];
   const at = `${path}.${key}`;
@@ -101,13 +155,15 @@ export function validateFailureSummary(doc, label = "failure-summary.json") {
   const errors = [];
   if (!isObj(doc)) return { valid: false, errors: [`${label}: expected a JSON object at the root`] };
 
-  checkField(errors, doc, label, "runCorrelationId", "string", { required: true });
-  checkField(errors, doc, label, "specFile", "string", { required: true });
-  checkField(errors, doc, label, "testTitle", "string", { required: true });
-  checkField(errors, doc, label, "testId", "string");
-  checkField(errors, doc, label, "status", "string");
-  checkField(errors, doc, label, "attempt", "number");
-  checkField(errors, doc, label, "durationMs", "number");
+  const { version, declared, warnings, invalid } = resolveSchemaVersion(doc, label);
+  if (invalid) errors.push(`${label}.schemaVersion: expected positive integer, got ${JSON.stringify(declared)}`);
+  const required = new Set(requiredForVersion("failure-summary", version).map(([k]) => k));
+  for (const [key, type] of requiredForVersion("failure-summary", version)) {
+    checkField(errors, doc, label, key, type, { required: true });
+  }
+  for (const [key, type] of [["testId", "string"], ["status", "string"], ["attempt", "number"], ["durationMs", "number"], ["project", "string"]]) {
+    if (!required.has(key)) checkField(errors, doc, label, key, type);
+  }
 
   if (doc.artifacts !== undefined && doc.artifacts !== null) {
     if (!isObj(doc.artifacts)) {
@@ -142,7 +198,7 @@ export function validateFailureSummary(doc, label = "failure-summary.json") {
     }
   }
 
-  return { valid: errors.length === 0, errors };
+  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings };
 }
 
 /**
@@ -151,8 +207,15 @@ export function validateFailureSummary(doc, label = "failure-summary.json") {
 export function validateCycleEvents(doc, label = "cycle-events.json") {
   const errors = [];
   if (!isObj(doc)) return { valid: false, errors: [`${label}: expected a JSON object at the root`] };
-  checkField(errors, doc, label, "runCorrelationId", "string", { required: true });
-  checkField(errors, doc, label, "testId", "string");
+  const { version, declared, warnings, invalid } = resolveSchemaVersion(doc, label);
+  if (invalid) errors.push(`${label}.schemaVersion: expected positive integer, got ${JSON.stringify(declared)}`);
+  const required = new Set(requiredForVersion("cycle-events", version).map(([k]) => k));
+  for (const [key, type] of requiredForVersion("cycle-events", version)) {
+    checkField(errors, doc, label, key, type, { required: true });
+  }
+  for (const [key, type] of [["testId", "string"], ["testTitle", "string"]]) {
+    if (!required.has(key)) checkField(errors, doc, label, key, type);
+  }
   checkField(errors, doc, label, "convergenceCycle", "number");
   if (!Array.isArray(doc.cycles)) {
     errors.push(`${label}.cycles: expected array, got ${doc.cycles === undefined ? "undefined" : typeof doc.cycles}`);
@@ -169,7 +232,7 @@ export function validateCycleEvents(doc, label = "cycle-events.json") {
       if (c.kinds !== undefined && !Array.isArray(c.kinds)) errors.push(`${at}.kinds: expected array`);
     });
   }
-  return { valid: errors.length === 0, errors };
+  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings };
 }
 
 class SchemaError extends Error {
