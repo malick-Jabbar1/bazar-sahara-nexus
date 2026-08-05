@@ -10,6 +10,11 @@ import {
   validateFailureSummary,
   validateCycleEvents,
   selectCycle,
+  resolveSchemaVersion,
+  buildDivergencesCsv,
+  validateArtifactPair,
+  CSV_COLUMNS,
+  CURRENT_SCHEMA_VERSION,
 } from "./print-failure-summary.mjs";
 
 function fixtureSummary(overrides = {}) {
@@ -266,5 +271,144 @@ describe("buildStructuredRecord validation + cycle override", () => {
     expect(rec.failingCycle).toBe(9);
     expect(rec.requestedCycle).toBe(9);
     expect(rec.cycleSource).toBe("cli");
+  });
+});
+
+
+describe("schemaVersion handling", () => {
+  it("treats a missing schemaVersion as legacy v1 with a warning", () => {
+    const res = validateFailureSummary(fixtureSummary());
+    expect(res.valid).toBe(true);
+    expect(res.version).toBe(1);
+    expect(res.warnings.join(" ")).toMatch(/legacy v1/);
+  });
+
+  it("enforces the stricter v2 requirements when declared", () => {
+    const res = validateFailureSummary({
+      schemaVersion: 2,
+      runCorrelationId: "r",
+      specFile: "a.spec.ts",
+      testTitle: "t",
+    });
+    expect(res.valid).toBe(false);
+    expect(res.errors.join("\n")).toMatch(/testId: required string/);
+    expect(res.errors.join("\n")).toMatch(/attempt: required number/);
+  });
+
+  it("accepts a complete v2 document", () => {
+    const res = validateFailureSummary({
+      ...fixtureSummary(),
+      schemaVersion: 2,
+      testId: "t1",
+      status: "failed",
+      attempt: 1,
+    });
+    expect(res.errors).toEqual([]);
+    expect(res.version).toBe(2);
+  });
+
+  it("clamps future versions to the current one and warns", () => {
+    const r = resolveSchemaVersion({ schemaVersion: 99 }, "failure-summary.json");
+    expect(r.version).toBe(CURRENT_SCHEMA_VERSION);
+    expect(r.warnings.join(" ")).toMatch(/newer than this printer supports/);
+  });
+
+  it("flags a non-integer schemaVersion", () => {
+    const res = validateCycleEvents({ schemaVersion: "2", runCorrelationId: "r", cycles: [] });
+    expect(res.valid).toBe(false);
+    expect(res.errors.join("\n")).toMatch(/schemaVersion: expected positive integer/);
+  });
+
+  it("still validates legacy cycle-events documents", () => {
+    const res = validateCycleEvents({ runCorrelationId: "r", cycles: [{ cycle: 1, eventCount: 0 }] });
+    expect(res.valid).toBe(true);
+    expect(res.version).toBe(1);
+  });
+});
+
+describe("--csv divergences export", () => {
+  it("emits a stable header and one row per metric", () => {
+    const rec = buildStructuredRecord(fixtureSummary(), "/tmp/failure-summary.json");
+    const csv = buildDivergencesCsv([rec]);
+    const lines = csv.trim().split("\n");
+    expect(lines[0]).toBe(CSV_COLUMNS.join(","));
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toContain("supplierRows");
+    expect(lines[2]).toContain("headerTotal");
+  });
+
+  it("quotes cells containing commas or quotes", () => {
+    const rec = buildStructuredRecord(
+      fixtureSummary({ testTitle: 'chaos, "reconnect"' }),
+      "/tmp/failure-summary.json",
+    );
+    const csv = buildDivergencesCsv([rec]);
+    expect(csv).toContain('"chaos, ""reconnect"""');
+  });
+
+  it("produces only a header when there are no records", () => {
+    expect(buildDivergencesCsv([]).trim()).toBe(CSV_COLUMNS.join(","));
+  });
+});
+
+describe("--validate-only / validateArtifactPair", () => {
+  function writePair(summary, cycles) {
+    const dir = mkdtempSync(join(tmpdir(), "validate-"));
+    writeFileSync(join(dir, "failure-summary.json"), JSON.stringify(summary));
+    if (cycles !== undefined) writeFileSync(join(dir, "cycle-events.json"), JSON.stringify(cycles));
+    return dir;
+  }
+
+  it("reports both files as valid", async () => {
+    const dir = writePair(
+      { ...fixtureSummary(), schemaVersion: 2, testId: "t1", status: "failed", attempt: 0 },
+      { schemaVersion: 2, runCorrelationId: "r", testId: "t1", testTitle: "t", cycles: [] },
+    );
+    const res = await validateArtifactPair(join(dir, "failure-summary.json"));
+    expect(res).toHaveLength(2);
+    expect(res.every((r) => r.valid)).toBe(true);
+  });
+
+  it("reports malformed JSON with a readable error", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "validate-"));
+    writeFileSync(join(dir, "failure-summary.json"), "{ not json");
+    const [res] = await validateArtifactPair(join(dir, "failure-summary.json"));
+    expect(res.valid).toBe(false);
+    expect(res.errors[0]).toMatch(/not valid JSON/);
+  });
+
+  it("does not require a sibling cycle-events.json", async () => {
+    const dir = writePair(fixtureSummary());
+    const res = await validateArtifactPair(join(dir, "failure-summary.json"));
+    expect(res).toHaveLength(1);
+    expect(res[0].valid).toBe(true);
+  });
+
+  it("surfaces missing v2 fields in cycle-events.json", async () => {
+    const dir = writePair(fixtureSummary(), { schemaVersion: 2, runCorrelationId: "r", cycles: [] });
+    const res = await validateArtifactPair(join(dir, "failure-summary.json"));
+    const ce = res.find((r) => r.file.endsWith("cycle-events.json"));
+    expect(ce.valid).toBe(false);
+    expect(ce.errors.join("\n")).toMatch(/testTitle: required string/);
+  });
+});
+
+describe("parseArgs new flags", () => {
+  it("parses --validate-only and bare --csv", () => {
+    const a = parseArgs(["--validate-only", "--csv"]);
+    expect(a.validateOnly).toBe(true);
+    expect(a.csv).toBe("-");
+  });
+
+  it("parses --csv=<path> and --csv <path>", () => {
+    expect(parseArgs(["--csv=out.csv"]).csv).toBe("out.csv");
+    expect(parseArgs(["--csv", "out.csv"]).csv).toBe("out.csv");
+    expect(parseArgs(["--csv", "out.csv"]).paths).toEqual([]);
+  });
+
+  it("defaults both flags off", () => {
+    const a = parseArgs([]);
+    expect(a.validateOnly).toBe(false);
+    expect(a.csv).toBeNull();
   });
 });

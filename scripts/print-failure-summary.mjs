@@ -13,6 +13,8 @@
  *   node scripts/print-failure-summary.mjs --json --fail-on-any   # non-zero exit on failures
  *   node scripts/print-failure-summary.mjs --cycle 3              # target an explicit cycle
  *   node scripts/print-failure-summary.mjs --bundle-dir out/      # write per-cycle bundles
+ *   node scripts/print-failure-summary.mjs --validate-only        # schema gate, non-zero on error
+ *   node scripts/print-failure-summary.mjs --csv divergences.csv  # CSV of divergences
  *
  * `--json` prints a JSON document (never mixed with the human-readable
  * table) so CI steps can `jq` the failing cycle, deltas, and artifact
@@ -35,7 +37,6 @@ import { dirname, join, relative, resolve, basename } from "node:path";
  * option parser without spawning a subprocess.
  */
 export function parseArgs(argv) {
-  const flags = new Set(argv.filter((a) => a.startsWith("--")));
   const valueOf = (name) => {
     const inline = argv.find((a) => a.startsWith(`${name}=`));
     if (inline) return inline.slice(name.length + 1);
@@ -49,17 +50,21 @@ export function parseArgs(argv) {
     throw new Error(`--cycle expects a number, received "${rawCycle}"`);
   }
   const bundleDir = valueOf("--bundle-dir") ?? null;
+  const hasFlag = (name) => argv.some((a) => a === name || a.startsWith(`${name}=`));
+  const csvArg = hasFlag("--csv") ? (valueOf("--csv") ?? "-") : null;
   const consumed = new Set();
-  for (const name of ["--cycle", "--bundle-dir"]) {
+  for (const name of ["--cycle", "--bundle-dir", "--csv"]) {
     const i = argv.indexOf(name);
     if (i !== -1 && argv[i + 1] && !argv[i + 1].startsWith("--")) consumed.add(argv[i + 1]);
   }
   return {
-    useGithub: flags.has("--github") || process.env.GITHUB_ACTIONS === "true",
-    jsonMode: flags.has("--json"),
-    failOnAny: flags.has("--fail-on-any"),
+    useGithub: hasFlag("--github") || process.env.GITHUB_ACTIONS === "true",
+    jsonMode: hasFlag("--json"),
+    failOnAny: hasFlag("--fail-on-any"),
     cycle,
     bundleDir,
+    csv: csvArg,
+    validateOnly: hasFlag("--validate-only"),
     paths: argv.filter((a) => !a.startsWith("--") && !consumed.has(a)),
   };
 }
@@ -72,6 +77,60 @@ export function parseArgs(argv) {
 // ---------------------------------------------------------------------
 
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * Current schema version emitted by the captureArtifacts fixture.
+ * Artifacts written before versioning existed have no `schemaVersion`
+ * field and are treated as version 1 (legacy, relaxed requirements).
+ */
+export const CURRENT_SCHEMA_VERSION = 2;
+
+/**
+ * Required fields per schema version. Version N inherits everything
+ * from the versions below it, so older artifacts keep validating while
+ * newer ones are held to the stricter contract.
+ */
+const SCHEMA_REQUIREMENTS = {
+  "failure-summary": {
+    1: [["runCorrelationId", "string"], ["specFile", "string"], ["testTitle", "string"]],
+    2: [["schemaVersion", "number"], ["testId", "string"], ["status", "string"], ["attempt", "number"]],
+  },
+  "cycle-events": {
+    1: [["runCorrelationId", "string"]],
+    2: [["schemaVersion", "number"], ["testId", "string"], ["testTitle", "string"]],
+  },
+};
+
+/**
+ * Resolve the declared schema version of a document.
+ * Missing → 1 (legacy). Newer-than-known → clamped to current, with a
+ * warning, so a future producer never hard-fails an older printer.
+ */
+export function resolveSchemaVersion(doc, kind) {
+  const warnings = [];
+  const raw = doc?.schemaVersion;
+  if (raw === undefined || raw === null) {
+    warnings.push(`${kind}: no schemaVersion field — treating as legacy v1`);
+    return { version: 1, declared: null, warnings };
+  }
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) {
+    return { version: 1, declared: raw, warnings, invalid: true };
+  }
+  if (raw > CURRENT_SCHEMA_VERSION) {
+    warnings.push(
+      `${kind}: schemaVersion ${raw} is newer than this printer supports (${CURRENT_SCHEMA_VERSION}) — validating against v${CURRENT_SCHEMA_VERSION}`,
+    );
+    return { version: CURRENT_SCHEMA_VERSION, declared: raw, warnings };
+  }
+  return { version: raw, declared: raw, warnings };
+}
+
+function requiredForVersion(kind, version) {
+  const table = SCHEMA_REQUIREMENTS[kind];
+  const out = [];
+  for (let v = 1; v <= version; v++) out.push(...(table[v] ?? []));
+  return out;
+}
 
 function checkField(errors, obj, path, key, type, { required = false } = {}) {
   const v = obj?.[key];
@@ -96,13 +155,15 @@ export function validateFailureSummary(doc, label = "failure-summary.json") {
   const errors = [];
   if (!isObj(doc)) return { valid: false, errors: [`${label}: expected a JSON object at the root`] };
 
-  checkField(errors, doc, label, "runCorrelationId", "string", { required: true });
-  checkField(errors, doc, label, "specFile", "string", { required: true });
-  checkField(errors, doc, label, "testTitle", "string", { required: true });
-  checkField(errors, doc, label, "testId", "string");
-  checkField(errors, doc, label, "status", "string");
-  checkField(errors, doc, label, "attempt", "number");
-  checkField(errors, doc, label, "durationMs", "number");
+  const { version, declared, warnings, invalid } = resolveSchemaVersion(doc, label);
+  if (invalid) errors.push(`${label}.schemaVersion: expected positive integer, got ${JSON.stringify(declared)}`);
+  const required = new Set(requiredForVersion("failure-summary", version).map(([k]) => k));
+  for (const [key, type] of requiredForVersion("failure-summary", version)) {
+    checkField(errors, doc, label, key, type, { required: true });
+  }
+  for (const [key, type] of [["testId", "string"], ["status", "string"], ["attempt", "number"], ["durationMs", "number"], ["project", "string"]]) {
+    if (!required.has(key)) checkField(errors, doc, label, key, type);
+  }
 
   if (doc.artifacts !== undefined && doc.artifacts !== null) {
     if (!isObj(doc.artifacts)) {
@@ -137,7 +198,7 @@ export function validateFailureSummary(doc, label = "failure-summary.json") {
     }
   }
 
-  return { valid: errors.length === 0, errors };
+  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings };
 }
 
 /**
@@ -146,8 +207,15 @@ export function validateFailureSummary(doc, label = "failure-summary.json") {
 export function validateCycleEvents(doc, label = "cycle-events.json") {
   const errors = [];
   if (!isObj(doc)) return { valid: false, errors: [`${label}: expected a JSON object at the root`] };
-  checkField(errors, doc, label, "runCorrelationId", "string", { required: true });
-  checkField(errors, doc, label, "testId", "string");
+  const { version, declared, warnings, invalid } = resolveSchemaVersion(doc, label);
+  if (invalid) errors.push(`${label}.schemaVersion: expected positive integer, got ${JSON.stringify(declared)}`);
+  const required = new Set(requiredForVersion("cycle-events", version).map(([k]) => k));
+  for (const [key, type] of requiredForVersion("cycle-events", version)) {
+    checkField(errors, doc, label, key, type, { required: true });
+  }
+  for (const [key, type] of [["testId", "string"], ["testTitle", "string"]]) {
+    if (!required.has(key)) checkField(errors, doc, label, key, type);
+  }
   checkField(errors, doc, label, "convergenceCycle", "number");
   if (!Array.isArray(doc.cycles)) {
     errors.push(`${label}.cycles: expected array, got ${doc.cycles === undefined ? "undefined" : typeof doc.cycles}`);
@@ -164,7 +232,7 @@ export function validateCycleEvents(doc, label = "cycle-events.json") {
       if (c.kinds !== undefined && !Array.isArray(c.kinds)) errors.push(`${at}.kinds: expected array`);
     });
   }
-  return { valid: errors.length === 0, errors };
+  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings };
 }
 
 class SchemaError extends Error {
@@ -257,9 +325,10 @@ export function computeDeltas(convergence) {
  * `options.cycle` overrides auto-detection of the failing cycle.
  */
 export function buildStructuredRecord(summary, jsonPath, options = {}) {
-  const { valid, errors } = validateFailureSummary(summary, relative(process.cwd(), jsonPath));
+  const { valid, errors, warnings } = validateFailureSummary(summary, relative(process.cwd(), jsonPath));
   if (!valid) throw new SchemaError(jsonPath, errors);
 
+  const schemaVersion = summary.schemaVersion ?? 1;
   const dir = dirname(jsonPath);
   const rel = (f) => (f ? relative(process.cwd(), join(dir, f)) : null);
   const a = summary.artifacts ?? {};
@@ -268,6 +337,8 @@ export function buildStructuredRecord(summary, jsonPath, options = {}) {
   const requestedCycle = options.cycle ?? null;
   return {
     summaryPath: relative(process.cwd(), jsonPath),
+    schemaVersion,
+    schemaWarnings: warnings ?? [],
     runCorrelationId: summary.runCorrelationId ?? null,
     specFile: summary.specFile ?? null,
     testTitle: summary.testTitle ?? null,
@@ -302,6 +373,95 @@ export function selectCycle(cycleDoc, cycle) {
   if (!valid) throw new SchemaError("cycle-events.json", errors);
   const found = cycleDoc.cycles.find((c) => c.cycle === cycle);
   return found ?? null;
+}
+
+
+// ---------------------------------------------------------------------
+// CSV export (--csv). One row per metric divergence so CI dashboards can
+// ingest the numbers without touching JSON. Column order is stable.
+// ---------------------------------------------------------------------
+
+export const CSV_COLUMNS = [
+  "runCorrelationId",
+  "specFile",
+  "testTitle",
+  "attempt",
+  "cycle",
+  "metricKey",
+  "expected",
+  "actual",
+  "delta",
+  "diverged",
+  "topMetric",
+  "summaryPath",
+];
+
+function csvCell(v) {
+  const s = v === null || v === undefined ? "" : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * Build the CSV body (including the header row) for a list of records
+ * produced by `buildStructuredRecord`. Exported for unit tests.
+ */
+export function buildDivergencesCsv(records) {
+  const lines = [CSV_COLUMNS.join(",")];
+  for (const r of records) {
+    for (const d of r.divergences ?? []) {
+      lines.push(
+        [
+          r.runCorrelationId,
+          r.specFile,
+          r.testTitle,
+          r.attempt,
+          r.failingCycle,
+          d.key,
+          d.expected,
+          d.actual,
+          d.delta,
+          d.diverged,
+          r.topMetric,
+          r.summaryPath,
+        ]
+          .map(csvCell)
+          .join(","),
+      );
+    }
+  }
+  return lines.join("\n") + "\n";
+}
+
+/**
+ * Validate a failure-summary.json file and its sibling cycle-events.json
+ * without producing any report. Returns a per-file result used by
+ * `--validate-only`.
+ */
+export async function validateArtifactPair(summaryPath) {
+  const results = [];
+  const check = async (file, validator, optional) => {
+    const raw = await readFile(file, "utf8").catch(() => null);
+    if (raw === null) {
+      if (!optional) results.push({ file: relative(process.cwd(), file), valid: false, errors: ["file not found"], warnings: [] });
+      return;
+    }
+    let doc;
+    try { doc = JSON.parse(raw); }
+    catch (e) { results.push({ file: relative(process.cwd(), file), valid: false, errors: [`not valid JSON: ${e.message}`], warnings: [] }); return; }
+    const label = relative(process.cwd(), file);
+    const res = validator(doc, label);
+    results.push({
+      file: label,
+      valid: res.valid,
+      version: res.version,
+      declaredVersion: res.declaredVersion ?? null,
+      errors: res.errors,
+      warnings: res.warnings ?? [],
+    });
+  };
+  await check(summaryPath, validateFailureSummary, false);
+  await check(join(dirname(summaryPath), "cycle-events.json"), validateCycleEvents, true);
+  return results;
 }
 
 function printSummary(record, useGithub) {
@@ -412,8 +572,75 @@ async function writeCycleBundle(record, bundleDir, cycle) {
 }
 
 async function main() {
-  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, paths } = parseArgs(process.argv.slice(2));
+  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, paths } = parseArgs(process.argv.slice(2));
+  let { csv } = parseArgs(process.argv.slice(2));
+  // `--csv` takes an optional path. If the value turned out to be an
+  // existing directory it was really an input path, not an output file —
+  // fall back to stdout and scan that directory instead.
+  if (csv && csv !== "-") {
+    const st = await stat(csv).catch(() => null);
+    if (st?.isDirectory()) { paths.push(csv); csv = "-"; }
+  }
   const files = await resolveInputs(paths);
+
+  // ------------------------------------------------------------------
+  // --validate-only: pure schema gate. Prints every problem it finds
+  // (with the exact JSON path) and exits non-zero if anything is
+  // malformed, so CI can fail fast before downstream steps parse it.
+  // ------------------------------------------------------------------
+  if (validateOnly) {
+    if (files.length === 0) {
+      console.log("No failure-summary.json files found — nothing to validate.");
+      return;
+    }
+    let bad = 0;
+    for (const f of files) {
+      const results = await validateArtifactPair(f);
+      for (const r of results) {
+        if (r.valid) {
+          console.log(`✓ ${r.file} (schema v${r.version}${r.declaredVersion === null ? ", legacy/undeclared" : ""})`);
+          for (const w of r.warnings) console.log(`  ! ${w}`);
+        } else {
+          bad++;
+          console.error(`✗ ${r.file}`);
+          for (const e of r.errors) console.error(`  - ${e}`);
+          if (useGithub) console.log(`::error file=${r.file},title=Schema validation failed::${r.errors[0]}`);
+        }
+      }
+    }
+    if (bad > 0) {
+      console.error(`\nSchema validation failed for ${bad} file(s).`);
+      process.exit(1);
+    }
+    console.log(`\nAll artifacts valid (${files.length} summary file(s)).`);
+    return;
+  }
+
+  // ------------------------------------------------------------------
+  // --csv: stable divergence rows for CI dashboards.
+  // ------------------------------------------------------------------
+  if (csv) {
+    const records = [];
+    let bad = 0;
+    for (const f of files) {
+      try {
+        const { record } = await loadRecord(f, { cycle });
+        records.push(record);
+      } catch (e) {
+        bad++;
+        console.error(`Skipping ${relative(process.cwd(), f)}: ${e.message}`);
+      }
+    }
+    const body = buildDivergencesCsv(records);
+    if (csv === "-") process.stdout.write(body);
+    else {
+      await mkdir(dirname(resolve(csv)), { recursive: true }).catch(() => {});
+      await writeFile(resolve(csv), body);
+      console.log(`Wrote ${records.reduce((n, r) => n + (r.divergences?.length ?? 0), 0)} divergence row(s) → ${csv}`);
+    }
+    if (failOnAny && (records.length > 0 || bad > 0)) process.exit(1);
+    return;
+  }
 
   if (jsonMode) {
     const records = [];
