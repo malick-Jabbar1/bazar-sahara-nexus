@@ -37,7 +37,6 @@ import { dirname, join, relative, resolve, basename } from "node:path";
  * option parser without spawning a subprocess.
  */
 export function parseArgs(argv) {
-  const flags = new Set(argv.filter((a) => a.startsWith("--")));
   const valueOf = (name) => {
     const inline = argv.find((a) => a.startsWith(`${name}=`));
     if (inline) return inline.slice(name.length + 1);
@@ -51,20 +50,21 @@ export function parseArgs(argv) {
     throw new Error(`--cycle expects a number, received "${rawCycle}"`);
   }
   const bundleDir = valueOf("--bundle-dir") ?? null;
-  const csvArg = flags.has("--csv") ? (valueOf("--csv") ?? "-") : null;
+  const hasFlag = (name) => argv.some((a) => a === name || a.startsWith(`${name}=`));
+  const csvArg = hasFlag("--csv") ? (valueOf("--csv") ?? "-") : null;
   const consumed = new Set();
   for (const name of ["--cycle", "--bundle-dir", "--csv"]) {
     const i = argv.indexOf(name);
     if (i !== -1 && argv[i + 1] && !argv[i + 1].startsWith("--")) consumed.add(argv[i + 1]);
   }
   return {
-    useGithub: flags.has("--github") || process.env.GITHUB_ACTIONS === "true",
-    jsonMode: flags.has("--json"),
-    failOnAny: flags.has("--fail-on-any"),
+    useGithub: hasFlag("--github") || process.env.GITHUB_ACTIONS === "true",
+    jsonMode: hasFlag("--json"),
+    failOnAny: hasFlag("--fail-on-any"),
     cycle,
     bundleDir,
     csv: csvArg,
-    validateOnly: flags.has("--validate-only"),
+    validateOnly: hasFlag("--validate-only"),
     paths: argv.filter((a) => !a.startsWith("--") && !consumed.has(a)),
   };
 }
