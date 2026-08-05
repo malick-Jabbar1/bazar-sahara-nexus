@@ -572,8 +572,67 @@ async function writeCycleBundle(record, bundleDir, cycle) {
 }
 
 async function main() {
-  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, paths } = parseArgs(process.argv.slice(2));
+  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, csv, validateOnly, paths } = parseArgs(process.argv.slice(2));
   const files = await resolveInputs(paths);
+
+  // ------------------------------------------------------------------
+  // --validate-only: pure schema gate. Prints every problem it finds
+  // (with the exact JSON path) and exits non-zero if anything is
+  // malformed, so CI can fail fast before downstream steps parse it.
+  // ------------------------------------------------------------------
+  if (validateOnly) {
+    if (files.length === 0) {
+      console.log("No failure-summary.json files found — nothing to validate.");
+      return;
+    }
+    let bad = 0;
+    for (const f of files) {
+      const results = await validateArtifactPair(f);
+      for (const r of results) {
+        if (r.valid) {
+          console.log(`✓ ${r.file} (schema v${r.version}${r.declaredVersion === null ? ", legacy/undeclared" : ""})`);
+          for (const w of r.warnings) console.log(`  ! ${w}`);
+        } else {
+          bad++;
+          console.error(`✗ ${r.file}`);
+          for (const e of r.errors) console.error(`  - ${e}`);
+          if (useGithub) console.log(`::error file=${r.file},title=Schema validation failed::${r.errors[0]}`);
+        }
+      }
+    }
+    if (bad > 0) {
+      console.error(`\nSchema validation failed for ${bad} file(s).`);
+      process.exit(1);
+    }
+    console.log(`\nAll artifacts valid (${files.length} summary file(s)).`);
+    return;
+  }
+
+  // ------------------------------------------------------------------
+  // --csv: stable divergence rows for CI dashboards.
+  // ------------------------------------------------------------------
+  if (csv) {
+    const records = [];
+    let bad = 0;
+    for (const f of files) {
+      try {
+        const { record } = await loadRecord(f, { cycle });
+        records.push(record);
+      } catch (e) {
+        bad++;
+        console.error(`Skipping ${relative(process.cwd(), f)}: ${e.message}`);
+      }
+    }
+    const body = buildDivergencesCsv(records);
+    if (csv === "-") process.stdout.write(body);
+    else {
+      await mkdir(dirname(resolve(csv)), { recursive: true }).catch(() => {});
+      await writeFile(resolve(csv), body);
+      console.log(`Wrote ${records.reduce((n, r) => n + (r.divergences?.length ?? 0), 0)} divergence row(s) → ${csv}`);
+    }
+    if (failOnAny && (records.length > 0 || bad > 0)) process.exit(1);
+    return;
+  }
 
   if (jsonMode) {
     const records = [];
