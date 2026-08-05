@@ -325,9 +325,10 @@ export function computeDeltas(convergence) {
  * `options.cycle` overrides auto-detection of the failing cycle.
  */
 export function buildStructuredRecord(summary, jsonPath, options = {}) {
-  const { valid, errors } = validateFailureSummary(summary, relative(process.cwd(), jsonPath));
+  const { valid, errors, warnings } = validateFailureSummary(summary, relative(process.cwd(), jsonPath));
   if (!valid) throw new SchemaError(jsonPath, errors);
 
+  const schemaVersion = summary.schemaVersion ?? 1;
   const dir = dirname(jsonPath);
   const rel = (f) => (f ? relative(process.cwd(), join(dir, f)) : null);
   const a = summary.artifacts ?? {};
@@ -336,6 +337,8 @@ export function buildStructuredRecord(summary, jsonPath, options = {}) {
   const requestedCycle = options.cycle ?? null;
   return {
     summaryPath: relative(process.cwd(), jsonPath),
+    schemaVersion,
+    schemaWarnings: warnings ?? [],
     runCorrelationId: summary.runCorrelationId ?? null,
     specFile: summary.specFile ?? null,
     testTitle: summary.testTitle ?? null,
@@ -370,6 +373,95 @@ export function selectCycle(cycleDoc, cycle) {
   if (!valid) throw new SchemaError("cycle-events.json", errors);
   const found = cycleDoc.cycles.find((c) => c.cycle === cycle);
   return found ?? null;
+}
+
+
+// ---------------------------------------------------------------------
+// CSV export (--csv). One row per metric divergence so CI dashboards can
+// ingest the numbers without touching JSON. Column order is stable.
+// ---------------------------------------------------------------------
+
+export const CSV_COLUMNS = [
+  "runCorrelationId",
+  "specFile",
+  "testTitle",
+  "attempt",
+  "cycle",
+  "metricKey",
+  "expected",
+  "actual",
+  "delta",
+  "diverged",
+  "topMetric",
+  "summaryPath",
+];
+
+function csvCell(v) {
+  const s = v === null || v === undefined ? "" : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * Build the CSV body (including the header row) for a list of records
+ * produced by `buildStructuredRecord`. Exported for unit tests.
+ */
+export function buildDivergencesCsv(records) {
+  const lines = [CSV_COLUMNS.join(",")];
+  for (const r of records) {
+    for (const d of r.divergences ?? []) {
+      lines.push(
+        [
+          r.runCorrelationId,
+          r.specFile,
+          r.testTitle,
+          r.attempt,
+          r.failingCycle,
+          d.key,
+          d.expected,
+          d.actual,
+          d.delta,
+          d.diverged,
+          r.topMetric,
+          r.summaryPath,
+        ]
+          .map(csvCell)
+          .join(","),
+      );
+    }
+  }
+  return lines.join("\n") + "\n";
+}
+
+/**
+ * Validate a failure-summary.json file and its sibling cycle-events.json
+ * without producing any report. Returns a per-file result used by
+ * `--validate-only`.
+ */
+export async function validateArtifactPair(summaryPath) {
+  const results = [];
+  const check = async (file, validator, optional) => {
+    const raw = await readFile(file, "utf8").catch(() => null);
+    if (raw === null) {
+      if (!optional) results.push({ file: relative(process.cwd(), file), valid: false, errors: ["file not found"], warnings: [] });
+      return;
+    }
+    let doc;
+    try { doc = JSON.parse(raw); }
+    catch (e) { results.push({ file: relative(process.cwd(), file), valid: false, errors: [`not valid JSON: ${e.message}`], warnings: [] }); return; }
+    const label = relative(process.cwd(), file);
+    const res = validator(doc, label);
+    results.push({
+      file: label,
+      valid: res.valid,
+      version: res.version,
+      declaredVersion: res.declaredVersion ?? null,
+      errors: res.errors,
+      warnings: res.warnings ?? [],
+    });
+  };
+  await check(summaryPath, validateFailureSummary, false);
+  await check(join(dirname(summaryPath), "cycle-events.json"), validateCycleEvents, true);
+  return results;
 }
 
 function printSummary(record, useGithub) {
