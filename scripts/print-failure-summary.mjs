@@ -572,7 +572,15 @@ async function writeCycleBundle(record, bundleDir, cycle) {
 }
 
 async function main() {
-  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, csv, validateOnly, paths } = parseArgs(process.argv.slice(2));
+  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, paths } = parseArgs(process.argv.slice(2));
+  let { csv } = parseArgs(process.argv.slice(2));
+  // `--csv` takes an optional path. If the value turned out to be an
+  // existing directory it was really an input path, not an output file —
+  // fall back to stdout and scan that directory instead.
+  if (csv && csv !== "-") {
+    const st = await stat(csv).catch(() => null);
+    if (st?.isDirectory()) { paths.push(csv); csv = "-"; }
+  }
   const files = await resolveInputs(paths);
 
   // ------------------------------------------------------------------
