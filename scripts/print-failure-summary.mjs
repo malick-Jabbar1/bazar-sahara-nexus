@@ -13,6 +13,8 @@
  *   node scripts/print-failure-summary.mjs --json --fail-on-any   # non-zero exit on failures
  *   node scripts/print-failure-summary.mjs --cycle 3              # target an explicit cycle
  *   node scripts/print-failure-summary.mjs --bundle-dir out/      # write per-cycle bundles
+ *   node scripts/print-failure-summary.mjs --validate-only        # schema gate, non-zero on error
+ *   node scripts/print-failure-summary.mjs --csv divergences.csv  # CSV of divergences
  *
  * `--json` prints a JSON document (never mixed with the human-readable
  * table) so CI steps can `jq` the failing cycle, deltas, and artifact
@@ -49,8 +51,9 @@ export function parseArgs(argv) {
     throw new Error(`--cycle expects a number, received "${rawCycle}"`);
   }
   const bundleDir = valueOf("--bundle-dir") ?? null;
+  const csvArg = flags.has("--csv") ? (valueOf("--csv") ?? "-") : null;
   const consumed = new Set();
-  for (const name of ["--cycle", "--bundle-dir"]) {
+  for (const name of ["--cycle", "--bundle-dir", "--csv"]) {
     const i = argv.indexOf(name);
     if (i !== -1 && argv[i + 1] && !argv[i + 1].startsWith("--")) consumed.add(argv[i + 1]);
   }
@@ -60,6 +63,8 @@ export function parseArgs(argv) {
     failOnAny: flags.has("--fail-on-any"),
     cycle,
     bundleDir,
+    csv: csvArg,
+    validateOnly: flags.has("--validate-only"),
     paths: argv.filter((a) => !a.startsWith("--") && !consumed.has(a)),
   };
 }
