@@ -126,6 +126,42 @@ function groupTimelineByCycle(lines: string[]): {
   };
 }
 
+/**
+ * Schema version emitted for `failure-summary.json` and
+ * `cycle-events.json`. Bump when required fields change; the printer
+ * (`scripts/print-failure-summary.mjs`) keeps validating older versions
+ * with their original, looser requirements.
+ */
+export const ARTIFACT_SCHEMA_VERSION = 2;
+
+type SchemaProblem = { file: string; path: string; problem: string };
+
+/**
+ * Write-time schema check mirroring the printer's per-version rules.
+ * Any problem found is surfaced in summary.html as a loud banner listing
+ * the exact JSON paths, so a malformed artifact is obvious during triage
+ * instead of showing up as blank fields.
+ */
+function validateArtifactDoc(
+  file: string,
+  doc: Record<string, unknown>,
+  required: Array<[string, "string" | "number" | "array" | "object"]>,
+): SchemaProblem[] {
+  const problems: SchemaProblem[] = [];
+  for (const [key, type] of required) {
+    const v = doc[key];
+    if (v === undefined || v === null) {
+      problems.push({ file, path: `${file}.${key}`, problem: `required ${type}, got ${v === undefined ? "undefined" : "null"}` });
+      continue;
+    }
+    const actual = Array.isArray(v) ? "array" : typeof v;
+    if (actual !== type || (type === "number" && !Number.isFinite(v))) {
+      problems.push({ file, path: `${file}.${key}`, problem: `expected ${type}, got ${actual}` });
+    }
+  }
+  return problems;
+}
+
 async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelineLines: string[]) {
   const out = testInfo.outputDir;
   const candidates = [
@@ -172,6 +208,7 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
   // convergence metrics over time.
   // ------------------------------------------------------------------
   const jsonSummary = {
+    schemaVersion: ARTIFACT_SCHEMA_VERSION,
     runCorrelationId: RUN_CORRELATION_ID,
     specFile: relative(process.cwd(), testInfo.file),
     testTitle: title,
@@ -207,6 +244,7 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
   // ------------------------------------------------------------------
   const grouped = groupTimelineByCycle(timelineLines);
   const cycleJson = {
+    schemaVersion: ARTIFACT_SCHEMA_VERSION,
     runCorrelationId: RUN_CORRELATION_ID,
     testId: testInfo.testId,
     testTitle: title,
@@ -224,6 +262,36 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
     path: cyclePath,
     contentType: "application/json",
   });
+
+  // ------------------------------------------------------------------
+  // Validate what we just wrote and render a banner when anything is
+  // missing or the wrong type. Paths are reported exactly as the printer
+  // reports them (`failure-summary.json.testId: …`).
+  // ------------------------------------------------------------------
+  const schemaProblems: SchemaProblem[] = [
+    ...validateArtifactDoc("failure-summary.json", jsonSummary as unknown as Record<string, unknown>, [
+      ["schemaVersion", "number"],
+      ["runCorrelationId", "string"],
+      ["specFile", "string"],
+      ["testTitle", "string"],
+      ["testId", "string"],
+      ["status", "string"],
+      ["attempt", "number"],
+    ]),
+    ...validateArtifactDoc("cycle-events.json", cycleJson as unknown as Record<string, unknown>, [
+      ["schemaVersion", "number"],
+      ["runCorrelationId", "string"],
+      ["testId", "string"],
+      ["testTitle", "string"],
+      ["cycles", "array"],
+    ]),
+  ];
+  const schemaBannerHtml = schemaProblems.length
+    ? `<div class="schema-banner" role="alert">
+    <strong>⚠ Schema validation failed</strong> — ${schemaProblems.length} problem${schemaProblems.length === 1 ? "" : "s"} in the JSON artifacts (schema v${ARTIFACT_SCHEMA_VERSION}). Downstream tooling (<code>scripts/print-failure-summary.mjs</code>) will reject these files.
+    <ul>${schemaProblems.map((p) => `<li><code>${escapeHtml(p.path)}</code> — ${escapeHtml(p.problem)}</li>`).join("")}</ul>
+  </div>`
+    : "";
 
   const convergenceHtml = convergence
     ? `<h2>Convergence failure</h2>
@@ -269,16 +337,21 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
   .cycle-panel { border: 1px solid #e2e8f0; padding: 12px 16px; border-radius: 6px; margin-bottom: 24px; }
   .cycle-panel select, .cycle-panel button { font: inherit; padding: 4px 8px; }
   .kind-pill { display: inline-block; padding: 2px 6px; background: #eef2ff; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; margin: 2px 4px 2px 0; }
+  .schema-banner { border: 1px solid #fecaca; background: #fef2f2; color: #7f1d1d; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; }
+  .schema-banner ul { margin: 8px 0 0; padding-left: 20px; }
+  .schema-banner code { font-family: ui-monospace, monospace; font-size: 12px; background: #fff1f2; padding: 1px 4px; border-radius: 3px; }
   pre.events { max-height: 360px; overflow: auto; background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; font-size: 12px; }
 </style></head>
 <body>
   <h1>${escapeHtml(title)}</h1>
+  ${schemaBannerHtml}
   <div class="meta">
     <span class="tag">run: ${escapeHtml(RUN_CORRELATION_ID)}</span>
     <span class="tag">status: ${escapeHtml(testInfo.status ?? "unknown")}</span>
     <span class="tag">attempt: ${testInfo.retry}</span>
     <span class="tag">duration: ${testInfo.duration}ms</span>
     <span class="tag">verbose: ${verbose ? "on" : "off"}</span>
+    <span class="tag">schema: v${ARTIFACT_SCHEMA_VERSION}</span>
     ${convergence?.cycle != null ? `<span class="tag">cycle: ${convergence.cycle}</span>` : ""}
   </div>
   ${convergenceHtml}
