@@ -419,7 +419,7 @@ describe("parseArgs new flags", () => {
 describe("legacy migration + validation report", () => {
   it("migrates a v1 failure-summary to v2 and reports assumptions", () => {
     const { doc, migrations, migrated } = migrateDocument(
-      { specFile: "e2e/a.spec.ts", testTitle: "converges" },
+      { runCorrelationId: "run-1", specFile: "e2e/a.spec.ts", testTitle: "converges" },
       "failure-summary",
     );
     expect(migrated).toBe(true);
