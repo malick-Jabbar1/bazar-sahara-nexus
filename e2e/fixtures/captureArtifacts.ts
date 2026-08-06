@@ -354,6 +354,8 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
   .cycle-panel { border: 1px solid #e2e8f0; padding: 12px 16px; border-radius: 6px; margin-bottom: 24px; }
   .cycle-panel select, .cycle-panel button { font: inherit; padding: 4px 8px; }
   .kind-pill { display: inline-block; padding: 2px 6px; background: #eef2ff; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; margin: 2px 4px 2px 0; }
+  .muted { color: #64748b; font-size: 12px; }
+  .schema-banner a { color: #7f1d1d; }
   .schema-banner { border: 1px solid #fecaca; background: #fef2f2; color: #7f1d1d; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; }
   .schema-banner ul { margin: 8px 0 0; padding-left: 20px; }
   .schema-banner code { font-family: ui-monospace, monospace; font-size: 12px; background: #fff1f2; padding: 1px 4px; border-radius: 3px; }
@@ -372,7 +374,7 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
     ${convergence?.cycle != null ? `<span class="tag">cycle: ${convergence.cycle}</span>` : ""}
   </div>
   ${convergenceHtml}
-  <h2>Cycle inspector</h2>
+  <h2 id="cycle-inspector">Cycle inspector</h2>
   <div class="cycle-panel">
     <label>Filter by cycle:
       <select id="cycle-select">
