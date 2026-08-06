@@ -50,3 +50,13 @@ export function getMenuItems(role: AppRole | null) {
   const allowed = ROLE_ROUTES[role];
   return allItems.filter((item) => allowed.includes(item.url));
 }
+
+/**
+ * The Admin Panel entry is only surfaced for this account — every other
+ * user (including other admins) has it auto-hidden from the sidebar.
+ */
+export const ADMIN_PANEL_EMAIL = "ajmallack@gmail.com";
+
+export function isAdminPanelUser(email?: string | null): boolean {
+  return (email ?? "").trim().toLowerCase() === ADMIN_PANEL_EMAIL;
+}

@@ -286,12 +286,29 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
       ["cycles", "array"],
     ]),
   ];
+  // Each invalid path links straight to the uploaded artifact it lives
+  // in, so triage is one click from the banner. The cycle bundle is
+  // offered alongside cycle-events.json problems.
+  const artifactHrefFor = (problemPath: string) => {
+    const file = problemPath.split(".json")[0] + ".json";
+    return `./${file}`;
+  };
   const schemaBannerHtml = schemaProblems.length
     ? `<div class="schema-banner" role="alert">
     <strong>⚠ Schema validation failed</strong> — ${schemaProblems.length} problem${schemaProblems.length === 1 ? "" : "s"} in the JSON artifacts (schema v${ARTIFACT_SCHEMA_VERSION}). Downstream tooling (<code>scripts/print-failure-summary.mjs</code>) will reject these files.
-    <ul>${schemaProblems.map((p) => `<li><code>${escapeHtml(p.path)}</code> — ${escapeHtml(p.problem)}</li>`).join("")}</ul>
+    <ul>${schemaProblems
+      .map((p) => {
+        const file = p.path.split(".json")[0] + ".json";
+        const extra =
+          file === "cycle-events.json"
+            ? ` · <a href="#cycle-inspector">cycle bundle</a>`
+            : "";
+        return `<li><a href="${escapeHtml(artifactHrefFor(p.path))}"><code>${escapeHtml(p.path)}</code></a> — ${escapeHtml(p.problem)} <span class="muted">(open <code>${escapeHtml(file)}</code>${extra})</span></li>`;
+      })
+      .join("")}</ul>
   </div>`
     : "";
+
 
   const convergenceHtml = convergence
     ? `<h2>Convergence failure</h2>
@@ -337,6 +354,8 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
   .cycle-panel { border: 1px solid #e2e8f0; padding: 12px 16px; border-radius: 6px; margin-bottom: 24px; }
   .cycle-panel select, .cycle-panel button { font: inherit; padding: 4px 8px; }
   .kind-pill { display: inline-block; padding: 2px 6px; background: #eef2ff; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 12px; margin: 2px 4px 2px 0; }
+  .muted { color: #64748b; font-size: 12px; }
+  .schema-banner a { color: #7f1d1d; }
   .schema-banner { border: 1px solid #fecaca; background: #fef2f2; color: #7f1d1d; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; }
   .schema-banner ul { margin: 8px 0 0; padding-left: 20px; }
   .schema-banner code { font-family: ui-monospace, monospace; font-size: 12px; background: #fff1f2; padding: 1px 4px; border-radius: 3px; }
@@ -355,7 +374,7 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
     ${convergence?.cycle != null ? `<span class="tag">cycle: ${convergence.cycle}</span>` : ""}
   </div>
   ${convergenceHtml}
-  <h2>Cycle inspector</h2>
+  <h2 id="cycle-inspector">Cycle inspector</h2>
   <div class="cycle-panel">
     <label>Filter by cycle:
       <select id="cycle-select">

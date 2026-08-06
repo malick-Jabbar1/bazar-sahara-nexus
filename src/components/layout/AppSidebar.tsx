@@ -32,7 +32,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/hooks/useAuth";
-import { getMenuItems } from "@/lib/roleAccess";
+import { getMenuItems, isAdminPanelUser } from "@/lib/roleAccess";
 
 const iconMap: Record<string, any> = {
   "/": LayoutDashboard,
@@ -56,7 +56,7 @@ const iconMap: Record<string, any> = {
 export function AppSidebar() {
   const { state } = useSidebar();
   const location = useLocation();
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   const currentPath = location.pathname;
   const menuItems = getMenuItems(role);
   const isCollapsed = state === "collapsed";
@@ -116,7 +116,7 @@ export function AppSidebar() {
               })}
 
               {/* Admin-only link */}
-              {role === "admin" && (
+              {role === "admin" && isAdminPanelUser(user?.email) && (
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild>
                     <NavLink

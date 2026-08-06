@@ -618,3 +618,24 @@ When validation fails, `summary.html` renders a red **“Schema validation
 failed”** banner at the top listing the exact missing/malformed JSON
 paths (e.g. `failure-summary.json.testId — required string, got
 undefined`), so triage starts from the artifact itself.
+
+### Batch schema validation & CI reports
+
+```bash
+# Validate many summaries at once — per-file PASS/FAIL report, exits 1 on any failure
+node scripts/print-failure-summary.mjs --validate-many test-results/**/failure-summary.json
+
+# Structured result for CI (failing schemaVersion, missing/invalid JSON paths, messages)
+node scripts/print-failure-summary.mjs --validate-only --report-json validation-report.json
+
+# Disable the automatic v1 → v2 migration to see raw legacy failures
+node scripts/print-failure-summary.mjs --validate-only --no-migrate
+```
+
+Legacy (undeclared / v1) artifacts are migrated to v2 in memory before validation:
+`testId` is derived from `specFile › testTitle`, `status` defaults to `failed`, and
+`attempt` to `0`. Every assumption is printed as a `migrated:` line and stored in the
+report's `migrations[]` — required fields that can't be derived still fail.
+
+`summary.html`'s schema banner now links each invalid JSON path directly to the
+artifact it lives in (`failure-summary.json`, `cycle-events.json`, or the cycle bundle).
