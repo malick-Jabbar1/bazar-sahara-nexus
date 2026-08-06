@@ -13,6 +13,9 @@ import {
   resolveSchemaVersion,
   buildDivergencesCsv,
   validateArtifactPair,
+  migrateDocument,
+  buildValidationReport,
+  parseErrorPaths,
   CSV_COLUMNS,
   CURRENT_SCHEMA_VERSION,
 } from "./print-failure-summary.mjs";
