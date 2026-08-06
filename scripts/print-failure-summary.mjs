@@ -651,7 +651,89 @@ async function writeCycleBundle(record, bundleDir, cycle) {
   return relative(process.cwd(), target);
 }
 
+export const VALIDATION_REPORT_VERSION = 1;
+
+/** Split "path: message" error strings into structured entries. */
+export function parseErrorPaths(errors = []) {
+  return errors.map((e) => {
+    const i = e.indexOf(": ");
+    const path = i > 0 ? e.slice(0, i) : null;
+    const message = i > 0 ? e.slice(i + 2) : e;
+    return { path, message, missing: /^required /.test(message) || message === "file not found" };
+  });
+}
+
+/**
+ * Build the structured validation result consumed by CI (`--report-json`)
+ * from per-summary `validateArtifactPair` results.
+ */
+export function buildValidationReport(perFile) {
+  const files = [];
+  for (const { summary, results } of perFile) {
+    for (const r of results) {
+      const entries = parseErrorPaths(r.errors);
+      files.push({
+        summary,
+        file: r.file,
+        kind: r.kind ?? null,
+        status: r.valid ? "pass" : "fail",
+        schemaVersion: r.version ?? null,
+        declaredSchemaVersion: r.declaredVersion ?? null,
+        failingSchemaVersion: r.valid ? null : (r.declaredVersion ?? null),
+        migrated: Boolean(r.migrated),
+        migrations: r.migrations ?? [],
+        missingPaths: entries.filter((e) => e.missing && e.path).map((e) => e.path),
+        invalidPaths: entries.filter((e) => !e.missing && e.path).map((e) => e.path),
+        errors: entries,
+        warnings: r.warnings ?? [],
+      });
+    }
+  }
+  const failed = files.filter((f) => f.status === "fail");
+  return {
+    reportVersion: VALIDATION_REPORT_VERSION,
+    generatedAt: new Date().toISOString(),
+    totalSummaries: perFile.length,
+    totalFiles: files.length,
+    passedFiles: files.length - failed.length,
+    failedFiles: failed.length,
+    migratedFiles: files.filter((f) => f.migrated).length,
+    ok: failed.length === 0,
+    files,
+  };
+}
+
+function printValidationReport(report, useGithub) {
+  console.log("");
+  console.log("Validation report");
+  console.log("═".repeat(78));
+  console.log(`  ${pad("result", 6)} ${pad("schema", 10)} file`);
+  for (const f of report.files) {
+    const mark = f.status === "pass" ? "✓ PASS" : "✗ FAIL";
+    const ver = `v${f.schemaVersion ?? "?"}${f.declaredSchemaVersion === null ? "*" : ""}`;
+    console.log(`  ${pad(mark, 6)} ${pad(ver, 10)} ${f.file}`);
+    for (const m of f.migrations) console.log(`         migrated: ${m}`);
+    for (const w of f.warnings) console.log(`         ! ${w}`);
+    for (const e of f.errors) console.error(`         - ${e.path ? `${e.path}: ` : ""}${e.message}`);
+    if (useGithub && f.status === "fail") {
+      console.log(`::error file=${f.file},title=Schema validation failed::${f.errors[0]?.path ?? f.file}: ${f.errors[0]?.message ?? "invalid"}`);
+    }
+  }
+  console.log("─".repeat(78));
+  console.log(
+    `  ${report.passedFiles} passed, ${report.failedFiles} failed, ${report.migratedFiles} migrated (v1 → v${CURRENT_SCHEMA_VERSION}); * = undeclared schemaVersion`,
+  );
+}
+
+async function writeValidationReport(target, report) {
+  const abs = resolve(target);
+  await mkdir(dirname(abs), { recursive: true }).catch(() => {});
+  await writeFile(abs, JSON.stringify(report, null, 2) + "\n");
+  return relative(process.cwd(), abs);
+}
+
 async function main() {
+
   const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson, migrate, paths } = parseArgs(process.argv.slice(2));
   let { csv } = parseArgs(process.argv.slice(2));
   // `--csv` takes an optional path. If the value turned out to be an
