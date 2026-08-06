@@ -412,3 +412,62 @@ describe("parseArgs new flags", () => {
     expect(a.csv).toBeNull();
   });
 });
+
+describe("legacy migration + validation report", () => {
+  it("migrates a v1 failure-summary to v2 and reports assumptions", () => {
+    const { doc, migrations, migrated } = migrateDocument(
+      { specFile: "e2e/a.spec.ts", testTitle: "converges" },
+      "failure-summary",
+    );
+    expect(migrated).toBe(true);
+    expect(doc.schemaVersion).toBe(2);
+    expect(doc.testId).toBe("e2e/a.spec.ts › converges");
+    expect(doc.status).toBe("failed");
+    expect(doc.attempt).toBe(0);
+    expect(migrations.join("\n")).toMatch(/defaulted to "failed"/);
+    expect(validateFailureSummary(doc).valid).toBe(true);
+  });
+
+  it("leaves a current v2 document untouched", () => {
+    const input = { schemaVersion: 2, testId: "x", status: "failed", attempt: 1 };
+    const { doc, migrated } = migrateDocument(input, "failure-summary");
+    expect(migrated).toBe(false);
+    expect(doc).toBe(input);
+  });
+
+  it("still fails when required fields cannot be derived", () => {
+    const { doc } = migrateDocument({}, "cycle-events");
+    expect(validateCycleEvents(doc).valid).toBe(false);
+  });
+
+  it("builds a per-file pass/fail report with missing/invalid paths", () => {
+    const report = buildValidationReport([
+      {
+        summary: "a/failure-summary.json",
+        results: [
+          { file: "a/failure-summary.json", kind: "failure-summary", valid: true, version: 2, declaredVersion: 2, migrations: [], errors: [], warnings: [] },
+          {
+            file: "a/cycle-events.json",
+            kind: "cycle-events",
+            valid: false,
+            version: 2,
+            declaredVersion: null,
+            migrated: true,
+            migrations: ["cycle-events.schemaVersion: undeclared (legacy v1) → v2"],
+            errors: ["a/cycle-events.json.cycles: expected array, got undefined", "a/cycle-events.json.testId: required string, got undefined"],
+            warnings: [],
+          },
+        ],
+      },
+    ]);
+    expect(report.totalFiles).toBe(2);
+    expect(report.passedFiles).toBe(1);
+    expect(report.failedFiles).toBe(1);
+    expect(report.migratedFiles).toBe(1);
+    expect(report.ok).toBe(false);
+    const bad = report.files[1];
+    expect(bad.missingPaths).toEqual(["a/cycle-events.json.testId"]);
+    expect(bad.invalidPaths).toEqual(["a/cycle-events.json.cycles"]);
+    expect(bad.failingSchemaVersion).toBe(null);
+  });
+});

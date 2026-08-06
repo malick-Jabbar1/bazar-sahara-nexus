@@ -15,6 +15,9 @@
  *   node scripts/print-failure-summary.mjs --bundle-dir out/      # write per-cycle bundles
  *   node scripts/print-failure-summary.mjs --validate-only        # schema gate, non-zero on error
  *   node scripts/print-failure-summary.mjs --csv divergences.csv  # CSV of divergences
+ *   node scripts/print-failure-summary.mjs --validate-many a.json b.json  # per-file pass/fail report
+ *   node scripts/print-failure-summary.mjs --report-json validation-report.json
+ *   node scripts/print-failure-summary.mjs --validate-only --no-migrate  # disable v1→v2 migration
  *
  * `--json` prints a JSON document (never mixed with the human-readable
  * table) so CI steps can `jq` the failing cycle, deltas, and artifact
