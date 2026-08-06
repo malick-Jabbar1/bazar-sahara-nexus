@@ -496,33 +496,49 @@ export function buildDivergencesCsv(records) {
  * Validate a failure-summary.json file and its sibling cycle-events.json
  * without producing any report. Returns a per-file result used by
  * `--validate-only`.
+ *
+ * When `migrate` is true (default) legacy v1 documents are upgraded to v2
+ * in memory before validation, and every assumed/defaulted field is
+ * reported back on the result as `migrations`.
  */
-export async function validateArtifactPair(summaryPath) {
+export async function validateArtifactPair(summaryPath, { migrate = true } = {}) {
   const results = [];
-  const check = async (file, validator, optional) => {
+  const check = async (file, validator, optional, kind) => {
+    const label = relative(process.cwd(), file);
     const raw = await readFile(file, "utf8").catch(() => null);
     if (raw === null) {
-      if (!optional) results.push({ file: relative(process.cwd(), file), valid: false, errors: ["file not found"], warnings: [] });
+      if (!optional) results.push({ file: label, kind, valid: false, errors: ["file not found"], warnings: [], migrations: [] });
       return;
     }
     let doc;
     try { doc = JSON.parse(raw); }
-    catch (e) { results.push({ file: relative(process.cwd(), file), valid: false, errors: [`not valid JSON: ${e.message}`], warnings: [] }); return; }
-    const label = relative(process.cwd(), file);
+    catch (e) { results.push({ file: label, kind, valid: false, errors: [`not valid JSON: ${e.message}`], warnings: [], migrations: [] }); return; }
+    let migrations = [];
+    let migrated = false;
+    if (migrate) {
+      const m = migrateDocument(doc, kind);
+      doc = m.doc;
+      migrations = m.migrations;
+      migrated = m.migrated;
+    }
     const res = validator(doc, label);
     results.push({
       file: label,
+      kind,
       valid: res.valid,
       version: res.version,
       declaredVersion: res.declaredVersion ?? null,
+      migrated,
+      migrations,
       errors: res.errors,
       warnings: res.warnings ?? [],
     });
   };
-  await check(summaryPath, validateFailureSummary, false);
-  await check(join(dirname(summaryPath), "cycle-events.json"), validateCycleEvents, true);
+  await check(summaryPath, validateFailureSummary, false, "failure-summary");
+  await check(join(dirname(summaryPath), "cycle-events.json"), validateCycleEvents, true, "cycle-events");
   return results;
 }
+
 
 function printSummary(record, useGithub) {
   const a = record.artifacts;
