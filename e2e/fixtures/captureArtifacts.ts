@@ -286,12 +286,29 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
       ["cycles", "array"],
     ]),
   ];
+  // Each invalid path links straight to the uploaded artifact it lives
+  // in, so triage is one click from the banner. The cycle bundle is
+  // offered alongside cycle-events.json problems.
+  const artifactHrefFor = (problemPath: string) => {
+    const file = problemPath.split(".json")[0] + ".json";
+    return `./${file}`;
+  };
   const schemaBannerHtml = schemaProblems.length
     ? `<div class="schema-banner" role="alert">
     <strong>⚠ Schema validation failed</strong> — ${schemaProblems.length} problem${schemaProblems.length === 1 ? "" : "s"} in the JSON artifacts (schema v${ARTIFACT_SCHEMA_VERSION}). Downstream tooling (<code>scripts/print-failure-summary.mjs</code>) will reject these files.
-    <ul>${schemaProblems.map((p) => `<li><code>${escapeHtml(p.path)}</code> — ${escapeHtml(p.problem)}</li>`).join("")}</ul>
+    <ul>${schemaProblems
+      .map((p) => {
+        const file = p.path.split(".json")[0] + ".json";
+        const extra =
+          file === "cycle-events.json"
+            ? ` · <a href="#cycle-inspector">cycle bundle</a>`
+            : "";
+        return `<li><a href="${escapeHtml(artifactHrefFor(p.path))}"><code>${escapeHtml(p.path)}</code></a> — ${escapeHtml(p.problem)} <span class="muted">(open <code>${escapeHtml(file)}</code>${extra})</span></li>`;
+      })
+      .join("")}</ul>
   </div>`
     : "";
+
 
   const convergenceHtml = convergence
     ? `<h2>Convergence failure</h2>
