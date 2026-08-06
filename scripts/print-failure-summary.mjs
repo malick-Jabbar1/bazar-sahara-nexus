@@ -52,8 +52,9 @@ export function parseArgs(argv) {
   const bundleDir = valueOf("--bundle-dir") ?? null;
   const hasFlag = (name) => argv.some((a) => a === name || a.startsWith(`${name}=`));
   const csvArg = hasFlag("--csv") ? (valueOf("--csv") ?? "-") : null;
+  const reportJson = hasFlag("--report-json") ? (valueOf("--report-json") ?? "validation-report.json") : null;
   const consumed = new Set();
-  for (const name of ["--cycle", "--bundle-dir", "--csv"]) {
+  for (const name of ["--cycle", "--bundle-dir", "--csv", "--report-json"]) {
     const i = argv.indexOf(name);
     if (i !== -1 && argv[i + 1] && !argv[i + 1].startsWith("--")) consumed.add(argv[i + 1]);
   }
@@ -64,9 +65,12 @@ export function parseArgs(argv) {
     cycle,
     bundleDir,
     csv: csvArg,
-    validateOnly: hasFlag("--validate-only"),
+    reportJson,
+    migrate: !hasFlag("--no-migrate"),
+    validateOnly: hasFlag("--validate-only") || hasFlag("--validate-many") || reportJson !== null,
     paths: argv.filter((a) => !a.startsWith("--") && !consumed.has(a)),
   };
+
 }
 
 // ---------------------------------------------------------------------
