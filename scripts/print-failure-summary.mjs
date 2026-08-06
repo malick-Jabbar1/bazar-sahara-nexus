@@ -235,6 +235,66 @@ export function validateCycleEvents(doc, label = "cycle-events.json") {
   return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings };
 }
 
+// ---------------------------------------------------------------------
+// Legacy migration (v1 → v2). Applied before validation so an older
+// artifact can still be reported on, while every assumed/defaulted
+// field is recorded and surfaced in the report.
+// ---------------------------------------------------------------------
+
+/**
+ * Migrate a legacy document up to CURRENT_SCHEMA_VERSION when the
+ * missing v2 fields can be derived. Never invents convergence metrics.
+ * Returns `{ doc, migrations, migrated }` where `migrations` is a list
+ * of human-readable "assumed X because Y" notes.
+ */
+export function migrateDocument(doc, kind) {
+  const migrations = [];
+  if (!isObj(doc)) return { doc, migrations, migrated: false };
+  const { version, declared } = resolveSchemaVersion(doc, kind);
+  if (declared !== null && version >= CURRENT_SCHEMA_VERSION) {
+    return { doc, migrations, migrated: false };
+  }
+  const out = { ...doc };
+  const set = (key, value, why) => {
+    out[key] = value;
+    migrations.push(`${kind}.${key}: defaulted to ${JSON.stringify(value)} (${why})`);
+  };
+
+  const derivedId =
+    typeof out.testId === "string" && out.testId
+      ? out.testId
+      : [out.specFile, out.testTitle].filter((v) => typeof v === "string" && v).join(" › ");
+
+  if (typeof out.testId !== "string" || !out.testId) {
+    if (derivedId) set("testId", derivedId, "derived from specFile/testTitle");
+  }
+
+  if (kind === "failure-summary") {
+    if (typeof out.status !== "string" || !out.status) {
+      set("status", "failed", "legacy summaries were only written on failure");
+    }
+    if (typeof out.attempt !== "number" || !Number.isFinite(out.attempt)) {
+      set("attempt", 0, "legacy artifacts did not record retry attempts");
+    }
+  } else if (kind === "cycle-events") {
+    if (typeof out.testTitle !== "string" || !out.testTitle) {
+      if (typeof out.testId === "string" && out.testId) {
+        set("testTitle", out.testId.split(" › ").pop(), "derived from testId");
+      }
+    }
+  }
+
+  if (migrations.length === 0 && declared !== null) {
+    return { doc, migrations, migrated: false };
+  }
+  out.schemaVersion = CURRENT_SCHEMA_VERSION;
+  migrations.push(
+    `${kind}.schemaVersion: ${declared === null ? "undeclared (legacy v1)" : `v${declared}`} → v${CURRENT_SCHEMA_VERSION}`,
+  );
+  return { doc: out, migrations, migrated: true };
+}
+
+
 class SchemaError extends Error {
   constructor(file, errors) {
     super(`Invalid ${basename(file)} (${errors.length} problem${errors.length === 1 ? "" : "s"}):\n  - ${errors.join("\n  - ")}`);
