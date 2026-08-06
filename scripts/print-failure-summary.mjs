@@ -652,7 +652,7 @@ async function writeCycleBundle(record, bundleDir, cycle) {
 }
 
 async function main() {
-  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, paths } = parseArgs(process.argv.slice(2));
+  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson, migrate, paths } = parseArgs(process.argv.slice(2));
   let { csv } = parseArgs(process.argv.slice(2));
   // `--csv` takes an optional path. If the value turned out to be an
   // existing directory it was really an input path, not an output file —
@@ -664,37 +664,36 @@ async function main() {
   const files = await resolveInputs(paths);
 
   // ------------------------------------------------------------------
-  // --validate-only: pure schema gate. Prints every problem it finds
-  // (with the exact JSON path) and exits non-zero if anything is
-  // malformed, so CI can fail fast before downstream steps parse it.
+  // --validate-only / --validate-many / --report-json: schema gate over
+  // any number of failure-summary.json files. Prints a per-file
+  // pass/fail report (with the exact JSON path for every problem) and
+  // exits non-zero if anything is malformed.
   // ------------------------------------------------------------------
   if (validateOnly) {
     if (files.length === 0) {
       console.log("No failure-summary.json files found — nothing to validate.");
+      if (reportJson) await writeValidationReport(reportJson, buildValidationReport([]));
       return;
     }
-    let bad = 0;
+    const perFile = [];
     for (const f of files) {
-      const results = await validateArtifactPair(f);
-      for (const r of results) {
-        if (r.valid) {
-          console.log(`✓ ${r.file} (schema v${r.version}${r.declaredVersion === null ? ", legacy/undeclared" : ""})`);
-          for (const w of r.warnings) console.log(`  ! ${w}`);
-        } else {
-          bad++;
-          console.error(`✗ ${r.file}`);
-          for (const e of r.errors) console.error(`  - ${e}`);
-          if (useGithub) console.log(`::error file=${r.file},title=Schema validation failed::${r.errors[0]}`);
-        }
-      }
+      const results = await validateArtifactPair(f, { migrate });
+      perFile.push({ summary: relative(process.cwd(), f), results });
     }
-    if (bad > 0) {
-      console.error(`\nSchema validation failed for ${bad} file(s).`);
+    const report = buildValidationReport(perFile);
+    printValidationReport(report, useGithub);
+    if (reportJson) {
+      const written = await writeValidationReport(reportJson, report);
+      console.log(`\nValidation report → ${written}`);
+    }
+    if (report.failedFiles > 0) {
+      console.error(`\nSchema validation failed for ${report.failedFiles} file(s).`);
       process.exit(1);
     }
-    console.log(`\nAll artifacts valid (${files.length} summary file(s)).`);
+    console.log(`\nAll artifacts valid (${report.totalSummaries} summary file(s), ${report.totalFiles} document(s)).`);
     return;
   }
+
 
   // ------------------------------------------------------------------
   // --csv: stable divergence rows for CI dashboards.
