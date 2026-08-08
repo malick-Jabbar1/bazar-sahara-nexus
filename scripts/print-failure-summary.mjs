@@ -941,8 +941,27 @@ async function writeValidationReport(target, report) {
 
 async function main() {
 
-  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson, migrate, paths } = parseArgs(process.argv.slice(2));
+  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson, annotateFrom, migrate, paths } = parseArgs(process.argv.slice(2));
   let { csv } = parseArgs(process.argv.slice(2));
+
+  // ------------------------------------------------------------------
+  // --annotate-from: emit GitHub annotations straight from a previously
+  // written --report-json document (no text re-parsing in CI).
+  // ------------------------------------------------------------------
+  if (annotateFrom) {
+    const raw = await readFile(annotateFrom, "utf8").catch(() => null);
+    if (raw === null) {
+      console.error(`Validation report not found: ${annotateFrom}`);
+      process.exit(failOnAny ? 1 : 0);
+      return;
+    }
+    let report;
+    try { report = JSON.parse(raw); }
+    catch (e) { console.error(`Invalid validation report ${annotateFrom}: ${e.message}`); process.exit(1); return; }
+    for (const line of buildAnnotationsFromReport(report)) console.log(line);
+    if (report.failedFiles > 0 && failOnAny) process.exit(1);
+    return;
+  }
   // `--csv` takes an optional path. If the value turned out to be an
   // existing directory it was really an input path, not an output file —
   // fall back to stdout and scan that directory instead.
@@ -950,16 +969,21 @@ async function main() {
     const st = await stat(csv).catch(() => null);
     if (st?.isDirectory()) { paths.push(csv); csv = "-"; }
   }
-  const files = await resolveInputs(paths);
+  // Cycle bundles downloaded from summary.html are text files, not
+  // failure-summary.json — keep them out of the normal input scan.
+  const bundlePaths = paths.filter((p) => isBundlePath(p));
+  const scanPaths = paths.filter((p) => !isBundlePath(p));
+  const files = await resolveInputs(scanPaths.length || bundlePaths.length ? scanPaths : paths);
 
   // ------------------------------------------------------------------
   // --validate-only / --validate-many / --report-json: schema gate over
-  // any number of failure-summary.json files. Prints a per-file
-  // pass/fail report (with the exact JSON path for every problem) and
-  // exits non-zero if anything is malformed.
+  // any number of failure-summary.json files and/or downloaded cycle
+  // bundles (whose embedded failure-summary.json + cycle-events.json are
+  // validated together). Prints a per-file pass/fail report with the
+  // exact JSON path for every problem and exits non-zero on any error.
   // ------------------------------------------------------------------
   if (validateOnly) {
-    if (files.length === 0) {
+    if (files.length === 0 && bundlePaths.length === 0) {
       console.log("No failure-summary.json files found — nothing to validate.");
       if (reportJson) await writeValidationReport(reportJson, buildValidationReport([]));
       return;
@@ -968,6 +992,10 @@ async function main() {
     for (const f of files) {
       const results = await validateArtifactPair(f, { migrate });
       perFile.push({ summary: relative(process.cwd(), f), results });
+    }
+    for (const b of bundlePaths) {
+      const results = await validateBundle(b, { migrate });
+      perFile.push({ summary: relative(process.cwd(), b), results });
     }
     const report = buildValidationReport(perFile);
     printValidationReport(report, useGithub);
@@ -979,9 +1007,11 @@ async function main() {
       console.error(`\nSchema validation failed for ${report.failedFiles} file(s).`);
       process.exit(1);
     }
-    console.log(`\nAll artifacts valid (${report.totalSummaries} summary file(s), ${report.totalFiles} document(s)).`);
+    console.log(`\nAll artifacts valid (${report.totalSummaries} input(s), ${report.totalFiles} document(s)).`);
     return;
   }
+
+
 
 
   // ------------------------------------------------------------------
