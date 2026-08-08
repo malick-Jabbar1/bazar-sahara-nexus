@@ -17,7 +17,10 @@
  *   node scripts/print-failure-summary.mjs --csv divergences.csv  # CSV of divergences
  *   node scripts/print-failure-summary.mjs --validate-many a.json b.json  # per-file pass/fail report
  *   node scripts/print-failure-summary.mjs --report-json validation-report.json
+ *   node scripts/print-failure-summary.mjs --validate-many cycle-3-bundle.txt  # bundle from summary.html
+ *   node scripts/print-failure-summary.mjs --annotate-from validation-report.json --github
  *   node scripts/print-failure-summary.mjs --validate-only --no-migrate  # disable v1→v2 migration
+
  *
  * `--json` prints a JSON document (never mixed with the human-readable
  * table) so CI steps can `jq` the failing cycle, deltas, and artifact
