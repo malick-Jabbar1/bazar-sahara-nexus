@@ -837,13 +837,26 @@ export function buildValidationReport(perFile) {
         schemaVersion: r.version ?? null,
         declaredSchemaVersion: r.declaredVersion ?? null,
         failingSchemaVersion: r.valid ? null : (r.declaredVersion ?? null),
+        source: r.bundle ? "cycle-bundle" : "artifact",
+        bundle: r.bundle ?? null,
         migrated: Boolean(r.migrated),
         migrations: r.migrations ?? [],
+        migrationTrace: (r.migrationTrace ?? []).map((t) => ({
+          path: t.path,
+          field: t.field,
+          action: t.action,
+          value: t.value,
+          sourceFields: t.sourceFields ?? [],
+          fromVersion: t.fromVersion ?? null,
+          toVersion: t.toVersion ?? null,
+          reason: t.reason ?? null,
+        })),
         missingPaths: entries.filter((e) => e.missing && e.path).map((e) => e.path),
         invalidPaths: entries.filter((e) => !e.missing && e.path).map((e) => e.path),
         errors: entries,
         warnings: r.warnings ?? [],
       });
+
     }
   }
   const failed = files.filter((f) => f.status === "fail");
