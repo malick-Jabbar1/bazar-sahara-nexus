@@ -251,34 +251,54 @@ export function validateCycleEvents(doc, label = "cycle-events.json") {
 /**
  * Migrate a legacy document up to CURRENT_SCHEMA_VERSION when the
  * missing v2 fields can be derived. Never invents convergence metrics.
- * Returns `{ doc, migrations, migrated }` where `migrations` is a list
- * of human-readable "assumed X because Y" notes.
+ * Returns `{ doc, migrations, migrated, trace }` where `migrations` is a
+ * list of human-readable notes and `trace` is the structured per-path
+ * record consumed by `--report-json`:
+ *
+ *   { path, field, action: "derived"|"defaulted"|"assumed"|"upgraded",
+ *     value, sourceFields: string[], fromVersion, toVersion, reason }
  */
 export function migrateDocument(doc, kind) {
   const migrations = [];
-  if (!isObj(doc)) return { doc, migrations, migrated: false };
+  const trace = [];
+  if (!isObj(doc)) return { doc, migrations, migrated: false, trace };
   const { version, declared } = resolveSchemaVersion(doc, kind);
   if (declared !== null && version >= CURRENT_SCHEMA_VERSION) {
-    return { doc, migrations, migrated: false };
+    return { doc, migrations, migrated: false, trace };
   }
   const out = { ...doc };
-  const set = (key, value, why) => {
+  const record = (key, value, action, sourceFields, why) => {
     out[key] = value;
-    migrations.push(`${kind}.${key}: defaulted to ${JSON.stringify(value)} (${why})`);
+    migrations.push(`${kind}.${key}: ${action} to ${JSON.stringify(value)} (${why})`);
+    trace.push({
+      path: `${kind}.${key}`,
+      field: key,
+      action,
+      value,
+      sourceFields,
+      fromVersion: declared === null ? null : declared,
+      toVersion: CURRENT_SCHEMA_VERSION,
+      reason: why,
+    });
   };
+  // `defaulted` keeps the historical wording used by the printed report.
+  const set = (key, value, why) => record(key, value, "defaulted", [], why);
+  const derive = (key, value, sources, why) => record(key, value, "derived", sources, why);
+  const assume = (key, value, why) => record(key, value, "assumed", [], why);
 
+  const idSources = ["specFile", "testTitle"].filter((f) => typeof out[f] === "string" && out[f]);
   const derivedId =
     typeof out.testId === "string" && out.testId
       ? out.testId
-      : [out.specFile, out.testTitle].filter((v) => typeof v === "string" && v).join(" › ");
+      : idSources.map((f) => out[f]).join(" › ");
 
   if (typeof out.testId !== "string" || !out.testId) {
-    if (derivedId) set("testId", derivedId, "derived from specFile/testTitle");
+    if (derivedId) derive("testId", derivedId, idSources, "derived from specFile/testTitle");
   }
 
   if (kind === "failure-summary") {
     if (typeof out.status !== "string" || !out.status) {
-      set("status", "failed", "legacy summaries were only written on failure");
+      assume("status", "failed", "legacy summaries were only written on failure");
     }
     if (typeof out.attempt !== "number" || !Number.isFinite(out.attempt)) {
       set("attempt", 0, "legacy artifacts did not record retry attempts");
@@ -286,20 +306,150 @@ export function migrateDocument(doc, kind) {
   } else if (kind === "cycle-events") {
     if (typeof out.testTitle !== "string" || !out.testTitle) {
       if (typeof out.testId === "string" && out.testId) {
-        set("testTitle", out.testId.split(" › ").pop(), "derived from testId");
+        derive("testTitle", out.testId.split(" › ").pop(), ["testId"], "derived from testId");
       }
     }
   }
 
   if (migrations.length === 0 && declared !== null) {
-    return { doc, migrations, migrated: false };
+    return { doc, migrations, migrated: false, trace };
   }
   out.schemaVersion = CURRENT_SCHEMA_VERSION;
-  migrations.push(
-    `${kind}.schemaVersion: ${declared === null ? "undeclared (legacy v1)" : `v${declared}`} → v${CURRENT_SCHEMA_VERSION}`,
-  );
-  return { doc: out, migrations, migrated: true };
+  const versionNote = `${kind}.schemaVersion: ${declared === null ? "undeclared (legacy v1)" : `v${declared}`} → v${CURRENT_SCHEMA_VERSION}`;
+  migrations.push(versionNote);
+  trace.push({
+    path: `${kind}.schemaVersion`,
+    field: "schemaVersion",
+    action: "upgraded",
+    value: CURRENT_SCHEMA_VERSION,
+    sourceFields: declared === null ? [] : ["schemaVersion"],
+    fromVersion: declared === null ? null : declared,
+    toVersion: CURRENT_SCHEMA_VERSION,
+    reason: declared === null ? "undeclared schemaVersion treated as legacy v1" : `upgraded from v${declared}`,
+  });
+  return { doc: out, migrations, migrated: true, trace };
 }
+
+// ---------------------------------------------------------------------
+// Cycle bundles. summary.html emits a single `cycle-<n>-bundle.txt`
+// with `===== SECTION =====` headers; `--bundle-dir` writes a directory
+// with a bundle-manifest.json. Both can be fed to --validate-many so a
+// downloaded bundle is checked as a unit (summary + cycle events).
+// ---------------------------------------------------------------------
+
+/** Split a bundle text file into `{ [sectionTitle]: body }`. */
+export function parseBundleSections(text) {
+  const sections = {};
+  let current = null;
+  const buf = [];
+  const flush = () => {
+    if (current !== null) sections[current] = buf.join("\n").trim();
+    buf.length = 0;
+  };
+  for (const line of String(text ?? "").split("\n")) {
+    const m = /^=====\s+(.*?)\s+=====$/.exec(line.trim());
+    if (m) {
+      flush();
+      current = m[1];
+    } else if (current !== null) {
+      buf.push(line);
+    }
+  }
+  flush();
+  return sections;
+}
+
+/**
+ * Pull the embedded JSON documents out of a downloaded cycle bundle.
+ * Returns `{ docs: { "failure-summary"?, "cycle-events"? }, errors }`.
+ */
+export function extractBundleDocuments(text) {
+  const sections = parseBundleSections(text);
+  const docs = {};
+  const errors = [];
+  const pick = (kind, file) => {
+    const title = Object.keys(sections).find((t) => t.includes(file));
+    if (!title) return;
+    const body = sections[title];
+    if (!body || /^\(unavailable/.test(body)) {
+      errors.push(`${file}: section present but empty (open summary.html over http to include it)`);
+      return;
+    }
+    try { docs[kind] = JSON.parse(body); }
+    catch (e) { errors.push(`${file}: not valid JSON: ${e.message}`); }
+  };
+  pick("failure-summary", "failure-summary.json");
+  pick("cycle-events", "cycle-events.json");
+  return { docs, errors, sections };
+}
+
+/** True when a path looks like a downloaded bundle text file. */
+export function isBundlePath(p) {
+  return /bundle.*\.txt$/i.test(basename(p));
+}
+
+/**
+ * Validate the two JSON documents embedded in a downloaded cycle bundle
+ * together, so a bundle handed to `--validate-many` is checked as a unit.
+ */
+export async function validateBundle(bundlePath, { migrate = true } = {}) {
+  const label = relative(process.cwd(), bundlePath);
+  const raw = await readFile(bundlePath, "utf8").catch(() => null);
+  if (raw === null) {
+    return [{ file: label, kind: "cycle-bundle", valid: false, errors: ["file not found"], warnings: [], migrations: [], migrationTrace: [] }];
+  }
+  const { docs, errors } = extractBundleDocuments(raw);
+  const results = [];
+  for (const e of errors) {
+    results.push({ file: label, kind: "cycle-bundle", valid: false, errors: [e], warnings: [], migrations: [], migrationTrace: [] });
+  }
+  const validators = {
+    "failure-summary": validateFailureSummary,
+    "cycle-events": validateCycleEvents,
+  };
+  for (const kind of ["failure-summary", "cycle-events"]) {
+    const entry = `${label}#${kind}.json`;
+    let doc = docs[kind];
+    if (doc === undefined) {
+      results.push({
+        file: entry,
+        kind,
+        valid: false,
+        errors: [`${kind}.json: missing from bundle — regenerate it from summary.html`],
+        warnings: [],
+        migrations: [],
+        migrationTrace: [],
+      });
+      continue;
+    }
+    let migrations = [];
+    let migrationTrace = [];
+    let migrated = false;
+    if (migrate) {
+      const m = migrateDocument(doc, kind);
+      doc = m.doc;
+      migrations = m.migrations;
+      migrationTrace = m.trace;
+      migrated = m.migrated;
+    }
+    const res = validators[kind](doc, entry);
+    results.push({
+      file: entry,
+      kind,
+      bundle: label,
+      valid: res.valid,
+      version: res.version,
+      declaredVersion: res.declaredVersion ?? null,
+      migrated,
+      migrations,
+      migrationTrace,
+      errors: res.errors,
+      warnings: res.warnings ?? [],
+    });
+  }
+  return results;
+}
+
 
 
 class SchemaError extends Error {
