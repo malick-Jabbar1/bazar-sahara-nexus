@@ -436,6 +436,9 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
     // single text file. When fetch fails (file:// origin), the bundle
     // still contains the in-memory event slice grouped by kind.
     const bundleBtn = document.getElementById('cycle-bundle');
+    const EMBEDDED_FAILURE_SUMMARY = ${JSON.stringify(jsonSummary)};
+    const EMBEDDED_CYCLE_EVENTS = ${JSON.stringify(cycleJson)};
+
     async function safeFetchText(url) {
       try { const r = await fetch(url); if (!r.ok) return null; return await r.text(); }
       catch { return null; }
