@@ -17,7 +17,10 @@
  *   node scripts/print-failure-summary.mjs --csv divergences.csv  # CSV of divergences
  *   node scripts/print-failure-summary.mjs --validate-many a.json b.json  # per-file pass/fail report
  *   node scripts/print-failure-summary.mjs --report-json validation-report.json
+ *   node scripts/print-failure-summary.mjs --validate-many cycle-3-bundle.txt  # bundle from summary.html
+ *   node scripts/print-failure-summary.mjs --annotate-from validation-report.json --github
  *   node scripts/print-failure-summary.mjs --validate-only --no-migrate  # disable v1→v2 migration
+
  *
  * `--json` prints a JSON document (never mixed with the human-readable
  * table) so CI steps can `jq` the failing cycle, deltas, and artifact
@@ -56,8 +59,9 @@ export function parseArgs(argv) {
   const hasFlag = (name) => argv.some((a) => a === name || a.startsWith(`${name}=`));
   const csvArg = hasFlag("--csv") ? (valueOf("--csv") ?? "-") : null;
   const reportJson = hasFlag("--report-json") ? (valueOf("--report-json") ?? "validation-report.json") : null;
+  const annotateFrom = hasFlag("--annotate-from") ? (valueOf("--annotate-from") ?? "validation-report.json") : null;
   const consumed = new Set();
-  for (const name of ["--cycle", "--bundle-dir", "--csv", "--report-json"]) {
+  for (const name of ["--cycle", "--bundle-dir", "--csv", "--report-json", "--annotate-from"]) {
     const i = argv.indexOf(name);
     if (i !== -1 && argv[i + 1] && !argv[i + 1].startsWith("--")) consumed.add(argv[i + 1]);
   }
@@ -69,10 +73,12 @@ export function parseArgs(argv) {
     bundleDir,
     csv: csvArg,
     reportJson,
+    annotateFrom,
     migrate: !hasFlag("--no-migrate"),
     validateOnly: hasFlag("--validate-only") || hasFlag("--validate-many") || reportJson !== null,
     paths: argv.filter((a) => !a.startsWith("--") && !consumed.has(a)),
   };
+
 
 }
 
@@ -251,34 +257,54 @@ export function validateCycleEvents(doc, label = "cycle-events.json") {
 /**
  * Migrate a legacy document up to CURRENT_SCHEMA_VERSION when the
  * missing v2 fields can be derived. Never invents convergence metrics.
- * Returns `{ doc, migrations, migrated }` where `migrations` is a list
- * of human-readable "assumed X because Y" notes.
+ * Returns `{ doc, migrations, migrated, trace }` where `migrations` is a
+ * list of human-readable notes and `trace` is the structured per-path
+ * record consumed by `--report-json`:
+ *
+ *   { path, field, action: "derived"|"defaulted"|"assumed"|"upgraded",
+ *     value, sourceFields: string[], fromVersion, toVersion, reason }
  */
 export function migrateDocument(doc, kind) {
   const migrations = [];
-  if (!isObj(doc)) return { doc, migrations, migrated: false };
+  const trace = [];
+  if (!isObj(doc)) return { doc, migrations, migrated: false, trace };
   const { version, declared } = resolveSchemaVersion(doc, kind);
   if (declared !== null && version >= CURRENT_SCHEMA_VERSION) {
-    return { doc, migrations, migrated: false };
+    return { doc, migrations, migrated: false, trace };
   }
   const out = { ...doc };
-  const set = (key, value, why) => {
+  const record = (key, value, action, sourceFields, why) => {
     out[key] = value;
-    migrations.push(`${kind}.${key}: defaulted to ${JSON.stringify(value)} (${why})`);
+    migrations.push(`${kind}.${key}: ${action} to ${JSON.stringify(value)} (${why})`);
+    trace.push({
+      path: `${kind}.${key}`,
+      field: key,
+      action,
+      value,
+      sourceFields,
+      fromVersion: declared === null ? null : declared,
+      toVersion: CURRENT_SCHEMA_VERSION,
+      reason: why,
+    });
   };
+  // `defaulted` keeps the historical wording used by the printed report.
+  const set = (key, value, why) => record(key, value, "defaulted", [], why);
+  const derive = (key, value, sources, why) => record(key, value, "derived", sources, why);
+  const assume = (key, value, why) => record(key, value, "assumed", [], why);
 
+  const idSources = ["specFile", "testTitle"].filter((f) => typeof out[f] === "string" && out[f]);
   const derivedId =
     typeof out.testId === "string" && out.testId
       ? out.testId
-      : [out.specFile, out.testTitle].filter((v) => typeof v === "string" && v).join(" › ");
+      : idSources.map((f) => out[f]).join(" › ");
 
   if (typeof out.testId !== "string" || !out.testId) {
-    if (derivedId) set("testId", derivedId, "derived from specFile/testTitle");
+    if (derivedId) derive("testId", derivedId, idSources, "derived from specFile/testTitle");
   }
 
   if (kind === "failure-summary") {
     if (typeof out.status !== "string" || !out.status) {
-      set("status", "failed", "legacy summaries were only written on failure");
+      assume("status", "failed", "legacy summaries were only written on failure");
     }
     if (typeof out.attempt !== "number" || !Number.isFinite(out.attempt)) {
       set("attempt", 0, "legacy artifacts did not record retry attempts");
@@ -286,20 +312,150 @@ export function migrateDocument(doc, kind) {
   } else if (kind === "cycle-events") {
     if (typeof out.testTitle !== "string" || !out.testTitle) {
       if (typeof out.testId === "string" && out.testId) {
-        set("testTitle", out.testId.split(" › ").pop(), "derived from testId");
+        derive("testTitle", out.testId.split(" › ").pop(), ["testId"], "derived from testId");
       }
     }
   }
 
   if (migrations.length === 0 && declared !== null) {
-    return { doc, migrations, migrated: false };
+    return { doc, migrations, migrated: false, trace };
   }
   out.schemaVersion = CURRENT_SCHEMA_VERSION;
-  migrations.push(
-    `${kind}.schemaVersion: ${declared === null ? "undeclared (legacy v1)" : `v${declared}`} → v${CURRENT_SCHEMA_VERSION}`,
-  );
-  return { doc: out, migrations, migrated: true };
+  const versionNote = `${kind}.schemaVersion: ${declared === null ? "undeclared (legacy v1)" : `v${declared}`} → v${CURRENT_SCHEMA_VERSION}`;
+  migrations.push(versionNote);
+  trace.push({
+    path: `${kind}.schemaVersion`,
+    field: "schemaVersion",
+    action: "upgraded",
+    value: CURRENT_SCHEMA_VERSION,
+    sourceFields: declared === null ? [] : ["schemaVersion"],
+    fromVersion: declared === null ? null : declared,
+    toVersion: CURRENT_SCHEMA_VERSION,
+    reason: declared === null ? "undeclared schemaVersion treated as legacy v1" : `upgraded from v${declared}`,
+  });
+  return { doc: out, migrations, migrated: true, trace };
 }
+
+// ---------------------------------------------------------------------
+// Cycle bundles. summary.html emits a single `cycle-<n>-bundle.txt`
+// with `===== SECTION =====` headers; `--bundle-dir` writes a directory
+// with a bundle-manifest.json. Both can be fed to --validate-many so a
+// downloaded bundle is checked as a unit (summary + cycle events).
+// ---------------------------------------------------------------------
+
+/** Split a bundle text file into `{ [sectionTitle]: body }`. */
+export function parseBundleSections(text) {
+  const sections = {};
+  let current = null;
+  const buf = [];
+  const flush = () => {
+    if (current !== null) sections[current] = buf.join("\n").trim();
+    buf.length = 0;
+  };
+  for (const line of String(text ?? "").split("\n")) {
+    const m = /^=====\s+(.*?)\s+=====$/.exec(line.trim());
+    if (m) {
+      flush();
+      current = m[1];
+    } else if (current !== null) {
+      buf.push(line);
+    }
+  }
+  flush();
+  return sections;
+}
+
+/**
+ * Pull the embedded JSON documents out of a downloaded cycle bundle.
+ * Returns `{ docs: { "failure-summary"?, "cycle-events"? }, errors }`.
+ */
+export function extractBundleDocuments(text) {
+  const sections = parseBundleSections(text);
+  const docs = {};
+  const errors = [];
+  const pick = (kind, file) => {
+    const title = Object.keys(sections).find((t) => t.includes(file));
+    if (!title) return;
+    const body = sections[title];
+    if (!body || /^\(unavailable/.test(body)) {
+      errors.push(`${file}: section present but empty (open summary.html over http to include it)`);
+      return;
+    }
+    try { docs[kind] = JSON.parse(body); }
+    catch (e) { errors.push(`${file}: not valid JSON: ${e.message}`); }
+  };
+  pick("failure-summary", "failure-summary.json");
+  pick("cycle-events", "cycle-events.json");
+  return { docs, errors, sections };
+}
+
+/** True when a path looks like a downloaded bundle text file. */
+export function isBundlePath(p) {
+  return /bundle.*\.txt$/i.test(basename(p));
+}
+
+/**
+ * Validate the two JSON documents embedded in a downloaded cycle bundle
+ * together, so a bundle handed to `--validate-many` is checked as a unit.
+ */
+export async function validateBundle(bundlePath, { migrate = true } = {}) {
+  const label = relative(process.cwd(), bundlePath);
+  const raw = await readFile(bundlePath, "utf8").catch(() => null);
+  if (raw === null) {
+    return [{ file: label, kind: "cycle-bundle", valid: false, errors: ["file not found"], warnings: [], migrations: [], migrationTrace: [] }];
+  }
+  const { docs, errors } = extractBundleDocuments(raw);
+  const results = [];
+  for (const e of errors) {
+    results.push({ file: label, kind: "cycle-bundle", valid: false, errors: [e], warnings: [], migrations: [], migrationTrace: [] });
+  }
+  const validators = {
+    "failure-summary": validateFailureSummary,
+    "cycle-events": validateCycleEvents,
+  };
+  for (const kind of ["failure-summary", "cycle-events"]) {
+    const entry = `${label}#${kind}.json`;
+    let doc = docs[kind];
+    if (doc === undefined) {
+      results.push({
+        file: entry,
+        kind,
+        valid: false,
+        errors: [`${kind}.json: missing from bundle — regenerate it from summary.html`],
+        warnings: [],
+        migrations: [],
+        migrationTrace: [],
+      });
+      continue;
+    }
+    let migrations = [];
+    let migrationTrace = [];
+    let migrated = false;
+    if (migrate) {
+      const m = migrateDocument(doc, kind);
+      doc = m.doc;
+      migrations = m.migrations;
+      migrationTrace = m.trace;
+      migrated = m.migrated;
+    }
+    const res = validators[kind](doc, entry);
+    results.push({
+      file: entry,
+      kind,
+      bundle: label,
+      valid: res.valid,
+      version: res.version,
+      declaredVersion: res.declaredVersion ?? null,
+      migrated,
+      migrations,
+      migrationTrace,
+      errors: res.errors,
+      warnings: res.warnings ?? [],
+    });
+  }
+  return results;
+}
+
 
 
 class SchemaError extends Error {
@@ -521,11 +677,13 @@ export async function validateArtifactPair(summaryPath, { migrate = true } = {})
     try { doc = JSON.parse(raw); }
     catch (e) { results.push({ file: label, kind, valid: false, errors: [`not valid JSON: ${e.message}`], warnings: [], migrations: [] }); return; }
     let migrations = [];
+    let migrationTrace = [];
     let migrated = false;
     if (migrate) {
       const m = migrateDocument(doc, kind);
       doc = m.doc;
       migrations = m.migrations;
+      migrationTrace = m.trace;
       migrated = m.migrated;
     }
     const res = validator(doc, label);
@@ -537,9 +695,11 @@ export async function validateArtifactPair(summaryPath, { migrate = true } = {})
       declaredVersion: res.declaredVersion ?? null,
       migrated,
       migrations,
+      migrationTrace,
       errors: res.errors,
       warnings: res.warnings ?? [],
     });
+
   };
   await check(summaryPath, validateFailureSummary, false, "failure-summary");
   await check(join(dirname(summaryPath), "cycle-events.json"), validateCycleEvents, true, "cycle-events");
@@ -683,13 +843,26 @@ export function buildValidationReport(perFile) {
         schemaVersion: r.version ?? null,
         declaredSchemaVersion: r.declaredVersion ?? null,
         failingSchemaVersion: r.valid ? null : (r.declaredVersion ?? null),
+        source: r.bundle ? "cycle-bundle" : "artifact",
+        bundle: r.bundle ?? null,
         migrated: Boolean(r.migrated),
         migrations: r.migrations ?? [],
+        migrationTrace: (r.migrationTrace ?? []).map((t) => ({
+          path: t.path,
+          field: t.field,
+          action: t.action,
+          value: t.value,
+          sourceFields: t.sourceFields ?? [],
+          fromVersion: t.fromVersion ?? null,
+          toVersion: t.toVersion ?? null,
+          reason: t.reason ?? null,
+        })),
         missingPaths: entries.filter((e) => e.missing && e.path).map((e) => e.path),
         invalidPaths: entries.filter((e) => !e.missing && e.path).map((e) => e.path),
         errors: entries,
         warnings: r.warnings ?? [],
       });
+
     }
   }
   const failed = files.filter((f) => f.status === "fail");
@@ -706,6 +879,37 @@ export function buildValidationReport(perFile) {
   };
 }
 
+/**
+ * Build GitHub Actions annotation lines straight from a validation
+ * report document. CI consumes the `--report-json` file with
+ * `--annotate-from` instead of re-deriving annotations from text output,
+ * so the annotations and the machine-readable report can never drift.
+ */
+export function buildAnnotationsFromReport(report) {
+  const lines = [];
+  const esc = (s) => String(s ?? "").replace(/\r?\n/g, " ").replace(/::/g, ":");
+  for (const f of report?.files ?? []) {
+    if (f.status !== "fail") continue;
+    const first = f.errors?.[0];
+    const detail = `${first?.path ? `${first.path}: ` : ""}${first?.message ?? "invalid"}`;
+    const extra = (f.errors?.length ?? 0) > 1 ? ` (+${f.errors.length - 1} more)` : "";
+    lines.push(
+      `::error file=${esc(f.bundle ?? f.file)},title=Schema validation failed (${esc(f.kind ?? "artifact")})::${esc(detail)}${extra}`,
+    );
+  }
+  for (const f of report?.files ?? []) {
+    for (const t of f.migrationTrace ?? []) {
+      if (t.action === "upgraded") continue;
+      lines.push(
+        `::notice file=${esc(f.bundle ?? f.file)},title=Legacy field ${esc(t.action)}::${esc(t.path)} = ${esc(JSON.stringify(t.value))}${
+          (t.sourceFields ?? []).length ? ` from ${esc(t.sourceFields.join(", "))}` : ""
+        } — ${esc(t.reason)}`,
+      );
+    }
+  }
+  return lines;
+}
+
 function printValidationReport(report, useGithub) {
   console.log("");
   console.log("Validation report");
@@ -714,19 +918,25 @@ function printValidationReport(report, useGithub) {
   for (const f of report.files) {
     const mark = f.status === "pass" ? "✓ PASS" : "✗ FAIL";
     const ver = `v${f.schemaVersion ?? "?"}${f.declaredSchemaVersion === null ? "*" : ""}`;
-    console.log(`  ${pad(mark, 6)} ${pad(ver, 10)} ${f.file}`);
-    for (const m of f.migrations) console.log(`         migrated: ${m}`);
+    console.log(`  ${pad(mark, 6)} ${pad(ver, 10)} ${f.file}${f.source === "cycle-bundle" ? "  [bundle]" : ""}`);
+    for (const t of f.migrationTrace ?? []) {
+      console.log(
+        `         ${t.action}: ${t.path} = ${JSON.stringify(t.value)}${
+          (t.sourceFields ?? []).length ? ` ← ${t.sourceFields.join(", ")}` : ""
+        }`,
+      );
+    }
+    if (!(f.migrationTrace ?? []).length) for (const m of f.migrations) console.log(`         migrated: ${m}`);
     for (const w of f.warnings) console.log(`         ! ${w}`);
     for (const e of f.errors) console.error(`         - ${e.path ? `${e.path}: ` : ""}${e.message}`);
-    if (useGithub && f.status === "fail") {
-      console.log(`::error file=${f.file},title=Schema validation failed::${f.errors[0]?.path ?? f.file}: ${f.errors[0]?.message ?? "invalid"}`);
-    }
   }
   console.log("─".repeat(78));
   console.log(
     `  ${report.passedFiles} passed, ${report.failedFiles} failed, ${report.migratedFiles} migrated (v1 → v${CURRENT_SCHEMA_VERSION}); * = undeclared schemaVersion`,
   );
+  if (useGithub) for (const line of buildAnnotationsFromReport(report)) console.log(line);
 }
+
 
 async function writeValidationReport(target, report) {
   const abs = resolve(target);
@@ -737,8 +947,27 @@ async function writeValidationReport(target, report) {
 
 async function main() {
 
-  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson, migrate, paths } = parseArgs(process.argv.slice(2));
+  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson, annotateFrom, migrate, paths } = parseArgs(process.argv.slice(2));
   let { csv } = parseArgs(process.argv.slice(2));
+
+  // ------------------------------------------------------------------
+  // --annotate-from: emit GitHub annotations straight from a previously
+  // written --report-json document (no text re-parsing in CI).
+  // ------------------------------------------------------------------
+  if (annotateFrom) {
+    const raw = await readFile(annotateFrom, "utf8").catch(() => null);
+    if (raw === null) {
+      console.error(`Validation report not found: ${annotateFrom}`);
+      process.exit(failOnAny ? 1 : 0);
+      return;
+    }
+    let report;
+    try { report = JSON.parse(raw); }
+    catch (e) { console.error(`Invalid validation report ${annotateFrom}: ${e.message}`); process.exit(1); return; }
+    for (const line of buildAnnotationsFromReport(report)) console.log(line);
+    if (report.failedFiles > 0 && failOnAny) process.exit(1);
+    return;
+  }
   // `--csv` takes an optional path. If the value turned out to be an
   // existing directory it was really an input path, not an output file —
   // fall back to stdout and scan that directory instead.
@@ -746,16 +975,21 @@ async function main() {
     const st = await stat(csv).catch(() => null);
     if (st?.isDirectory()) { paths.push(csv); csv = "-"; }
   }
-  const files = await resolveInputs(paths);
+  // Cycle bundles downloaded from summary.html are text files, not
+  // failure-summary.json — keep them out of the normal input scan.
+  const bundlePaths = paths.filter((p) => isBundlePath(p));
+  const scanPaths = paths.filter((p) => !isBundlePath(p));
+  const files = await resolveInputs(scanPaths.length || bundlePaths.length ? scanPaths : paths);
 
   // ------------------------------------------------------------------
   // --validate-only / --validate-many / --report-json: schema gate over
-  // any number of failure-summary.json files. Prints a per-file
-  // pass/fail report (with the exact JSON path for every problem) and
-  // exits non-zero if anything is malformed.
+  // any number of failure-summary.json files and/or downloaded cycle
+  // bundles (whose embedded failure-summary.json + cycle-events.json are
+  // validated together). Prints a per-file pass/fail report with the
+  // exact JSON path for every problem and exits non-zero on any error.
   // ------------------------------------------------------------------
   if (validateOnly) {
-    if (files.length === 0) {
+    if (files.length === 0 && bundlePaths.length === 0) {
       console.log("No failure-summary.json files found — nothing to validate.");
       if (reportJson) await writeValidationReport(reportJson, buildValidationReport([]));
       return;
@@ -764,6 +998,10 @@ async function main() {
     for (const f of files) {
       const results = await validateArtifactPair(f, { migrate });
       perFile.push({ summary: relative(process.cwd(), f), results });
+    }
+    for (const b of bundlePaths) {
+      const results = await validateBundle(b, { migrate });
+      perFile.push({ summary: relative(process.cwd(), b), results });
     }
     const report = buildValidationReport(perFile);
     printValidationReport(report, useGithub);
@@ -775,9 +1013,11 @@ async function main() {
       console.error(`\nSchema validation failed for ${report.failedFiles} file(s).`);
       process.exit(1);
     }
-    console.log(`\nAll artifacts valid (${report.totalSummaries} summary file(s), ${report.totalFiles} document(s)).`);
+    console.log(`\nAll artifacts valid (${report.totalSummaries} input(s), ${report.totalFiles} document(s)).`);
     return;
   }
+
+
 
 
   // ------------------------------------------------------------------

@@ -14,6 +14,9 @@ import {
   buildDivergencesCsv,
   validateArtifactPair,
   migrateDocument,
+  extractBundleDocuments,
+  isBundlePath,
+  buildAnnotationsFromReport,
   buildValidationReport,
   parseErrorPaths,
   CSV_COLUMNS,
@@ -427,7 +430,7 @@ describe("legacy migration + validation report", () => {
     expect(doc.testId).toBe("e2e/a.spec.ts › converges");
     expect(doc.status).toBe("failed");
     expect(doc.attempt).toBe(0);
-    expect(migrations.join("\n")).toMatch(/defaulted to "failed"/);
+    expect(migrations.join("\n")).toMatch(/assumed to "failed"/);
     expect(validateFailureSummary(doc).valid).toBe(true);
   });
 
@@ -472,5 +475,84 @@ describe("legacy migration + validation report", () => {
     expect(bad.missingPaths).toEqual(["a/cycle-events.json.testId"]);
     expect(bad.invalidPaths).toEqual(["a/cycle-events.json.cycles"]);
     expect(bad.failingSchemaVersion).toBe(null);
+  });
+});
+
+describe("migration trace, cycle bundles, and report-driven annotations", () => {
+  it("records a structured per-path migration trace with source fields", () => {
+    const { trace } = migrateDocument(
+      { runCorrelationId: "run-1", specFile: "e2e/a.spec.ts", testTitle: "converges" },
+      "failure-summary",
+    );
+    const byPath = Object.fromEntries(trace.map((t) => [t.path, t]));
+    expect(byPath["failure-summary.testId"]).toMatchObject({
+      action: "derived",
+      sourceFields: ["specFile", "testTitle"],
+      value: "e2e/a.spec.ts › converges",
+    });
+    expect(byPath["failure-summary.status"].action).toBe("assumed");
+    expect(byPath["failure-summary.attempt"].action).toBe("defaulted");
+    expect(byPath["failure-summary.schemaVersion"]).toMatchObject({
+      action: "upgraded",
+      fromVersion: null,
+      toVersion: 2,
+    });
+  });
+
+  it("parses bundle sections and extracts both embedded JSON documents", () => {
+    const bundle = [
+      "Cycle bundle for cycle=2",
+      "===== CONSOLE (1) =====",
+      "CYCLE=2 hello",
+      "===== failure-summary.json (raw JSON) =====",
+      JSON.stringify({ schemaVersion: 2, runCorrelationId: "r", specFile: "a", testTitle: "t", testId: "i", status: "failed", attempt: 0 }),
+      "===== cycle-events.json (raw JSON) =====",
+      JSON.stringify({ schemaVersion: 2, runCorrelationId: "r", testId: "i", testTitle: "t", cycles: [] }),
+    ].join("\n");
+    const { docs, errors } = extractBundleDocuments(bundle);
+    expect(errors).toEqual([]);
+    expect(docs["failure-summary"].testId).toBe("i");
+    expect(docs["cycle-events"].cycles).toEqual([]);
+  });
+
+  it("flags a bundle that is missing one of the JSON documents", () => {
+    const { docs, errors } = extractBundleDocuments("===== CONSOLE (0) =====\n");
+    expect(docs["failure-summary"]).toBeUndefined();
+    expect(errors).toEqual([]);
+  });
+
+  it("recognises downloaded bundle filenames", () => {
+    expect(isBundlePath("cycle-3-bundle.txt")).toBe(true);
+    expect(isBundlePath("/tmp/x/cycle-__all__-bundle.txt")).toBe(true);
+    expect(isBundlePath("failure-summary.json")).toBe(false);
+  });
+
+  it("builds annotations from a validation report without re-parsing text", () => {
+    const report = buildValidationReport([
+      {
+        summary: "cycle-2-bundle.txt",
+        results: [
+          {
+            file: "cycle-2-bundle.txt#failure-summary.json",
+            bundle: "cycle-2-bundle.txt",
+            kind: "failure-summary",
+            valid: false,
+            errors: ["failure-summary.json.testId: required string, got undefined"],
+            warnings: [],
+            migrations: [],
+            migrationTrace: [
+              { path: "failure-summary.status", field: "status", action: "assumed", value: "failed", sourceFields: [], reason: "legacy" },
+            ],
+          },
+        ],
+      },
+    ]);
+    expect(report.files[0].source).toBe("cycle-bundle");
+    expect(report.files[0].migrationTrace[0].action).toBe("assumed");
+    const lines = buildAnnotationsFromReport(report);
+    expect(lines[0]).toContain("::error file=cycle-2-bundle.txt");
+    expect(lines[0]).toContain("failure-summary.json.testId");
+    expect(lines[1]).toContain("::notice");
+    expect(lines[1]).toContain("Legacy field assumed");
   });
 });

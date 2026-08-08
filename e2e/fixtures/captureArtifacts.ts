@@ -436,6 +436,9 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
     // single text file. When fetch fails (file:// origin), the bundle
     // still contains the in-memory event slice grouped by kind.
     const bundleBtn = document.getElementById('cycle-bundle');
+    const EMBEDDED_FAILURE_SUMMARY = ${JSON.stringify(jsonSummary)};
+    const EMBEDDED_CYCLE_EVENTS = ${JSON.stringify(cycleJson)};
+
     async function safeFetchText(url) {
       try { const r = await fetch(url); if (!r.ok) return null; return await r.text(); }
       catch { return null; }
@@ -463,6 +466,9 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
       ]);
       const sect = (title, body) =>
         '\\n===== ' + title + ' =====\\n' + (body || '(unavailable — open summary.html over http to include)') + '\\n';
+      // The two JSON artifacts are inlined (not fetched) so a bundle
+      // downloaded from a file:// page can still be schema-validated with
+      // `print-failure-summary.mjs --validate-many <bundle>.txt`.
       const parts = [
         'Cycle bundle for cycle=' + cycle,
         'Generated at ' + new Date().toISOString(),
@@ -470,9 +476,12 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
         sect('WEBSOCKET (' + grouped.WS.length + ')', grouped.WS.join('\\n')),
         sect('REST (' + grouped.REST.length + ')', grouped.REST.join('\\n')),
         sect('OTHER (' + grouped.OTHER.length + ')', grouped.OTHER.join('\\n')),
+        sect('failure-summary.json (raw JSON)', JSON.stringify(EMBEDDED_FAILURE_SUMMARY, null, 2)),
+        sect('cycle-events.json (raw JSON)', JSON.stringify(EMBEDDED_CYCLE_EVENTS, null, 2)),
         sect('timeline.txt (cycle-filtered)', filterByCycle(timeline, cycle)),
         sect('network.har (raw JSON)', har),
       ];
+
       const blob = new Blob([parts.join('\\n')], { type: 'text/plain' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);

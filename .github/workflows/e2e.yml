@@ -237,7 +237,18 @@ jobs:
       # before any downstream step tries to parse them.
       - name: Validate failure artifact schemas
         if: failure()
-        run: node scripts/print-failure-summary.mjs --validate-only --github || true
+        run: |
+          # Writes the machine-readable validation report (including the
+          # per-path v1 -> v2 migration trace). Cycle bundles downloaded
+          # from summary.html can be validated the same way:
+          #   node scripts/print-failure-summary.mjs --validate-many cycle-*-bundle.txt
+          node scripts/print-failure-summary.mjs --report-json validation-report.json || true
+
+      - name: Annotate schema validation from report JSON
+        if: failure()
+        # Annotations are emitted straight from validation-report.json —
+        # never re-derived from the human-readable text output.
+        run: node scripts/print-failure-summary.mjs --annotate-from validation-report.json --github || true
 
       - name: Annotate convergence failures
         if: failure()
@@ -258,6 +269,7 @@ jobs:
           name: cycle-bundle__${{ github.job }}__attempt-${{ github.run_attempt }}__run-${{ github.run_number }}
           path: |
             cycle-bundles/**
+            validation-report.json
             failure-summaries.json
           if-no-files-found: ignore
           retention-days: 30
