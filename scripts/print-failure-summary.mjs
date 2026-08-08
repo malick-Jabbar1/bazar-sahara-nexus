@@ -873,6 +873,37 @@ export function buildValidationReport(perFile) {
   };
 }
 
+/**
+ * Build GitHub Actions annotation lines straight from a validation
+ * report document. CI consumes the `--report-json` file with
+ * `--annotate-from` instead of re-deriving annotations from text output,
+ * so the annotations and the machine-readable report can never drift.
+ */
+export function buildAnnotationsFromReport(report) {
+  const lines = [];
+  const esc = (s) => String(s ?? "").replace(/\r?\n/g, " ").replace(/::/g, ":");
+  for (const f of report?.files ?? []) {
+    if (f.status !== "fail") continue;
+    const first = f.errors?.[0];
+    const detail = `${first?.path ? `${first.path}: ` : ""}${first?.message ?? "invalid"}`;
+    const extra = (f.errors?.length ?? 0) > 1 ? ` (+${f.errors.length - 1} more)` : "";
+    lines.push(
+      `::error file=${esc(f.bundle ?? f.file)},title=Schema validation failed (${esc(f.kind ?? "artifact")})::${esc(detail)}${extra}`,
+    );
+  }
+  for (const f of report?.files ?? []) {
+    for (const t of f.migrationTrace ?? []) {
+      if (t.action === "upgraded") continue;
+      lines.push(
+        `::notice file=${esc(f.bundle ?? f.file)},title=Legacy field ${esc(t.action)}::${esc(t.path)} = ${esc(JSON.stringify(t.value))}${
+          (t.sourceFields ?? []).length ? ` from ${esc(t.sourceFields.join(", "))}` : ""
+        } — ${esc(t.reason)}`,
+      );
+    }
+  }
+  return lines;
+}
+
 function printValidationReport(report, useGithub) {
   console.log("");
   console.log("Validation report");
@@ -881,19 +912,25 @@ function printValidationReport(report, useGithub) {
   for (const f of report.files) {
     const mark = f.status === "pass" ? "✓ PASS" : "✗ FAIL";
     const ver = `v${f.schemaVersion ?? "?"}${f.declaredSchemaVersion === null ? "*" : ""}`;
-    console.log(`  ${pad(mark, 6)} ${pad(ver, 10)} ${f.file}`);
-    for (const m of f.migrations) console.log(`         migrated: ${m}`);
+    console.log(`  ${pad(mark, 6)} ${pad(ver, 10)} ${f.file}${f.source === "cycle-bundle" ? "  [bundle]" : ""}`);
+    for (const t of f.migrationTrace ?? []) {
+      console.log(
+        `         ${t.action}: ${t.path} = ${JSON.stringify(t.value)}${
+          (t.sourceFields ?? []).length ? ` ← ${t.sourceFields.join(", ")}` : ""
+        }`,
+      );
+    }
+    if (!(f.migrationTrace ?? []).length) for (const m of f.migrations) console.log(`         migrated: ${m}`);
     for (const w of f.warnings) console.log(`         ! ${w}`);
     for (const e of f.errors) console.error(`         - ${e.path ? `${e.path}: ` : ""}${e.message}`);
-    if (useGithub && f.status === "fail") {
-      console.log(`::error file=${f.file},title=Schema validation failed::${f.errors[0]?.path ?? f.file}: ${f.errors[0]?.message ?? "invalid"}`);
-    }
   }
   console.log("─".repeat(78));
   console.log(
     `  ${report.passedFiles} passed, ${report.failedFiles} failed, ${report.migratedFiles} migrated (v1 → v${CURRENT_SCHEMA_VERSION}); * = undeclared schemaVersion`,
   );
+  if (useGithub) for (const line of buildAnnotationsFromReport(report)) console.log(line);
 }
+
 
 async function writeValidationReport(target, report) {
   const abs = resolve(target);
