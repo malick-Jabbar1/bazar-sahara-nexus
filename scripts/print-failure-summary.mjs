@@ -671,11 +671,13 @@ export async function validateArtifactPair(summaryPath, { migrate = true } = {})
     try { doc = JSON.parse(raw); }
     catch (e) { results.push({ file: label, kind, valid: false, errors: [`not valid JSON: ${e.message}`], warnings: [], migrations: [] }); return; }
     let migrations = [];
+    let migrationTrace = [];
     let migrated = false;
     if (migrate) {
       const m = migrateDocument(doc, kind);
       doc = m.doc;
       migrations = m.migrations;
+      migrationTrace = m.trace;
       migrated = m.migrated;
     }
     const res = validator(doc, label);
@@ -687,9 +689,11 @@ export async function validateArtifactPair(summaryPath, { migrate = true } = {})
       declaredVersion: res.declaredVersion ?? null,
       migrated,
       migrations,
+      migrationTrace,
       errors: res.errors,
       warnings: res.warnings ?? [],
     });
+
   };
   await check(summaryPath, validateFailureSummary, false, "failure-summary");
   await check(join(dirname(summaryPath), "cycle-events.json"), validateCycleEvents, true, "cycle-events");
