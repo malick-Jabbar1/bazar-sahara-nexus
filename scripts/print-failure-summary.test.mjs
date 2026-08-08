@@ -427,7 +427,7 @@ describe("legacy migration + validation report", () => {
     expect(doc.testId).toBe("e2e/a.spec.ts › converges");
     expect(doc.status).toBe("failed");
     expect(doc.attempt).toBe(0);
-    expect(migrations.join("\n")).toMatch(/defaulted to "failed"/);
+    expect(migrations.join("\n")).toMatch(/assumed to "failed"/);
     expect(validateFailureSummary(doc).valid).toBe(true);
   });
 
