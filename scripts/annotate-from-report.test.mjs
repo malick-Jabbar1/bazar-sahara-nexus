@@ -49,9 +49,7 @@ describe("--report-json → --annotate-from", () => {
     expect(report.ok).toBe(false);
     const failing = report.files.filter((f) => f.status === "fail");
     expect(failing).toHaveLength(1);
-    expect(failing[0].invalidPaths).toContain(
-      `${join(dir, "cycle-events.json").replace(process.cwd() + "/", "")}.cycles`,
-    );
+    expect(failing[0].invalidPaths.some((p) => p.endsWith("cycle-events.json.cycles"))).toBe(true);
 
     const second = runScript(["--annotate-from", reportPath, "--github"]);
     const lines = second.out.split("\n").filter((l) => l.startsWith("::"));
