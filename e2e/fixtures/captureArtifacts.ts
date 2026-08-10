@@ -263,13 +263,117 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
     contentType: "application/json",
   });
 
-  // ------------------------------------------------------------------
-  // Validate what we just wrote and render a banner when anything is
-  // missing or the wrong type. Paths are reported exactly as the printer
-  // reports them (`failure-summary.json.testId: …`).
-  // ------------------------------------------------------------------
-  const schemaProblems: SchemaProblem[] = [
-    ...validateArtifactDoc("failure-summary.json", jsonSummary as unknown as Record<string, unknown>, [
+  const html = renderSummaryHtml({
+    title,
+    runId: RUN_CORRELATION_ID,
+    status: testInfo.status ?? "unknown",
+    attempt: testInfo.retry,
+    durationMs: testInfo.duration,
+    verbose,
+    convergence: convergence ?? null,
+    jsonSummary,
+    cycleJson,
+    cycles: grouped.cycles,
+    artifactRowsHtml: rows,
+    screenshotsHtml: screenshots,
+  });
+  const p = join(out, "summary.html");
+  await safeWrite(p, html);
+  const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
+  await testInfo.attach(`summary__${attachSuffix}.html`, { path: p, contentType: "text/html" });
+}
+
+/**
+ * Structured record of one legacy (v1 → v2) field migration. Mirrors the
+ * `migrationTrace[]` entries emitted by
+ * `scripts/print-failure-summary.mjs --report-json`, so summary.html and
+ * the CI report explain a legacy artifact with identical wording.
+ */
+export type ArtifactTraceEntry = {
+  path: string;
+  field: string;
+  action: "derived" | "defaulted" | "assumed" | "upgraded";
+  value: unknown;
+  sourceFields: string[];
+  fromVersion: number | null;
+  toVersion: number;
+  reason: string;
+};
+
+/**
+ * Compute the v1 → v2 migration trace for an artifact document. Pure and
+ * read-only: it reports what the printer *would* assume/default/derive
+ * when the document is validated, without mutating the artifact.
+ */
+export function buildArtifactMigrationTrace(
+  kind: "failure-summary" | "cycle-events",
+  doc: Record<string, unknown> | null | undefined,
+): ArtifactTraceEntry[] {
+  if (!doc || typeof doc !== "object") return [];
+  const declaredRaw = (doc as Record<string, unknown>).schemaVersion;
+  const declared =
+    typeof declaredRaw === "number" && Number.isInteger(declaredRaw) && declaredRaw > 0
+      ? declaredRaw
+      : null;
+  if (declared !== null && declared >= ARTIFACT_SCHEMA_VERSION) return [];
+  const trace: ArtifactTraceEntry[] = [];
+  const push = (
+    field: string,
+    action: ArtifactTraceEntry["action"],
+    value: unknown,
+    sourceFields: string[],
+    reason: string,
+  ) =>
+    trace.push({
+      path: `${kind}.${field}`,
+      field,
+      action,
+      value,
+      sourceFields,
+      fromVersion: declared,
+      toVersion: ARTIFACT_SCHEMA_VERSION,
+      reason,
+    });
+  const str = (k: string) => {
+    const v = (doc as Record<string, unknown>)[k];
+    return typeof v === "string" && v ? v : null;
+  };
+  if (!str("testId")) {
+    const sources = ["specFile", "testTitle"].filter((f) => str(f));
+    const derived = sources.map((f) => str(f)).join(" › ");
+    if (derived) push("testId", "derived", derived, sources, "derived from specFile/testTitle");
+  }
+  if (kind === "failure-summary") {
+    if (!str("status")) {
+      push("status", "assumed", "failed", [], "legacy summaries were only written on failure");
+    }
+    const attempt = (doc as Record<string, unknown>).attempt;
+    if (typeof attempt !== "number" || !Number.isFinite(attempt)) {
+      push("attempt", "defaulted", 0, [], "legacy artifacts did not record retry attempts");
+    }
+  } else if (!str("testTitle") && str("testId")) {
+    push("testTitle", "derived", str("testId")!.split(" › ").pop(), ["testId"], "derived from testId");
+  }
+  if (trace.length === 0 && declared !== null) return [];
+  push(
+    "schemaVersion",
+    "upgraded",
+    ARTIFACT_SCHEMA_VERSION,
+    declared === null ? [] : ["schemaVersion"],
+    declared === null
+      ? "undeclared schemaVersion treated as legacy v1"
+      : `upgraded from v${declared}`,
+  );
+  return trace;
+}
+
+/** Schema problems for the two JSON artifacts, in printer path format. */
+export function collectSchemaProblems(
+  jsonSummary: Record<string, unknown>,
+  cycleJson: Record<string, unknown>,
+): SchemaProblem[] {
+  return [
+    ...validateArtifactDoc("failure-summary.json", jsonSummary, [
       ["schemaVersion", "number"],
       ["runCorrelationId", "string"],
       ["specFile", "string"],
@@ -278,7 +382,7 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
       ["status", "string"],
       ["attempt", "number"],
     ]),
-    ...validateArtifactDoc("cycle-events.json", cycleJson as unknown as Record<string, unknown>, [
+    ...validateArtifactDoc("cycle-events.json", cycleJson, [
       ["schemaVersion", "number"],
       ["runCorrelationId", "string"],
       ["testId", "string"],
@@ -286,6 +390,61 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
       ["cycles", "array"],
     ]),
   ];
+}
+
+export type SummaryHtmlOptions = {
+  title: string;
+  runId: string;
+  status: string;
+  attempt: number;
+  durationMs: number;
+  verbose: boolean;
+  convergence: ReturnType<typeof readConvergenceFailure> | null;
+  jsonSummary: Record<string, unknown>;
+  cycleJson: Record<string, unknown>;
+  cycles: { cycle: number | "none"; kinds: Record<string, number>; events: string[] }[];
+  artifactRowsHtml?: string;
+  screenshotsHtml?: string;
+};
+
+/**
+ * Render the single-file triage dashboard. Exported so specs can render
+ * it against fixture documents and exercise the cycle-bundle download
+ * without running a whole failing suite.
+ */
+export function renderSummaryHtml(opts: SummaryHtmlOptions): string {
+  const {
+    title,
+    runId,
+    status,
+    attempt,
+    durationMs,
+    verbose,
+    convergence,
+    jsonSummary,
+    cycleJson,
+    cycles,
+    artifactRowsHtml = "",
+    screenshotsHtml = "",
+  } = opts;
+
+  // ------------------------------------------------------------------
+  // Validate what we just wrote and render a banner when anything is
+  // missing or the wrong type. Paths are reported exactly as the printer
+  // reports them (`failure-summary.json.testId: …`).
+  // ------------------------------------------------------------------
+  const schemaProblems = collectSchemaProblems(jsonSummary, cycleJson);
+  const traceEntries: ArtifactTraceEntry[] = [
+    ...buildArtifactMigrationTrace("failure-summary", jsonSummary),
+    ...buildArtifactMigrationTrace("cycle-events", cycleJson),
+  ];
+  const traceByPath = new Map(traceEntries.map((t) => [t.path, t]));
+  const explainTrace = (t: ArtifactTraceEntry) =>
+    `<span class="trace trace-${escapeHtml(t.action)}" data-trace-path="${escapeHtml(t.path)}" data-trace-action="${escapeHtml(t.action)}">` +
+    `<strong>${escapeHtml(t.action)}</strong> → <code>${escapeHtml(JSON.stringify(t.value))}</code>` +
+    (t.sourceFields.length ? ` from <code>${escapeHtml(t.sourceFields.join(", "))}</code>` : " (no source field)") +
+    ` <span class="muted">v${t.fromVersion ?? 1} → v${t.toVersion} · ${escapeHtml(t.reason)}</span></span>`;
+
   // Each invalid path links straight to the uploaded artifact it lives
   // in, so triage is one click from the banner. The cycle bundle is
   // offered alongside cycle-events.json problems.
@@ -303,12 +462,24 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
           file === "cycle-events.json"
             ? ` · <a href="#cycle-inspector">cycle bundle</a>`
             : "";
-        return `<li><a href="${escapeHtml(artifactHrefFor(p.path))}"><code>${escapeHtml(p.path)}</code></a> — ${escapeHtml(p.problem)} <span class="muted">(open <code>${escapeHtml(file)}</code>${extra})</span></li>`;
+        const t = traceByPath.get(p.path.replace(".json.", "."));
+        const traceHtml = t
+          ? `<div class="trace-line">↳ v1 → v2 migration: ${explainTrace(t)}</div>`
+          : "";
+        return `<li><a href="${escapeHtml(artifactHrefFor(p.path))}"><code>${escapeHtml(p.path)}</code></a> — ${escapeHtml(p.problem)} <span class="muted">(open <code>${escapeHtml(file)}</code>${extra})</span>${traceHtml}</li>`;
       })
       .join("")}</ul>
   </div>`
     : "";
 
+  // Full migration trace — also shown when every path validates, so a
+  // legacy artifact still explains what the printer assumed for it.
+  const migrationHtml = traceEntries.length
+    ? `<h2 id="migration-trace">Legacy migration (v1 → v${ARTIFACT_SCHEMA_VERSION})</h2>
+  <ul class="trace-list">${traceEntries
+    .map((t) => `<li><code>${escapeHtml(t.path)}</code> — ${explainTrace(t)}</li>`)
+    .join("")}</ul>`
+    : "";
 
   const convergenceHtml = convergence
     ? `<h2>Convergence failure</h2>
@@ -327,7 +498,7 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
   // counts (WS-OPEN/WS-CLOSE/REST-REQ/…). Downloading the filter result
   // uses a Blob so the reviewer can hand a single-cycle event log to
   // support without repackaging the whole timeline.
-  const cycleOptions = grouped.cycles
+  const cycleOptions = cycles
     .map((c) => {
       const label =
         c.cycle === "none"
@@ -336,9 +507,9 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
       return `<option value="${escapeHtml(String(c.cycle))}">${escapeHtml(label)} (${c.events.length})</option>`;
     })
     .join("");
-  const cyclePayload = JSON.stringify(grouped.cycles).replace(/</g, "\\u003c");
+  const cyclePayload = JSON.stringify(cycles).replace(/</g, "\\u003c");
 
-  const html = `<!doctype html>
+  return `<!doctype html>
 <html><head><meta charset="utf-8"><title>Failure: ${escapeHtml(title)}</title>
 <style>
   body { font: 14px/1.5 -apple-system, system-ui, sans-serif; margin: 24px; color: #0f172a; }
@@ -359,20 +530,28 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
   .schema-banner { border: 1px solid #fecaca; background: #fef2f2; color: #7f1d1d; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; }
   .schema-banner ul { margin: 8px 0 0; padding-left: 20px; }
   .schema-banner code { font-family: ui-monospace, monospace; font-size: 12px; background: #fff1f2; padding: 1px 4px; border-radius: 3px; }
+  .trace-line { margin-top: 2px; font-size: 12px; }
+  .trace-list { padding-left: 20px; margin: 0 0 24px; }
+  .trace strong { text-transform: uppercase; font-size: 11px; letter-spacing: .04em; }
+  .trace-assumed strong { color: #b45309; }
+  .trace-defaulted strong { color: #4338ca; }
+  .trace-derived strong { color: #047857; }
+  .trace-upgraded strong { color: #0369a1; }
   pre.events { max-height: 360px; overflow: auto; background: #0f172a; color: #e2e8f0; padding: 12px; border-radius: 6px; font-size: 12px; }
 </style></head>
 <body>
   <h1>${escapeHtml(title)}</h1>
   ${schemaBannerHtml}
   <div class="meta">
-    <span class="tag">run: ${escapeHtml(RUN_CORRELATION_ID)}</span>
-    <span class="tag">status: ${escapeHtml(testInfo.status ?? "unknown")}</span>
-    <span class="tag">attempt: ${testInfo.retry}</span>
-    <span class="tag">duration: ${testInfo.duration}ms</span>
+    <span class="tag">run: ${escapeHtml(runId)}</span>
+    <span class="tag">status: ${escapeHtml(status)}</span>
+    <span class="tag">attempt: ${attempt}</span>
+    <span class="tag">duration: ${durationMs}ms</span>
     <span class="tag">verbose: ${verbose ? "on" : "off"}</span>
     <span class="tag">schema: v${ARTIFACT_SCHEMA_VERSION}</span>
     ${convergence?.cycle != null ? `<span class="tag">cycle: ${convergence.cycle}</span>` : ""}
   </div>
+  ${migrationHtml}
   ${convergenceHtml}
   <h2 id="cycle-inspector">Cycle inspector</h2>
   <div class="cycle-panel">
@@ -468,7 +647,7 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
         '\\n===== ' + title + ' =====\\n' + (body || '(unavailable — open summary.html over http to include)') + '\\n';
       // The two JSON artifacts are inlined (not fetched) so a bundle
       // downloaded from a file:// page can still be schema-validated with
-      // `print-failure-summary.mjs --validate-many <bundle>.txt`.
+      // \`print-failure-summary.mjs --validate-many <bundle>.txt\`.
       const parts = [
         'Cycle bundle for cycle=' + cycle,
         'Generated at ' + new Date().toISOString(),
@@ -495,14 +674,11 @@ async function writeFailureSummary(testInfo: TestInfo, verbose: boolean, timelin
     render();
   </script>
   <h2>Artifacts</h2>
-  ${rows ? `<table><thead><tr><th>File</th><th>Purpose</th></tr></thead><tbody>${rows}</tbody></table>` : "<p><em>No artifacts written.</em></p>"}
-  ${screenshots ? `<h2>Screenshots</h2>${screenshots}` : ""}
+  ${artifactRowsHtml ? `<table><thead><tr><th>File</th><th>Purpose</th></tr></thead><tbody>${artifactRowsHtml}</tbody></table>` : "<p><em>No artifacts written.</em></p>"}
+  ${screenshotsHtml ? `<h2>Screenshots</h2>${screenshotsHtml}` : ""}
 </body></html>`;
-  const p = join(out, "summary.html");
-  await safeWrite(p, html);
-  const attachSuffix = `${RUN_CORRELATION_ID}__attempt-${testInfo.retry}`;
-  await testInfo.attach(`summary__${attachSuffix}.html`, { path: p, contentType: "text/html" });
 }
+
 
 
 
