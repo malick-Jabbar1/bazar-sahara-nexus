@@ -635,7 +635,99 @@ node scripts/print-failure-summary.mjs --validate-only --no-migrate
 Legacy (undeclared / v1) artifacts are migrated to v2 in memory before validation:
 `testId` is derived from `specFile › testTitle`, `status` defaults to `failed`, and
 `attempt` to `0`. Every assumption is printed as a `migrated:` line and stored in the
-report's `migrations[]` — required fields that can't be derived still fail.
+report's `migrations[]` / `migrationTrace[]` — required fields that can't be derived
+still fail.
 
-`summary.html`'s schema banner now links each invalid JSON path directly to the
-artifact it lives in (`failure-summary.json`, `cycle-events.json`, or the cycle bundle).
+`summary.html`'s schema banner links each invalid JSON path directly to the artifact it
+lives in (`failure-summary.json`, `cycle-events.json`, or the cycle bundle), and prints
+the `migrationTrace[]` entry for that path underneath it — e.g.
+`↳ v1 → v2 migration: DERIVED → "e2e/a.spec.ts › converges" from specFile, testTitle`.
+A full **Legacy migration (v1 → v2)** list is rendered above the convergence table
+whenever any field was assumed/defaulted/derived, even if validation passes.
+
+#### Cycle bundle format (what `--validate-many` expects)
+
+"Download cycle bundle" in the summary.html cycle inspector writes
+`cycle-<n>-bundle.txt` (or `cycle-__all__-bundle.txt`). Any path matching
+`*bundle*.txt` is treated as a bundle and validated **as a unit** — both embedded JSON
+documents must pass.
+
+The file is plain text: two header lines, then sections delimited by
+`===== TITLE =====` on their own line, body until the next header.
+
+```text
+Cycle bundle for cycle=2
+Generated at 2026-08-10T08:00:00.000Z
+
+===== CONSOLE (12) =====
+<console lines for the selected cycle>
+===== WEBSOCKET (4) =====
+===== REST (7) =====
+===== OTHER (0) =====
+===== failure-summary.json (raw JSON) =====
+{ …verbatim failure-summary.json… }
+===== cycle-events.json (raw JSON) =====
+{ …verbatim cycle-events.json… }
+===== timeline.txt (cycle-filtered) =====
+<timeline lines containing CYCLE=<n>>
+===== network.har (raw JSON) =====
+{ …HAR… }
+```
+
+Rules the parser relies on:
+
+- Section titles are matched by substring, so only `failure-summary.json` and
+  `cycle-events.json` must appear in their titles; the ` (raw JSON)` suffix is cosmetic.
+- Both JSON documents are **inlined at render time**, so a bundle downloaded from a
+  `file://` page still validates. `timeline.txt` / `network.har` are fetched and fall
+  back to `(unavailable — open summary.html over http to include)`; that placeholder is
+  ignored for the log sections and reported as an error for the JSON sections.
+- Results are reported per document as `cycle-2-bundle.txt#failure-summary.json` and
+  `cycle-2-bundle.txt#cycle-events.json`; a missing document is a failure.
+
+```bash
+# Validate a downloaded bundle (both JSON docs at once)
+node scripts/print-failure-summary.mjs --validate-many cycle-2-bundle.txt
+```
+
+#### `--annotate-from` (report → GitHub annotations)
+
+`--annotate-from <report.json>` reads a document produced by `--report-json` and emits
+annotations without re-parsing console output, so annotations can never drift from the
+machine-readable report. It expects the report shape:
+
+```jsonc
+{
+  "reportVersion": 1,
+  "ok": false,
+  "files": [
+    {
+      "file": "cycle-2-bundle.txt#cycle-events.json",
+      "bundle": "cycle-2-bundle.txt",      // used as the annotation `file=` when present
+      "kind": "cycle-events",
+      "status": "fail",                     // only "fail" entries produce ::error
+      "errors": [{ "path": "…cycle-events.json.cycles", "message": "expected array, got string", "missing": false }],
+      "migrationTrace": [                   // every non-"upgraded" entry produces ::notice
+        { "path": "failure-summary.status", "field": "status", "action": "assumed",
+          "value": "failed", "sourceFields": [], "fromVersion": null, "toVersion": 2,
+          "reason": "legacy summaries were only written on failure" }
+      ]
+    }
+  ]
+}
+```
+
+Output: one `::error file=…,title=Schema validation failed (<kind>)::<first failing
+path>: <message> (+N more)` per failing file, then one `::notice … Legacy field
+<action>::<path> = <value> from <sourceFields> — <reason>` per migration entry.
+
+```bash
+node scripts/print-failure-summary.mjs --validate-many "test-results/**/failure-summary.json" \
+  --report-json validation-report.json || true
+node scripts/print-failure-summary.mjs --annotate-from validation-report.json --github
+```
+
+Covered by `e2e/cycle-bundle-validate.spec.ts` (real download from summary.html, healthy
+and broken-field bundles) and `scripts/annotate-from-report.test.mjs` (report →
+annotation parity).
+
