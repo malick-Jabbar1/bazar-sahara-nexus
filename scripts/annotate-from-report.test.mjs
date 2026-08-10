@@ -14,11 +14,11 @@ import { execFileSync } from "node:child_process";
 
 const SCRIPT = join(process.cwd(), "scripts", "print-failure-summary.mjs");
 
-function runScript(args: string[]) {
+function runScript(args) {
   try {
     return { code: 0, out: execFileSync("node", [SCRIPT, ...args], { encoding: "utf8" }) };
   } catch (e) {
-    const err = e as { status?: number; stdout?: string; stderr?: string };
+    const err = e;
     return { code: err.status ?? 1, out: `${err.stdout ?? ""}${err.stderr ?? ""}` };
   }
 }
@@ -47,7 +47,7 @@ describe("--report-json → --annotate-from", () => {
 
     const report = JSON.parse(readFileSync(reportPath, "utf8"));
     expect(report.ok).toBe(false);
-    const failing = report.files.filter((f: { status: string }) => f.status === "fail");
+    const failing = report.files.filter((f) => f.status === "fail");
     expect(failing).toHaveLength(1);
     expect(failing[0].invalidPaths).toContain(
       `${join(dir, "cycle-events.json").replace(process.cwd() + "/", "")}.cycles`,
@@ -61,11 +61,11 @@ describe("--report-json → --annotate-from", () => {
     // One ::error per failing file, carrying its first failing path.
     expect(errors).toHaveLength(failing.length);
     for (const f of failing) {
-      const path = f.errors[0].path as string;
+      const path = f.errors[0].path;
       expect(errors.some((l) => l.includes(path))).toBe(true);
     }
     // No annotations for files that passed.
-    for (const f of report.files.filter((x: { status: string }) => x.status === "pass")) {
+    for (const f of report.files.filter((x) => x.status === "pass")) {
       expect(errors.some((l) => l.includes(`file=${f.file},`))).toBe(false);
     }
     // Migration trace surfaces as notices with the assumed/derived value.
