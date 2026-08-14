@@ -19,6 +19,7 @@
  *   node scripts/print-failure-summary.mjs --report-json validation-report.json
  *   node scripts/print-failure-summary.mjs --validate-many cycle-3-bundle.txt  # bundle from summary.html
  *   node scripts/print-failure-summary.mjs --annotate-from validation-report.json --github
+ *   node scripts/print-failure-summary.mjs --annotate-from validation-report.json --annotations-json annotations.json
  *   node scripts/print-failure-summary.mjs --validate-only --no-migrate  # disable v1→v2 migration
 
  *
@@ -60,8 +61,9 @@ export function parseArgs(argv) {
   const csvArg = hasFlag("--csv") ? (valueOf("--csv") ?? "-") : null;
   const reportJson = hasFlag("--report-json") ? (valueOf("--report-json") ?? "validation-report.json") : null;
   const annotateFrom = hasFlag("--annotate-from") ? (valueOf("--annotate-from") ?? "validation-report.json") : null;
+  const annotationsJson = hasFlag("--annotations-json") ? (valueOf("--annotations-json") ?? "annotations.json") : null;
   const consumed = new Set();
-  for (const name of ["--cycle", "--bundle-dir", "--csv", "--report-json", "--annotate-from"]) {
+  for (const name of ["--cycle", "--bundle-dir", "--csv", "--report-json", "--annotate-from", "--annotations-json"]) {
     const i = argv.indexOf(name);
     if (i !== -1 && argv[i + 1] && !argv[i + 1].startsWith("--")) consumed.add(argv[i + 1]);
   }
@@ -74,6 +76,7 @@ export function parseArgs(argv) {
     csv: csvArg,
     reportJson,
     annotateFrom,
+    annotationsJson,
     migrate: !hasFlag("--no-migrate"),
     validateOnly: hasFlag("--validate-only") || hasFlag("--validate-many") || reportJson !== null,
     paths: argv.filter((a) => !a.startsWith("--") && !consumed.has(a)),
@@ -910,6 +913,61 @@ export function buildAnnotationsFromReport(report) {
   return lines;
 }
 
+/**
+ * Machine-readable twin of `buildAnnotationsFromReport`. Same ordering,
+ * same content, but as structured objects so CI jobs (or a PR-comment
+ * bot) can consume annotations without parsing `::error` workflow lines.
+ */
+export function buildAnnotationObjects(report) {
+  const annotations = [];
+  for (const f of report?.files ?? []) {
+    if (f.status !== "fail") continue;
+    const first = f.errors?.[0];
+    const rest = Math.max((f.errors?.length ?? 0) - 1, 0);
+    annotations.push({
+      level: "error",
+      file: f.bundle ?? f.file,
+      artifact: f.file,
+      kind: f.kind ?? "artifact",
+      title: `Schema validation failed (${f.kind ?? "artifact"})`,
+      message: `${first?.path ? `${first.path}: ` : ""}${first?.message ?? "invalid"}${rest ? ` (+${rest} more)` : ""}`,
+      path: first?.path ?? null,
+      paths: (f.errors ?? []).map((e) => e.path).filter(Boolean),
+      schemaVersion: f.schemaVersion ?? null,
+      declaredSchemaVersion: f.declaredSchemaVersion ?? null,
+    });
+  }
+  for (const f of report?.files ?? []) {
+    for (const t of f.migrationTrace ?? []) {
+      if (t.action === "upgraded") continue;
+      annotations.push({
+        level: "notice",
+        file: f.bundle ?? f.file,
+        artifact: f.file,
+        kind: f.kind ?? "artifact",
+        title: `Legacy field ${t.action}`,
+        message: `${t.path} = ${JSON.stringify(t.value)}${
+          (t.sourceFields ?? []).length ? ` from ${t.sourceFields.join(", ")}` : ""
+        } — ${t.reason}`,
+        path: t.path ?? null,
+        action: t.action,
+        value: t.value ?? null,
+        sourceFields: t.sourceFields ?? [],
+        fromVersion: t.fromVersion ?? null,
+        toVersion: t.toVersion ?? CURRENT_SCHEMA_VERSION,
+        reason: t.reason ?? null,
+      });
+    }
+  }
+  return {
+    annotationsVersion: 1,
+    ok: annotations.every((a) => a.level !== "error"),
+    errorCount: annotations.filter((a) => a.level === "error").length,
+    noticeCount: annotations.filter((a) => a.level === "notice").length,
+    annotations,
+  };
+}
+
 function printValidationReport(report, useGithub) {
   console.log("");
   console.log("Validation report");
@@ -947,7 +1005,7 @@ async function writeValidationReport(target, report) {
 
 async function main() {
 
-  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson, annotateFrom, migrate, paths } = parseArgs(process.argv.slice(2));
+  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson, annotateFrom, annotationsJson, migrate, paths } = parseArgs(process.argv.slice(2));
   let { csv } = parseArgs(process.argv.slice(2));
 
   // ------------------------------------------------------------------
@@ -965,6 +1023,15 @@ async function main() {
     try { report = JSON.parse(raw); }
     catch (e) { console.error(`Invalid validation report ${annotateFrom}: ${e.message}`); process.exit(1); return; }
     for (const line of buildAnnotationsFromReport(report)) console.log(line);
+    if (annotationsJson) {
+      const doc = buildAnnotationObjects(report);
+      const abs = resolve(annotationsJson);
+      await mkdir(dirname(abs), { recursive: true }).catch(() => {});
+      await writeFile(abs, JSON.stringify(doc, null, 2) + "\n");
+      console.log(
+        `Wrote ${relative(process.cwd(), abs)} (${doc.errorCount} error, ${doc.noticeCount} notice annotations)`,
+      );
+    }
     if (report.failedFiles > 0 && failOnAny) process.exit(1);
     return;
   }
