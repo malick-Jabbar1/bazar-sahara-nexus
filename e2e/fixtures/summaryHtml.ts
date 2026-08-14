@@ -16,18 +16,6 @@ export function escapeHtml(s: string): string {
 }
 
 /**
- * Write a single-file HTML triage dashboard listing every artifact that
- * exists next to the failing test's output directory. Linked paths are
- * relative so the report works whether opened locally or from a
- * downloaded CI artifact bundle.
- */
-/**
- * Parse the merged timeline into events grouped by their `CYCLE=N` tag.
- * Lines with no CYCLE tag land under the sentinel key `"none"`. This
- * powers both `cycle-events.json` (machine-parseable per-cycle event
- * bundle for CI) and the summary.html cycle selector.
-
-/**
  * Schema version emitted for `failure-summary.json` and
  * `cycle-events.json`. Bump when required fields change; the printer
  * (`scripts/print-failure-summary.mjs`) keeps validating older versions

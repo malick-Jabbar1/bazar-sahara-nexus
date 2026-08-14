@@ -90,6 +90,11 @@ function truncate(s: string, n: number) {
   return s.length > n ? `${s.slice(0, n)}…[+${s.length - n}]` : s;
 }
 
+/**
+ * Parse the merged timeline into events grouped by their `CYCLE=N` tag.
+ * Lines with no CYCLE tag land under the sentinel key `"none"`. This
+ * powers both `cycle-events.json` (machine-parseable per-cycle event
+ * bundle for CI) and the summary.html cycle selector.
  */
 function groupTimelineByCycle(lines: string[]): {
   cycles: { cycle: number | "none"; kinds: Record<string, number>; events: string[] }[];
