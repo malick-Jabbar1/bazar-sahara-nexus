@@ -1,0 +1,61 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`summary.html — schema banner + migrationTrace rendering > computes a stable v1 → v2 migration trace for legacy documents 1`] = `
+[
+  {
+    "action": "derived",
+    "fromVersion": null,
+    "path": "failure-summary.testId",
+    "sourceFields": [
+      "specFile",
+      "testTitle",
+    ],
+    "toVersion": 2,
+    "value": "e2e/a.spec.ts › converges",
+  },
+  {
+    "action": "assumed",
+    "fromVersion": null,
+    "path": "failure-summary.status",
+    "sourceFields": [],
+    "toVersion": 2,
+    "value": "failed",
+  },
+  {
+    "action": "defaulted",
+    "fromVersion": null,
+    "path": "failure-summary.attempt",
+    "sourceFields": [],
+    "toVersion": 2,
+    "value": 0,
+  },
+  {
+    "action": "upgraded",
+    "fromVersion": null,
+    "path": "failure-summary.schemaVersion",
+    "sourceFields": [],
+    "toVersion": 2,
+    "value": 2,
+  },
+]
+`;
+
+exports[`summary.html — schema banner + migrationTrace rendering > keeps the exact invalid JSON paths stable at schemaVersion 2 2`] = `
+[
+  "failure-summary.json.testId: required string, got undefined",
+  "failure-summary.json.attempt: expected number, got string",
+  "cycle-events.json.testTitle: required string, got undefined",
+  "cycle-events.json.cycles: expected array, got string",
+]
+`;
+
+exports[`summary.html — schema banner + migrationTrace rendering > renders the banner with clickable artifact links per invalid path 1`] = `
+"<div class="schema-banner" role="alert">
+<strong>⚠ Schema validation failed</strong> — 2 problems in the JSON artifacts (schema v2). Downstream tooling (<code>scripts/print-failure-summary.mjs</code>) will reject these files.
+<ul><li><a href="./failure-summary.json"><code>failure-summary.json.testId</code></a> — required string, got undefined <span class="muted">(open <code>failure-summary.json</code>)</span></li><li><a href="./cycle-events.json"><code>cycle-events.json.cycles</code></a> — expected array, got string <span class="muted">(open <code>cycle-events.json</code> · <a href="#cycle-inspector">cycle bundle</a>)</span></li></ul>"
+`;
+
+exports[`summary.html — schema banner + migrationTrace rendering > renders the legacy migration section and per-path trace lines 1`] = `
+"<h2 id="migration-trace">Legacy migration (v1 → v2)</h2>
+<ul class="trace-list"><li><code>failure-summary.testId</code> — <span class="trace trace-derived" data-trace-path="failure-summary.testId" data-trace-action="derived"><strong>derived</strong> → <code>&quot;e2e/a.spec.ts › converges&quot;</code> from <code>specFile, testTitle</code> <span class="muted">v1 → v2 · derived from specFile/testTitle</span></span></li><li><code>failure-summary.status</code> — <span class="trace trace-assumed" data-trace-path="failure-summary.status" data-trace-action="assumed"><strong>assumed</strong> → <code>&quot;failed&quot;</code> (no source field) <span class="muted">v1 → v2 · legacy summaries were only written on failure</span></span></li><li><code>failure-summary.attempt</code> — <span class="trace trace-defaulted" data-trace-path="failure-summary.attempt" data-trace-action="defaulted"><strong>defaulted</strong> → <code>0</code> (no source field) <span class="muted">v1 → v2 · legacy artifacts did not record retry attempts</span></span></li><li><code>failure-summary.schemaVersion</code> — <span class="trace trace-upgraded" data-trace-path="failure-summary.schemaVersion" data-trace-action="upgraded"><strong>upgraded</strong> → <code>2</code> (no source field) <span class="muted">v1 → v2 · undeclared schemaVersion treated as legacy v1</span></span></li>"
+`;

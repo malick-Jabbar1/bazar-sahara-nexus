@@ -3,7 +3,7 @@ import {
   renderSummaryHtml,
   collectSchemaProblems,
   buildArtifactMigrationTrace,
-} from "./fixtures/captureArtifacts";
+} from "./fixtures/summaryHtml";
 
 /**
  * Snapshot guard for the triage dashboard's schema banner and
