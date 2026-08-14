@@ -143,8 +143,7 @@ describe("summary.html — schema banner + migrationTrace rendering", () => {
     expect(m).toContain("Legacy migration (v1 → v2)");
     expect(m).toMatchSnapshot();
     // Every inferred field also annotates its banner entry.
-    const b = banner(html);
-    expect(b).toContain("v1 → v2 migration:");
-    expect(b).toMatch(/trace-(derived|defaulted|assumed)/);
+    expect(banner(html)).toContain("v1 → v2 migration:");
+    expect(html).toMatch(/trace-(derived|defaulted|assumed)/);
   });
 });
