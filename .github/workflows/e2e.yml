@@ -248,7 +248,9 @@ jobs:
         if: failure()
         # Annotations are emitted straight from validation-report.json —
         # never re-derived from the human-readable text output.
-        run: node scripts/print-failure-summary.mjs --annotate-from validation-report.json --github || true
+        run: |
+          node scripts/print-failure-summary.mjs --annotate-from validation-report.json \
+            --github --annotations-json annotations.json || true
 
       - name: Annotate convergence failures
         if: failure()
