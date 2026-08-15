@@ -727,7 +727,108 @@ node scripts/print-failure-summary.mjs --validate-many "test-results/**/failure-
 node scripts/print-failure-summary.mjs --annotate-from validation-report.json --github
 ```
 
-Covered by `e2e/cycle-bundle-validate.spec.ts` (real download from summary.html, healthy
-and broken-field bundles) and `scripts/annotate-from-report.test.mjs` (report →
-annotation parity).
+#### `--annotations-json` (machine-readable annotations)
+
+`--annotate-from` always prints workflow commands to stdout. Add
+`--annotations-json <path>` to also write the same annotations as structured JSON —
+one object per emitted line, in the same order — so a PR-comment bot or a dashboard
+step can consume them without parsing `::error` text.
+
+```bash
+node scripts/print-failure-summary.mjs --annotate-from validation-report.json \
+  --github --annotations-json annotations.json
+```
+
+```jsonc
+{
+  "annotationsVersion": 1,
+  "ok": false,
+  "errorCount": 1,
+  "noticeCount": 3,
+  "annotations": [
+    {
+      "level": "error",
+      "file": "cycle-2-bundle.txt",          // annotation target (bundle when present)
+      "artifact": "cycle-2-bundle.txt#cycle-events.json",
+      "kind": "cycle-events",
+      "title": "Schema validation failed (cycle-events)",
+      "message": "cycle-events.json.cycles: expected array, got string",
+      "path": "cycle-events.json.cycles",     // first failing path
+      "paths": ["cycle-events.json.cycles"],  // every failing path for the file
+      "schemaVersion": 2,
+      "declaredSchemaVersion": 2
+    },
+    {
+      "level": "notice",
+      "file": "test-results/…/failure-summary.json",
+      "title": "Legacy field derived",
+      "path": "failure-summary.testId",
+      "action": "derived",
+      "value": "e2e/a.spec.ts › converges",
+      "sourceFields": ["specFile", "testTitle"],
+      "fromVersion": null,
+      "toVersion": 2,
+      "reason": "derived from specFile/testTitle"
+    }
+  ]
+}
+```
+
+`ok` is `false` whenever any `error` annotation exists. `--annotations-json` never
+changes the exit code on its own; combine with `--fail-on-any` to gate the job.
+
+### Worked CLI examples (copy-paste)
+
+```bash
+# 1. Healthy run — every artifact validates, exit 0.
+node scripts/print-failure-summary.mjs --validate-many test-results/**/failure-summary.json
+#   ✓ PASS v2   test-results/pos-chaos/failure-summary.json
+#   1 passed, 0 failed, 0 migrated (v1 → v2)
+
+# 2. Broken fields — exit 1, every bad path named with file#document prefix.
+node scripts/print-failure-summary.mjs --validate-many cycle-2-bundle.txt
+#   ✗ FAIL v2   cycle-2-bundle.txt#failure-summary.json  [bundle]
+#   ✗ FAIL v2   cycle-2-bundle.txt#cycle-events.json  [bundle]
+#     - cycle-2-bundle.txt#failure-summary.json.testId: required string, got undefined
+#     - cycle-2-bundle.txt#failure-summary.json.attempt: expected finite number, got string
+#     - cycle-2-bundle.txt#cycle-events.json.cycles: expected array, got string
+#     - cycle-2-bundle.txt#cycle-events.json.cycles[0].kinds: expected object, got array
+#   0 passed, 2 failed
+
+# 3. Legacy v1 artifact — migrated, reported, and still validated.
+node scripts/print-failure-summary.mjs --validate-many legacy/failure-summary.json
+#   ✓ PASS v1*  legacy/failure-summary.json
+#     derived: failure-summary.testId = "e2e/a.spec.ts › converges" ← specFile, testTitle
+#     assumed: failure-summary.status = "failed"
+#     defaulted: failure-summary.attempt = 0
+#   (add --no-migrate to see the raw legacy failures instead)
+
+# 4. Full CI shape: validate → report → annotate (console + JSON), then gate.
+node scripts/print-failure-summary.mjs --validate-many "test-results/**/*.json" \
+  --report-json validation-report.json || true
+node scripts/print-failure-summary.mjs --annotate-from validation-report.json \
+  --github --annotations-json annotations.json --fail-on-any
+#   ::error file=cycle-2-bundle.txt,title=Schema validation failed (cycle-events)::cycle-events.json.cycles: expected array, got string (+1 more)
+#   ::notice file=legacy/failure-summary.json,title=Legacy field derived::failure-summary.testId = "e2e/a.spec.ts › converges" from specFile, testTitle — derived from specFile/testTitle
+#   Wrote annotations.json (1 error, 3 notice annotations)
+```
+
+Exit codes: `--validate-many` / `--validate-only` / `--report-json` exit `1` on any
+schema failure. `--annotate-from` exits `0` unless `--fail-on-any` is given (so the
+annotation step never masks the validation step's own result).
+
+#### Coverage
+
+- `e2e/cycle-bundle-validate.spec.ts` — real download from summary.html, healthy and
+  broken-field bundles.
+- `e2e/cycle-bundle-fuzz.spec.ts` — downloads bundles with JSON corrupted in seven
+  different ways (missing fields, wrong primitives, nulls, array/object confusion,
+  malformed cycle entries, bad `schemaVersion`, empty document) and asserts
+  `--validate-many` reports **exactly** the broken paths — no false positives.
+- `scripts/annotate-from-report.test.mjs` — report → console annotation parity plus
+  `--annotations-json` structure.
+- `e2e/summaryHtmlMigration.test.ts` — snapshots of the summary.html schema banner and
+  `migrationTrace[]` rendering, locking the exact error paths at schema v2. The pure
+  renderer lives in `e2e/fixtures/summaryHtml.ts` (no Playwright import) so vitest can
+  render it directly; `captureArtifacts.ts` re-exports it.
 

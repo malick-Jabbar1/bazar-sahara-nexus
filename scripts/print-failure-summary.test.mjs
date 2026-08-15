@@ -212,7 +212,7 @@ describe("validateCycleEvents", () => {
     runCorrelationId: "run-fixed-abc",
     testId: "t1",
     convergenceCycle: 3,
-    cycles: [{ cycle: 3, eventCount: 2, kinds: ["WS-OPEN"], events: ["a", "b"] }],
+    cycles: [{ cycle: 3, eventCount: 2, kinds: { "WS-OPEN": 1 }, events: ["a", "b"] }],
   };
 
   it("accepts a well-formed document", () => {

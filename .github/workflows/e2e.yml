@@ -248,7 +248,9 @@ jobs:
         if: failure()
         # Annotations are emitted straight from validation-report.json —
         # never re-derived from the human-readable text output.
-        run: node scripts/print-failure-summary.mjs --annotate-from validation-report.json --github || true
+        run: |
+          node scripts/print-failure-summary.mjs --annotate-from validation-report.json \
+            --github --annotations-json annotations.json || true
 
       - name: Annotate convergence failures
         if: failure()
@@ -270,6 +272,7 @@ jobs:
           path: |
             cycle-bundles/**
             validation-report.json
+            annotations.json
             failure-summaries.json
           if-no-files-found: ignore
           retention-days: 30
