@@ -161,10 +161,10 @@ const CASES: Case[] = [
     expect: ["cycle-events.json.cycles[0].cycle", "cycle-events.json.cycles[0].kinds"],
   },
   {
-    name: "bogus schemaVersion on the summary only",
+    name: "bogus schemaVersion values in both documents",
     summary: goodSummary({ schemaVersion: "v2" }),
     cycles: goodCycles({ schemaVersion: 0 }),
-    expect: ["cycle-events.json.schemaVersion"],
+    expect: ["failure-summary.json.schemaVersion", "cycle-events.json.schemaVersion"],
   },
   {
     name: "cycle-events reduced to an empty document",
