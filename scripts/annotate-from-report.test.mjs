@@ -72,6 +72,65 @@ describe("--report-json → --annotate-from", () => {
     expect(second.code).toBe(0);
   });
 
+  it("--annotations-json writes structured annotations matching the console lines", () => {
+    const dir = mkdtempSync(join(tmpdir(), "annotate-json-"));
+    writeFileSync(
+      join(dir, "failure-summary.json"),
+      JSON.stringify({ runCorrelationId: "run-aj", specFile: "e2e/a.spec.ts", testTitle: "converges" }),
+    );
+    writeFileSync(
+      join(dir, "cycle-events.json"),
+      JSON.stringify({ schemaVersion: 2, runCorrelationId: "run-aj", testId: "i", testTitle: "t", cycles: "nope" }),
+    );
+
+    const reportPath = join(dir, "validation-report.json");
+    expect(runScript(["--report-json", reportPath, dir]).code).not.toBe(0);
+
+    const annotationsPath = join(dir, "annotations.json");
+    const res = runScript(["--annotate-from", reportPath, "--github", "--annotations-json", annotationsPath]);
+    expect(res.code).toBe(0);
+
+    const doc = JSON.parse(readFileSync(annotationsPath, "utf8"));
+    expect(doc.annotationsVersion).toBe(1);
+    expect(doc.ok).toBe(false);
+    expect(doc.errorCount).toBeGreaterThan(0);
+    expect(doc.noticeCount).toBeGreaterThan(0);
+    expect(doc.errorCount + doc.noticeCount).toBe(doc.annotations.length);
+
+    // One structured entry per emitted workflow command, same order.
+    const lines = res.out.split("\n").filter((l) => l.startsWith("::"));
+    expect(lines).toHaveLength(doc.annotations.length);
+    doc.annotations.forEach((a, i) => {
+      expect(lines[i].startsWith(`::${a.level}`)).toBe(true);
+      expect(lines[i]).toContain(`file=${a.file}`);
+      expect(lines[i]).toContain(a.title);
+    });
+
+    // Errors carry the failing JSON paths from the report verbatim.
+    const errors = doc.annotations.filter((a) => a.level === "error");
+    expect(errors.every((a) => typeof a.path === "string" && a.path.length > 0)).toBe(true);
+    expect(errors.some((a) => a.path.endsWith("cycle-events.json.cycles"))).toBe(true);
+    expect(errors.some((a) => a.paths.some((p) => p.endsWith("cycle-events.json.cycles")))).toBe(true);
+
+    // Notices describe the v1 → v2 migration with action + source fields.
+    const notices = doc.annotations.filter((a) => a.level === "notice");
+    expect(notices.every((a) => ["derived", "defaulted", "assumed"].includes(a.action))).toBe(true);
+    expect(notices.some((a) => a.path === "failure-summary.status" && a.value === "failed")).toBe(true);
+    expect(notices.some((a) => a.sourceFields.includes("specFile"))).toBe(true);
+    expect(notices.every((a) => a.toVersion === 2)).toBe(true);
+  });
+
+  it("writes an empty, ok annotations document for a clean report", () => {
+    const dir = mkdtempSync(join(tmpdir(), "annotate-json-ok-"));
+    const reportPath = join(dir, "report.json");
+    const annotationsPath = join(dir, "annotations.json");
+    writeFileSync(reportPath, JSON.stringify({ reportVersion: 1, ok: true, files: [] }));
+    const res = runScript(["--annotate-from", reportPath, "--annotations-json", annotationsPath]);
+    expect(res.code).toBe(0);
+    const doc = JSON.parse(readFileSync(annotationsPath, "utf8"));
+    expect(doc).toMatchObject({ annotationsVersion: 1, ok: true, errorCount: 0, noticeCount: 0, annotations: [] });
+  });
+
   it("exits 0 and emits nothing when the report is clean", () => {
     const dir = mkdtempSync(join(tmpdir(), "annotate-ok-"));
     const reportPath = join(dir, "report.json");
