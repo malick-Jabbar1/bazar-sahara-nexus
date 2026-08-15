@@ -245,7 +245,11 @@ export function validateCycleEvents(doc, label = "cycle-events.json") {
       checkField(errors, c, at, "cycle", "number", { required: true });
       checkField(errors, c, at, "eventCount", "number");
       if (c.events !== undefined && !Array.isArray(c.events)) errors.push(`${at}.events: expected array`);
-      if (c.kinds !== undefined && !Array.isArray(c.kinds)) errors.push(`${at}.kinds: expected array`);
+      // `kinds` is a count map ({ "WS-OPEN": 3 }) as written by the
+      // captureArtifacts fixture — an object, never an array.
+      if (c.kinds !== undefined && !isObj(c.kinds)) {
+        errors.push(`${at}.kinds: expected object, got ${Array.isArray(c.kinds) ? "array" : typeof c.kinds}`);
+      }
     });
   }
   return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings };
