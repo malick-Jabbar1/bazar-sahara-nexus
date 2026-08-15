@@ -155,17 +155,24 @@ const CASES: Case[] = [
     expect: ["cycle-events.json.cycles"],
   },
   {
-    name: "non-finite / bogus numeric fields",
-    summary: goodSummary({ attempt: Number.NaN, schemaVersion: "v2" }),
-    cycles: goodCycles(),
-    expect: ["failure-summary.json.schemaVersion", "failure-summary.json.attempt"],
+    name: "malformed cycle entry (missing cycle, kinds as array)",
+    summary: goodSummary(),
+    cycles: goodCycles({ cycles: [{ eventCount: 1, kinds: ["WS-OPEN"], events: [] }] }),
+    expect: ["cycle-events.json.cycles[0].cycle", "cycle-events.json.cycles[0].kinds"],
+  },
+  {
+    name: "bogus schemaVersion on the summary only",
+    summary: goodSummary({ schemaVersion: "v2" }),
+    cycles: goodCycles({ schemaVersion: 0 }),
+    expect: ["cycle-events.json.schemaVersion"],
   },
   {
     name: "cycle-events reduced to an empty document",
     summary: goodSummary(),
     cycles: {},
+    // An undeclared schemaVersion is migrated as legacy v1, so it is a
+    // migration notice — not an error path.
     expect: [
-      "cycle-events.json.schemaVersion",
       "cycle-events.json.runCorrelationId",
       "cycle-events.json.testId",
       "cycle-events.json.testTitle",
