@@ -272,6 +272,7 @@ jobs:
           path: |
             cycle-bundles/**
             validation-report.json
+            annotations.json
             failure-summaries.json
           if-no-files-found: ignore
           retention-days: 30
