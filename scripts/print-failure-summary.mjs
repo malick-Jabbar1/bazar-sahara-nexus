@@ -941,6 +941,43 @@ export function buildValidationReport(perFile) {
 }
 
 /**
+ * Force a deterministic order on a validation report (`--sort-paths`).
+ *
+ * Filesystem scan order, glob expansion and `readdir` all differ between
+ * Linux/macOS/Windows runners, which makes a raw `validation-report.json`
+ * diff noisy even when nothing about the failures changed. This sorts:
+ *   - files by (summary, file, kind) using a locale-independent compare,
+ *   - each file's `errors` by (path, message),
+ *   - `missingPaths` / `invalidPaths` alphabetically (deduplicated),
+ *   - `migrationTrace` by path, and `warnings` alphabetically.
+ * Pure: returns a new document, never mutates the input.
+ */
+export function sortValidationReport(report) {
+  if (!report || !Array.isArray(report.files)) return report;
+  const cmp = (a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
+  const by = (...keys) => (a, b) => {
+    for (const k of keys) {
+      const c = cmp(a?.[k] ?? "", b?.[k] ?? "");
+      if (c !== 0) return c;
+    }
+    return 0;
+  };
+  const uniqSorted = (xs) => [...new Set(xs ?? [])].sort(cmp);
+  const files = [...report.files]
+    .map((f) => ({
+      ...f,
+      errors: [...(f.errors ?? [])].sort(by("path", "message")),
+      missingPaths: uniqSorted(f.missingPaths),
+      invalidPaths: uniqSorted(f.invalidPaths),
+      migrationTrace: [...(f.migrationTrace ?? [])].sort(by("path", "action")),
+      migrations: uniqSorted(f.migrations),
+      warnings: uniqSorted(f.warnings),
+    }))
+    .sort(by("summary", "file", "kind"));
+  return { ...report, sorted: true, files };
+}
+
+/**
  * Build GitHub Actions annotation lines straight from a validation
  * report document. CI consumes the `--report-json` file with
  * `--annotate-from` instead of re-deriving annotations from text output,
@@ -1024,6 +1061,63 @@ export function buildAnnotationObjects(report) {
     noticeCount: annotations.filter((a) => a.level === "notice").length,
     annotations,
   };
+}
+
+/**
+ * Human-readable twin of `--annotations-json`, written by
+ * `--annotations-json-summary`. Same annotations, same order, rendered as
+ * Markdown so it can be pasted into a PR comment or opened straight from
+ * the CI artifact list without a JSON viewer.
+ */
+export function buildAnnotationsSummaryText(doc, { source = null } = {}) {
+  const anns = doc?.annotations ?? [];
+  const errors = anns.filter((a) => a.level === "error");
+  const notices = anns.filter((a) => a.level === "notice");
+  const L = [];
+  L.push("# E2E artifact validation — annotations");
+  L.push("");
+  L.push(`- Result: **${errors.length === 0 ? "PASS" : "FAIL"}**`);
+  L.push(`- Errors: ${errors.length}`);
+  L.push(`- Notices (legacy migration): ${notices.length}`);
+  if (source) L.push(`- Source report: \`${source}\``);
+  L.push("");
+
+  if (errors.length === 0) {
+    L.push("No schema errors. Every artifact validated against the expected schema.");
+  } else {
+    L.push("## Errors");
+    L.push("");
+    for (const a of errors) {
+      const ver =
+        a.declaredSchemaVersion === null || a.declaredSchemaVersion === undefined
+          ? `v${a.schemaVersion ?? "?"} (undeclared)`
+          : `v${a.schemaVersion ?? "?"}`;
+      L.push(`### \`${a.file}\` — ${a.kind} · schema ${ver}`);
+      if (a.artifact && a.artifact !== a.file) L.push(`Document: \`${a.artifact}\``);
+      L.push("");
+      for (const p of a.paths?.length ? a.paths : [a.path].filter(Boolean)) L.push(`- \`${p}\``);
+      if (!a.paths?.length && !a.path) L.push(`- ${a.message}`);
+      L.push("");
+      L.push(`> ${a.message}`);
+      L.push("");
+    }
+  }
+
+  if (notices.length) {
+    L.push("## Legacy migration (v1 → v" + CURRENT_SCHEMA_VERSION + ")");
+    L.push("");
+    L.push("| file | path | action | value | source fields | reason |");
+    L.push("| --- | --- | --- | --- | --- | --- |");
+    for (const n of notices) {
+      L.push(
+        `| \`${n.file}\` | \`${n.path ?? "—"}\` | ${n.action ?? "—"} | \`${JSON.stringify(n.value)}\` | ${
+          (n.sourceFields ?? []).length ? (n.sourceFields ?? []).map((f) => `\`${f}\``).join(", ") : "—"
+        } | ${n.reason ?? "—"} |`,
+      );
+    }
+    L.push("");
+  }
+  return L.join("\n") + "\n";
 }
 
 function printValidationReport(report, useGithub) {
