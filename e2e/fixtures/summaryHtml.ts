@@ -348,6 +348,36 @@ export function renderSummaryHtml(opts: SummaryHtmlOptions): string {
     .join("")}</ul>`
     : "";
 
+  // Machine-readable panel: the embedded report verbatim + a per-path table
+  // that pairs each failing path with its migrationTrace explanation.
+  const reportJsonText = JSON.stringify(report, null, 2);
+  const reportRows = report.files
+    .flatMap((f) =>
+      f.errors.map((e) => {
+        const t = f.migrationTrace.find((x) => x.path === e.path.replace(".json.", "."));
+        return `<tr>
+      <td><a href="./${escapeHtml(f.file)}"><code>${escapeHtml(e.path)}</code></a></td>
+      <td>${e.missing ? "missing" : "invalid"}</td>
+      <td>${escapeHtml(e.message)}</td>
+      <td>${t ? explainTrace(t) : '<span class="muted">no migration applies</span>'}</td>
+    </tr>`;
+      }),
+    )
+    .join("");
+  const validationHtml = `<h2 id="validation-report">Machine-readable validation result</h2>
+  <p class="muted">Identical in shape to <code>print-failure-summary.mjs --report-json</code> (reportVersion ${report.reportVersion}) —
+    ${report.passedFiles} passed, ${report.failedFiles} failed, ${report.migratedFiles} migrated, schema v${report.schemaVersion}.</p>
+  ${
+    reportRows
+      ? `<table id="validation-paths"><thead><tr><th>path</th><th>kind</th><th>problem</th><th>v1 → v2 migration</th></tr></thead><tbody>${reportRows}</tbody></table>`
+      : `<p><em>No schema problems — every path validated at v${report.schemaVersion}.</em></p>`
+  }
+  <details id="validation-report-details"><summary>validation-report.json (embedded, click to expand)</summary>
+    <pre class="events" id="validation-report-json">${escapeHtml(reportJsonText)}</pre>
+    <button id="validation-report-download">Download validation-report.json</button>
+    <button id="validation-report-copy">Copy JSON</button>
+  </details>
+
   const convergenceHtml = convergence
     ? `<h2>Convergence failure</h2>
   <table><tbody>
@@ -419,6 +449,7 @@ export function renderSummaryHtml(opts: SummaryHtmlOptions): string {
     ${convergence?.cycle != null ? `<span class="tag">cycle: ${convergence.cycle}</span>` : ""}
   </div>
   ${migrationHtml}
+  ${validationHtml}
   ${convergenceHtml}
   <h2 id="cycle-inspector">Cycle inspector</h2>
   <div class="cycle-panel">
@@ -484,6 +515,23 @@ export function renderSummaryHtml(opts: SummaryHtmlOptions): string {
     const bundleBtn = document.getElementById('cycle-bundle');
     const EMBEDDED_FAILURE_SUMMARY = ${JSON.stringify(jsonSummary)};
     const EMBEDDED_CYCLE_EVENTS = ${JSON.stringify(cycleJson)};
+    // Same document CI writes with --report-json, embedded so the page can
+    // hand it back out (and ship it inside the cycle bundle).
+    const EMBEDDED_VALIDATION_REPORT = ${JSON.stringify(report).replace(/</g, "\\u003c")};
+    window.EMBEDDED_VALIDATION_REPORT = EMBEDDED_VALIDATION_REPORT;
+    const reportDl = document.getElementById('validation-report-download');
+    if (reportDl) reportDl.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(EMBEDDED_VALIDATION_REPORT, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'validation-report.json';
+      a.click();
+    });
+    const reportCopy = document.getElementById('validation-report-copy');
+    if (reportCopy) reportCopy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(JSON.stringify(EMBEDDED_VALIDATION_REPORT, null, 2)); reportCopy.textContent = 'Copied'; }
+      catch { reportCopy.textContent = 'Copy failed — select the JSON above'; }
+    });
 
     async function safeFetchText(url) {
       try { const r = await fetch(url); if (!r.ok) return null; return await r.text(); }
@@ -524,6 +572,7 @@ export function renderSummaryHtml(opts: SummaryHtmlOptions): string {
         sect('OTHER (' + grouped.OTHER.length + ')', grouped.OTHER.join('\\n')),
         sect('failure-summary.json (raw JSON)', JSON.stringify(EMBEDDED_FAILURE_SUMMARY, null, 2)),
         sect('cycle-events.json (raw JSON)', JSON.stringify(EMBEDDED_CYCLE_EVENTS, null, 2)),
+        sect('validation-report.json (raw JSON)', JSON.stringify(EMBEDDED_VALIDATION_REPORT, null, 2)),
         sect('timeline.txt (cycle-filtered)', filterByCycle(timeline, cycle)),
         sect('network.har (raw JSON)', har),
       ];
