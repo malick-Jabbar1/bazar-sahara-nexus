@@ -376,7 +376,9 @@ export function renderSummaryHtml(opts: SummaryHtmlOptions): string {
     <pre class="events" id="validation-report-json">${escapeHtml(reportJsonText)}</pre>
     <button id="validation-report-download">Download validation-report.json</button>
     <button id="validation-report-copy">Copy JSON</button>
-  </details>
+  </details>`;
+
+
 
   const convergenceHtml = convergence
     ? `<h2>Convergence failure</h2>
