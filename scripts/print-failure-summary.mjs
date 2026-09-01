@@ -153,10 +153,29 @@ const SCHEMA_REQUIREMENTS = {
  * Resolve the declared schema version of a document.
  * Missing → 1 (legacy). Newer-than-known → clamped to current, with a
  * warning, so a future producer never hard-fails an older printer.
+ *
+ * `forceVersion` (CLI: `--schema-version N`) pins validation to version N
+ * regardless of what the document declares — the whole point is to hold a
+ * bundle to v2 even when `schemaVersion` is missing, wrong-typed, or
+ * inconsistent between the two embedded documents. The declared value is
+ * still reported (and disagreements surface as warnings) so the override
+ * never hides what the artifact actually claimed.
  */
-export function resolveSchemaVersion(doc, kind) {
+export function resolveSchemaVersion(doc, kind, { forceVersion = null } = {}) {
   const warnings = [];
   const raw = doc?.schemaVersion;
+  const declared =
+    typeof raw === "number" && Number.isInteger(raw) && raw >= 1 ? raw : raw === undefined ? null : raw;
+  if (forceVersion !== null) {
+    if (raw === undefined || raw === null) {
+      warnings.push(`${kind}: no schemaVersion field — forced to v${forceVersion} by --schema-version`);
+    } else if (declared !== forceVersion) {
+      warnings.push(
+        `${kind}: declared schemaVersion ${JSON.stringify(raw)} overridden — validating strictly as v${forceVersion}`,
+      );
+    }
+    return { version: forceVersion, declared: raw === undefined ? null : raw, warnings, forced: true };
+  }
   if (raw === undefined || raw === null) {
     warnings.push(`${kind}: no schemaVersion field — treating as legacy v1`);
     return { version: 1, declared: null, warnings };
