@@ -62,8 +62,35 @@ export function parseArgs(argv) {
   const reportJson = hasFlag("--report-json") ? (valueOf("--report-json") ?? "validation-report.json") : null;
   const annotateFrom = hasFlag("--annotate-from") ? (valueOf("--annotate-from") ?? "validation-report.json") : null;
   const annotationsJson = hasFlag("--annotations-json") ? (valueOf("--annotations-json") ?? "annotations.json") : null;
+  // Human-readable twin of --annotations-json. Defaults next to the JSON
+  // file (annotations.json → annotations.md) so CI can upload both.
+  const annotationsSummary = hasFlag("--annotations-json-summary")
+    ? (valueOf("--annotations-json-summary") ??
+      (annotationsJson ? annotationsJson.replace(/\.json$/i, "") + ".md" : "annotations.md"))
+    : null;
+  // --schema-version N: validate every document strictly as version N,
+  // ignoring (and reporting on) whatever `schemaVersion` it declares.
+  const rawSchemaVersion = valueOf("--schema-version");
+  const schemaVersion = rawSchemaVersion === undefined ? null : Number(rawSchemaVersion);
+  if (
+    rawSchemaVersion !== undefined &&
+    (!Number.isInteger(schemaVersion) || schemaVersion < 1 || schemaVersion > CURRENT_SCHEMA_VERSION)
+  ) {
+    throw new Error(
+      `--schema-version expects an integer between 1 and ${CURRENT_SCHEMA_VERSION}, received "${rawSchemaVersion}"`,
+    );
+  }
   const consumed = new Set();
-  for (const name of ["--cycle", "--bundle-dir", "--csv", "--report-json", "--annotate-from", "--annotations-json"]) {
+  for (const name of [
+    "--cycle",
+    "--bundle-dir",
+    "--csv",
+    "--report-json",
+    "--annotate-from",
+    "--annotations-json",
+    "--annotations-json-summary",
+    "--schema-version",
+  ]) {
     const i = argv.indexOf(name);
     if (i !== -1 && argv[i + 1] && !argv[i + 1].startsWith("--")) consumed.add(argv[i + 1]);
   }
@@ -77,6 +104,11 @@ export function parseArgs(argv) {
     reportJson,
     annotateFrom,
     annotationsJson,
+    annotationsSummary,
+    schemaVersion,
+    // Deterministic ordering of files and error paths, so a CI diff of two
+    // validation reports is stable across platforms and filesystem order.
+    sortPaths: hasFlag("--sort-paths"),
     migrate: !hasFlag("--no-migrate"),
     validateOnly: hasFlag("--validate-only") || hasFlag("--validate-many") || reportJson !== null,
     paths: argv.filter((a) => !a.startsWith("--") && !consumed.has(a)),
@@ -121,10 +153,29 @@ const SCHEMA_REQUIREMENTS = {
  * Resolve the declared schema version of a document.
  * Missing → 1 (legacy). Newer-than-known → clamped to current, with a
  * warning, so a future producer never hard-fails an older printer.
+ *
+ * `forceVersion` (CLI: `--schema-version N`) pins validation to version N
+ * regardless of what the document declares — the whole point is to hold a
+ * bundle to v2 even when `schemaVersion` is missing, wrong-typed, or
+ * inconsistent between the two embedded documents. The declared value is
+ * still reported (and disagreements surface as warnings) so the override
+ * never hides what the artifact actually claimed.
  */
-export function resolveSchemaVersion(doc, kind) {
+export function resolveSchemaVersion(doc, kind, { forceVersion = null } = {}) {
   const warnings = [];
   const raw = doc?.schemaVersion;
+  const declared =
+    typeof raw === "number" && Number.isInteger(raw) && raw >= 1 ? raw : raw === undefined ? null : raw;
+  if (forceVersion !== null) {
+    if (raw === undefined || raw === null) {
+      warnings.push(`${kind}: no schemaVersion field — forced to v${forceVersion} by --schema-version`);
+    } else if (declared !== forceVersion) {
+      warnings.push(
+        `${kind}: declared schemaVersion ${JSON.stringify(raw)} overridden — validating strictly as v${forceVersion}`,
+      );
+    }
+    return { version: forceVersion, declared: raw === undefined ? null : raw, warnings, forced: true };
+  }
   if (raw === undefined || raw === null) {
     warnings.push(`${kind}: no schemaVersion field — treating as legacy v1`);
     return { version: 1, declared: null, warnings };
@@ -167,11 +218,11 @@ function checkField(errors, obj, path, key, type, { required = false } = {}) {
  * Validate a parsed `failure-summary.json` document.
  * Returns `{ valid, errors }` — exported for unit tests.
  */
-export function validateFailureSummary(doc, label = "failure-summary.json") {
+export function validateFailureSummary(doc, label = "failure-summary.json", { forceVersion = null } = {}) {
   const errors = [];
   if (!isObj(doc)) return { valid: false, errors: [`${label}: expected a JSON object at the root`] };
 
-  const { version, declared, warnings, invalid } = resolveSchemaVersion(doc, label);
+  const { version, declared, warnings, invalid, forced } = resolveSchemaVersion(doc, label, { forceVersion });
   if (invalid) errors.push(`${label}.schemaVersion: expected positive integer, got ${JSON.stringify(declared)}`);
   const required = new Set(requiredForVersion("failure-summary", version).map(([k]) => k));
   for (const [key, type] of requiredForVersion("failure-summary", version)) {
@@ -214,16 +265,16 @@ export function validateFailureSummary(doc, label = "failure-summary.json") {
     }
   }
 
-  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings };
+  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings, forcedVersion: forced ? version : null };
 }
 
 /**
  * Validate a parsed `cycle-events.json` document.
  */
-export function validateCycleEvents(doc, label = "cycle-events.json") {
+export function validateCycleEvents(doc, label = "cycle-events.json", { forceVersion = null } = {}) {
   const errors = [];
   if (!isObj(doc)) return { valid: false, errors: [`${label}: expected a JSON object at the root`] };
-  const { version, declared, warnings, invalid } = resolveSchemaVersion(doc, label);
+  const { version, declared, warnings, invalid, forced } = resolveSchemaVersion(doc, label, { forceVersion });
   if (invalid) errors.push(`${label}.schemaVersion: expected positive integer, got ${JSON.stringify(declared)}`);
   const required = new Set(requiredForVersion("cycle-events", version).map(([k]) => k));
   for (const [key, type] of requiredForVersion("cycle-events", version)) {
@@ -252,7 +303,7 @@ export function validateCycleEvents(doc, label = "cycle-events.json") {
       }
     });
   }
-  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings };
+  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings, forcedVersion: forced ? version : null };
 }
 
 // ---------------------------------------------------------------------
@@ -405,7 +456,7 @@ export function isBundlePath(p) {
  * Validate the two JSON documents embedded in a downloaded cycle bundle
  * together, so a bundle handed to `--validate-many` is checked as a unit.
  */
-export async function validateBundle(bundlePath, { migrate = true } = {}) {
+export async function validateBundle(bundlePath, { migrate = true, forceVersion = null } = {}) {
   const label = relative(process.cwd(), bundlePath);
   const raw = await readFile(bundlePath, "utf8").catch(() => null);
   if (raw === null) {
@@ -445,7 +496,7 @@ export async function validateBundle(bundlePath, { migrate = true } = {}) {
       migrationTrace = m.trace;
       migrated = m.migrated;
     }
-    const res = validators[kind](doc, entry);
+    const res = validators[kind](doc, entry, { forceVersion });
     results.push({
       file: entry,
       kind,
@@ -453,6 +504,7 @@ export async function validateBundle(bundlePath, { migrate = true } = {}) {
       valid: res.valid,
       version: res.version,
       declaredVersion: res.declaredVersion ?? null,
+      forcedVersion: res.forcedVersion ?? null,
       migrated,
       migrations,
       migrationTrace,
@@ -671,7 +723,7 @@ export function buildDivergencesCsv(records) {
  * in memory before validation, and every assumed/defaulted field is
  * reported back on the result as `migrations`.
  */
-export async function validateArtifactPair(summaryPath, { migrate = true } = {}) {
+export async function validateArtifactPair(summaryPath, { migrate = true, forceVersion = null } = {}) {
   const results = [];
   const check = async (file, validator, optional, kind) => {
     const label = relative(process.cwd(), file);
@@ -693,13 +745,14 @@ export async function validateArtifactPair(summaryPath, { migrate = true } = {})
       migrationTrace = m.trace;
       migrated = m.migrated;
     }
-    const res = validator(doc, label);
+    const res = validator(doc, label, { forceVersion });
     results.push({
       file: label,
       kind,
       valid: res.valid,
       version: res.version,
       declaredVersion: res.declaredVersion ?? null,
+      forcedVersion: res.forcedVersion ?? null,
       migrated,
       migrations,
       migrationTrace,
@@ -849,6 +902,7 @@ export function buildValidationReport(perFile) {
         status: r.valid ? "pass" : "fail",
         schemaVersion: r.version ?? null,
         declaredSchemaVersion: r.declaredVersion ?? null,
+        forcedSchemaVersion: r.forcedVersion ?? null,
         failingSchemaVersion: r.valid ? null : (r.declaredVersion ?? null),
         source: r.bundle ? "cycle-bundle" : "artifact",
         bundle: r.bundle ?? null,
@@ -884,6 +938,43 @@ export function buildValidationReport(perFile) {
     ok: failed.length === 0,
     files,
   };
+}
+
+/**
+ * Force a deterministic order on a validation report (`--sort-paths`).
+ *
+ * Filesystem scan order, glob expansion and `readdir` all differ between
+ * Linux/macOS/Windows runners, which makes a raw `validation-report.json`
+ * diff noisy even when nothing about the failures changed. This sorts:
+ *   - files by (summary, file, kind) using a locale-independent compare,
+ *   - each file's `errors` by (path, message),
+ *   - `missingPaths` / `invalidPaths` alphabetically (deduplicated),
+ *   - `migrationTrace` by path, and `warnings` alphabetically.
+ * Pure: returns a new document, never mutates the input.
+ */
+export function sortValidationReport(report) {
+  if (!report || !Array.isArray(report.files)) return report;
+  const cmp = (a, b) => (String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
+  const by = (...keys) => (a, b) => {
+    for (const k of keys) {
+      const c = cmp(a?.[k] ?? "", b?.[k] ?? "");
+      if (c !== 0) return c;
+    }
+    return 0;
+  };
+  const uniqSorted = (xs) => [...new Set(xs ?? [])].sort(cmp);
+  const files = [...report.files]
+    .map((f) => ({
+      ...f,
+      errors: [...(f.errors ?? [])].sort(by("path", "message")),
+      missingPaths: uniqSorted(f.missingPaths),
+      invalidPaths: uniqSorted(f.invalidPaths),
+      migrationTrace: [...(f.migrationTrace ?? [])].sort(by("path", "action")),
+      migrations: uniqSorted(f.migrations),
+      warnings: uniqSorted(f.warnings),
+    }))
+    .sort(by("summary", "file", "kind"));
+  return { ...report, sorted: true, files };
 }
 
 /**
@@ -972,6 +1063,63 @@ export function buildAnnotationObjects(report) {
   };
 }
 
+/**
+ * Human-readable twin of `--annotations-json`, written by
+ * `--annotations-json-summary`. Same annotations, same order, rendered as
+ * Markdown so it can be pasted into a PR comment or opened straight from
+ * the CI artifact list without a JSON viewer.
+ */
+export function buildAnnotationsSummaryText(doc, { source = null } = {}) {
+  const anns = doc?.annotations ?? [];
+  const errors = anns.filter((a) => a.level === "error");
+  const notices = anns.filter((a) => a.level === "notice");
+  const L = [];
+  L.push("# E2E artifact validation — annotations");
+  L.push("");
+  L.push(`- Result: **${errors.length === 0 ? "PASS" : "FAIL"}**`);
+  L.push(`- Errors: ${errors.length}`);
+  L.push(`- Notices (legacy migration): ${notices.length}`);
+  if (source) L.push(`- Source report: \`${source}\``);
+  L.push("");
+
+  if (errors.length === 0) {
+    L.push("No schema errors. Every artifact validated against the expected schema.");
+  } else {
+    L.push("## Errors");
+    L.push("");
+    for (const a of errors) {
+      const ver =
+        a.declaredSchemaVersion === null || a.declaredSchemaVersion === undefined
+          ? `v${a.schemaVersion ?? "?"} (undeclared)`
+          : `v${a.schemaVersion ?? "?"}`;
+      L.push(`### \`${a.file}\` — ${a.kind} · schema ${ver}`);
+      if (a.artifact && a.artifact !== a.file) L.push(`Document: \`${a.artifact}\``);
+      L.push("");
+      for (const p of a.paths?.length ? a.paths : [a.path].filter(Boolean)) L.push(`- \`${p}\``);
+      if (!a.paths?.length && !a.path) L.push(`- ${a.message}`);
+      L.push("");
+      L.push(`> ${a.message}`);
+      L.push("");
+    }
+  }
+
+  if (notices.length) {
+    L.push("## Legacy migration (v1 → v" + CURRENT_SCHEMA_VERSION + ")");
+    L.push("");
+    L.push("| file | path | action | value | source fields | reason |");
+    L.push("| --- | --- | --- | --- | --- | --- |");
+    for (const n of notices) {
+      L.push(
+        `| \`${n.file}\` | \`${n.path ?? "—"}\` | ${n.action ?? "—"} | \`${JSON.stringify(n.value)}\` | ${
+          (n.sourceFields ?? []).length ? (n.sourceFields ?? []).map((f) => `\`${f}\``).join(", ") : "—"
+        } | ${n.reason ?? "—"} |`,
+      );
+    }
+    L.push("");
+  }
+  return L.join("\n") + "\n";
+}
+
 function printValidationReport(report, useGithub) {
   console.log("");
   console.log("Validation report");
@@ -979,7 +1127,10 @@ function printValidationReport(report, useGithub) {
   console.log(`  ${pad("result", 6)} ${pad("schema", 10)} file`);
   for (const f of report.files) {
     const mark = f.status === "pass" ? "✓ PASS" : "✗ FAIL";
-    const ver = `v${f.schemaVersion ?? "?"}${f.declaredSchemaVersion === null ? "*" : ""}`;
+    // v2  declared · v2* undeclared (legacy) · v2! forced via --schema-version
+    const ver = `v${f.schemaVersion ?? "?"}${
+      f.forcedSchemaVersion ? "!" : f.declaredSchemaVersion === null ? "*" : ""
+    }`;
     console.log(`  ${pad(mark, 6)} ${pad(ver, 10)} ${f.file}${f.source === "cycle-bundle" ? "  [bundle]" : ""}`);
     for (const t of f.migrationTrace ?? []) {
       console.log(
@@ -994,7 +1145,8 @@ function printValidationReport(report, useGithub) {
   }
   console.log("─".repeat(78));
   console.log(
-    `  ${report.passedFiles} passed, ${report.failedFiles} failed, ${report.migratedFiles} migrated (v1 → v${CURRENT_SCHEMA_VERSION}); * = undeclared schemaVersion`,
+    `  ${report.passedFiles} passed, ${report.failedFiles} failed, ${report.migratedFiles} migrated (v1 → v${CURRENT_SCHEMA_VERSION}); ` +
+      `* = undeclared schemaVersion, ! = forced by --schema-version${report.sorted ? "; paths sorted deterministically" : ""}`,
   );
   if (useGithub) for (const line of buildAnnotationsFromReport(report)) console.log(line);
 }
@@ -1009,7 +1161,10 @@ async function writeValidationReport(target, report) {
 
 async function main() {
 
-  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson, annotateFrom, annotationsJson, migrate, paths } = parseArgs(process.argv.slice(2));
+  const {
+    useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson,
+    annotateFrom, annotationsJson, annotationsSummary, schemaVersion, sortPaths, migrate, paths,
+  } = parseArgs(process.argv.slice(2));
   let { csv } = parseArgs(process.argv.slice(2));
 
   // ------------------------------------------------------------------
@@ -1026,9 +1181,20 @@ async function main() {
     let report;
     try { report = JSON.parse(raw); }
     catch (e) { console.error(`Invalid validation report ${annotateFrom}: ${e.message}`); process.exit(1); return; }
+    if (sortPaths) report = sortValidationReport(report);
     for (const line of buildAnnotationsFromReport(report)) console.log(line);
-    if (annotationsJson) {
+    if (annotationsJson || annotationsSummary) {
       const doc = buildAnnotationObjects(report);
+      if (annotationsSummary) {
+        const sAbs = resolve(annotationsSummary);
+        await mkdir(dirname(sAbs), { recursive: true }).catch(() => {});
+        await writeFile(sAbs, buildAnnotationsSummaryText(doc, { source: annotateFrom }));
+        console.log(`Wrote ${relative(process.cwd(), sAbs)} (human-readable annotations report)`);
+      }
+      if (!annotationsJson) {
+        if (report.failedFiles > 0 && failOnAny) process.exit(1);
+        return;
+      }
       const abs = resolve(annotationsJson);
       await mkdir(dirname(abs), { recursive: true }).catch(() => {});
       await writeFile(abs, JSON.stringify(doc, null, 2) + "\n");
@@ -1067,14 +1233,15 @@ async function main() {
     }
     const perFile = [];
     for (const f of files) {
-      const results = await validateArtifactPair(f, { migrate });
+      const results = await validateArtifactPair(f, { migrate, forceVersion: schemaVersion });
       perFile.push({ summary: relative(process.cwd(), f), results });
     }
     for (const b of bundlePaths) {
-      const results = await validateBundle(b, { migrate });
+      const results = await validateBundle(b, { migrate, forceVersion: schemaVersion });
       perFile.push({ summary: relative(process.cwd(), b), results });
     }
-    const report = buildValidationReport(perFile);
+    let report = buildValidationReport(perFile);
+    if (sortPaths) report = sortValidationReport(report);
     printValidationReport(report, useGithub);
     if (reportJson) {
       const written = await writeValidationReport(reportJson, report);
