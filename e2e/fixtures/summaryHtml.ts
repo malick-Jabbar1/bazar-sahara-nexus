@@ -160,6 +160,89 @@ export function collectSchemaProblems(
   ];
 }
 
+/**
+ * Structured validation payload embedded into summary.html.
+ *
+ * Deliberately identical in shape to what
+ * `scripts/print-failure-summary.mjs --report-json` writes, so the page and
+ * CI speak the same document: same `reportVersion`, same per-file
+ * `status` / `schemaVersion` / `missingPaths` / `invalidPaths` / `errors[]`
+ * / `migrationTrace[]`. A reviewer can copy it out of the page and diff it
+ * against the CI artifact byte-for-byte (modulo `generatedAt`).
+ */
+export type EmbeddedValidationReport = {
+  reportVersion: number;
+  generatedAt: string;
+  source: "summary.html";
+  schemaVersion: number;
+  totalFiles: number;
+  passedFiles: number;
+  failedFiles: number;
+  migratedFiles: number;
+  ok: boolean;
+  files: Array<{
+    file: string;
+    kind: "failure-summary" | "cycle-events";
+    status: "pass" | "fail";
+    schemaVersion: number;
+    declaredSchemaVersion: number | null;
+    migrated: boolean;
+    migrationTrace: ArtifactTraceEntry[];
+    missingPaths: string[];
+    invalidPaths: string[];
+    errors: Array<{ path: string; message: string; missing: boolean }>;
+  }>;
+};
+
+export function buildEmbeddedValidationReport(
+  jsonSummary: Record<string, unknown>,
+  cycleJson: Record<string, unknown>,
+  generatedAt = new Date().toISOString(),
+): EmbeddedValidationReport {
+  const problems = collectSchemaProblems(jsonSummary, cycleJson);
+  const declaredOf = (doc: Record<string, unknown>) => {
+    const v = doc?.schemaVersion;
+    return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null;
+  };
+  const files = ([
+    ["failure-summary.json", "failure-summary", jsonSummary],
+    ["cycle-events.json", "cycle-events", cycleJson],
+  ] as const).map(([file, kind, doc]) => {
+    const mine = problems.filter((p) => p.file === file);
+    const errors = mine.map((p) => ({
+      path: p.path,
+      message: p.problem,
+      missing: /^required /.test(p.problem),
+    }));
+    const trace = buildArtifactMigrationTrace(kind, doc);
+    return {
+      file,
+      kind,
+      status: (errors.length ? "fail" : "pass") as "pass" | "fail",
+      schemaVersion: ARTIFACT_SCHEMA_VERSION,
+      declaredSchemaVersion: declaredOf(doc),
+      migrated: trace.length > 0,
+      migrationTrace: trace,
+      missingPaths: errors.filter((e) => e.missing).map((e) => e.path),
+      invalidPaths: errors.filter((e) => !e.missing).map((e) => e.path),
+      errors,
+    };
+  });
+  const failed = files.filter((f) => f.status === "fail");
+  return {
+    reportVersion: 1,
+    generatedAt,
+    source: "summary.html",
+    schemaVersion: ARTIFACT_SCHEMA_VERSION,
+    totalFiles: files.length,
+    passedFiles: files.length - failed.length,
+    failedFiles: failed.length,
+    migratedFiles: files.filter((f) => f.migrated).length,
+    ok: failed.length === 0,
+    files,
+  };
+}
+
 export type SummaryHtmlOptions = {
   title: string;
   runId: string;
@@ -173,6 +256,14 @@ export type SummaryHtmlOptions = {
   cycles: { cycle: number | "none"; kinds: Record<string, number>; events: string[] }[];
   artifactRowsHtml?: string;
   screenshotsHtml?: string;
+  /**
+   * Override the embedded `--report-json` payload. Defaults to a report
+   * computed from the two documents being written, so summary.html always
+   * carries a machine-readable validation result.
+   */
+  validationReport?: EmbeddedValidationReport | null;
+  /** Fixed timestamp for the embedded report (tests/snapshots). */
+  generatedAt?: string;
 };
 
 /**
@@ -194,7 +285,15 @@ export function renderSummaryHtml(opts: SummaryHtmlOptions): string {
     cycles,
     artifactRowsHtml = "",
     screenshotsHtml = "",
+    validationReport,
+    generatedAt,
   } = opts;
+
+  // Machine-readable validation result, embedded verbatim (same shape as
+  // `print-failure-summary.mjs --report-json`) so the page shows both the
+  // human migrationTrace explanation and the exact document CI consumes.
+  const report =
+    validationReport ?? buildEmbeddedValidationReport(jsonSummary, cycleJson, generatedAt);
 
   // ------------------------------------------------------------------
   // Validate what we just wrote and render a banner when anything is
