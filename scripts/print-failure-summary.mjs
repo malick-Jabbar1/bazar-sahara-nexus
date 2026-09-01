@@ -62,8 +62,35 @@ export function parseArgs(argv) {
   const reportJson = hasFlag("--report-json") ? (valueOf("--report-json") ?? "validation-report.json") : null;
   const annotateFrom = hasFlag("--annotate-from") ? (valueOf("--annotate-from") ?? "validation-report.json") : null;
   const annotationsJson = hasFlag("--annotations-json") ? (valueOf("--annotations-json") ?? "annotations.json") : null;
+  // Human-readable twin of --annotations-json. Defaults next to the JSON
+  // file (annotations.json → annotations.md) so CI can upload both.
+  const annotationsSummary = hasFlag("--annotations-json-summary")
+    ? (valueOf("--annotations-json-summary") ??
+      (annotationsJson ? annotationsJson.replace(/\.json$/i, "") + ".md" : "annotations.md"))
+    : null;
+  // --schema-version N: validate every document strictly as version N,
+  // ignoring (and reporting on) whatever `schemaVersion` it declares.
+  const rawSchemaVersion = valueOf("--schema-version");
+  const schemaVersion = rawSchemaVersion === undefined ? null : Number(rawSchemaVersion);
+  if (
+    rawSchemaVersion !== undefined &&
+    (!Number.isInteger(schemaVersion) || schemaVersion < 1 || schemaVersion > CURRENT_SCHEMA_VERSION)
+  ) {
+    throw new Error(
+      `--schema-version expects an integer between 1 and ${CURRENT_SCHEMA_VERSION}, received "${rawSchemaVersion}"`,
+    );
+  }
   const consumed = new Set();
-  for (const name of ["--cycle", "--bundle-dir", "--csv", "--report-json", "--annotate-from", "--annotations-json"]) {
+  for (const name of [
+    "--cycle",
+    "--bundle-dir",
+    "--csv",
+    "--report-json",
+    "--annotate-from",
+    "--annotations-json",
+    "--annotations-json-summary",
+    "--schema-version",
+  ]) {
     const i = argv.indexOf(name);
     if (i !== -1 && argv[i + 1] && !argv[i + 1].startsWith("--")) consumed.add(argv[i + 1]);
   }
@@ -77,6 +104,11 @@ export function parseArgs(argv) {
     reportJson,
     annotateFrom,
     annotationsJson,
+    annotationsSummary,
+    schemaVersion,
+    // Deterministic ordering of files and error paths, so a CI diff of two
+    // validation reports is stable across platforms and filesystem order.
+    sortPaths: hasFlag("--sort-paths"),
     migrate: !hasFlag("--no-migrate"),
     validateOnly: hasFlag("--validate-only") || hasFlag("--validate-many") || reportJson !== null,
     paths: argv.filter((a) => !a.startsWith("--") && !consumed.has(a)),
