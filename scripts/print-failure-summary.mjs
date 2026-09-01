@@ -456,7 +456,7 @@ export function isBundlePath(p) {
  * Validate the two JSON documents embedded in a downloaded cycle bundle
  * together, so a bundle handed to `--validate-many` is checked as a unit.
  */
-export async function validateBundle(bundlePath, { migrate = true } = {}) {
+export async function validateBundle(bundlePath, { migrate = true, forceVersion = null } = {}) {
   const label = relative(process.cwd(), bundlePath);
   const raw = await readFile(bundlePath, "utf8").catch(() => null);
   if (raw === null) {
@@ -496,7 +496,7 @@ export async function validateBundle(bundlePath, { migrate = true } = {}) {
       migrationTrace = m.trace;
       migrated = m.migrated;
     }
-    const res = validators[kind](doc, entry);
+    const res = validators[kind](doc, entry, { forceVersion });
     results.push({
       file: entry,
       kind,
@@ -504,6 +504,7 @@ export async function validateBundle(bundlePath, { migrate = true } = {}) {
       valid: res.valid,
       version: res.version,
       declaredVersion: res.declaredVersion ?? null,
+      forcedVersion: res.forcedVersion ?? null,
       migrated,
       migrations,
       migrationTrace,
@@ -722,7 +723,7 @@ export function buildDivergencesCsv(records) {
  * in memory before validation, and every assumed/defaulted field is
  * reported back on the result as `migrations`.
  */
-export async function validateArtifactPair(summaryPath, { migrate = true } = {}) {
+export async function validateArtifactPair(summaryPath, { migrate = true, forceVersion = null } = {}) {
   const results = [];
   const check = async (file, validator, optional, kind) => {
     const label = relative(process.cwd(), file);
@@ -744,13 +745,14 @@ export async function validateArtifactPair(summaryPath, { migrate = true } = {})
       migrationTrace = m.trace;
       migrated = m.migrated;
     }
-    const res = validator(doc, label);
+    const res = validator(doc, label, { forceVersion });
     results.push({
       file: label,
       kind,
       valid: res.valid,
       version: res.version,
       declaredVersion: res.declaredVersion ?? null,
+      forcedVersion: res.forcedVersion ?? null,
       migrated,
       migrations,
       migrationTrace,
@@ -900,6 +902,7 @@ export function buildValidationReport(perFile) {
         status: r.valid ? "pass" : "fail",
         schemaVersion: r.version ?? null,
         declaredSchemaVersion: r.declaredVersion ?? null,
+        forcedSchemaVersion: r.forcedVersion ?? null,
         failingSchemaVersion: r.valid ? null : (r.declaredVersion ?? null),
         source: r.bundle ? "cycle-bundle" : "artifact",
         bundle: r.bundle ?? null,
