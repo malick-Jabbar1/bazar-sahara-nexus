@@ -218,11 +218,11 @@ function checkField(errors, obj, path, key, type, { required = false } = {}) {
  * Validate a parsed `failure-summary.json` document.
  * Returns `{ valid, errors }` — exported for unit tests.
  */
-export function validateFailureSummary(doc, label = "failure-summary.json") {
+export function validateFailureSummary(doc, label = "failure-summary.json", { forceVersion = null } = {}) {
   const errors = [];
   if (!isObj(doc)) return { valid: false, errors: [`${label}: expected a JSON object at the root`] };
 
-  const { version, declared, warnings, invalid } = resolveSchemaVersion(doc, label);
+  const { version, declared, warnings, invalid, forced } = resolveSchemaVersion(doc, label, { forceVersion });
   if (invalid) errors.push(`${label}.schemaVersion: expected positive integer, got ${JSON.stringify(declared)}`);
   const required = new Set(requiredForVersion("failure-summary", version).map(([k]) => k));
   for (const [key, type] of requiredForVersion("failure-summary", version)) {
@@ -265,16 +265,16 @@ export function validateFailureSummary(doc, label = "failure-summary.json") {
     }
   }
 
-  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings };
+  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings, forcedVersion: forced ? version : null };
 }
 
 /**
  * Validate a parsed `cycle-events.json` document.
  */
-export function validateCycleEvents(doc, label = "cycle-events.json") {
+export function validateCycleEvents(doc, label = "cycle-events.json", { forceVersion = null } = {}) {
   const errors = [];
   if (!isObj(doc)) return { valid: false, errors: [`${label}: expected a JSON object at the root`] };
-  const { version, declared, warnings, invalid } = resolveSchemaVersion(doc, label);
+  const { version, declared, warnings, invalid, forced } = resolveSchemaVersion(doc, label, { forceVersion });
   if (invalid) errors.push(`${label}.schemaVersion: expected positive integer, got ${JSON.stringify(declared)}`);
   const required = new Set(requiredForVersion("cycle-events", version).map(([k]) => k));
   for (const [key, type] of requiredForVersion("cycle-events", version)) {
@@ -303,7 +303,7 @@ export function validateCycleEvents(doc, label = "cycle-events.json") {
       }
     });
   }
-  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings };
+  return { valid: errors.length === 0, errors, version, declaredVersion: declared, warnings, forcedVersion: forced ? version : null };
 }
 
 // ---------------------------------------------------------------------
