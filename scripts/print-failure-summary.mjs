@@ -1127,7 +1127,10 @@ function printValidationReport(report, useGithub) {
   console.log(`  ${pad("result", 6)} ${pad("schema", 10)} file`);
   for (const f of report.files) {
     const mark = f.status === "pass" ? "✓ PASS" : "✗ FAIL";
-    const ver = `v${f.schemaVersion ?? "?"}${f.declaredSchemaVersion === null ? "*" : ""}`;
+    // v2  declared · v2* undeclared (legacy) · v2! forced via --schema-version
+    const ver = `v${f.schemaVersion ?? "?"}${
+      f.forcedSchemaVersion ? "!" : f.declaredSchemaVersion === null ? "*" : ""
+    }`;
     console.log(`  ${pad(mark, 6)} ${pad(ver, 10)} ${f.file}${f.source === "cycle-bundle" ? "  [bundle]" : ""}`);
     for (const t of f.migrationTrace ?? []) {
       console.log(
@@ -1142,7 +1145,8 @@ function printValidationReport(report, useGithub) {
   }
   console.log("─".repeat(78));
   console.log(
-    `  ${report.passedFiles} passed, ${report.failedFiles} failed, ${report.migratedFiles} migrated (v1 → v${CURRENT_SCHEMA_VERSION}); * = undeclared schemaVersion`,
+    `  ${report.passedFiles} passed, ${report.failedFiles} failed, ${report.migratedFiles} migrated (v1 → v${CURRENT_SCHEMA_VERSION}); ` +
+      `* = undeclared schemaVersion, ! = forced by --schema-version${report.sorted ? "; paths sorted deterministically" : ""}`,
   );
   if (useGithub) for (const line of buildAnnotationsFromReport(report)) console.log(line);
 }
@@ -1157,7 +1161,10 @@ async function writeValidationReport(target, report) {
 
 async function main() {
 
-  const { useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson, annotateFrom, annotationsJson, migrate, paths } = parseArgs(process.argv.slice(2));
+  const {
+    useGithub, jsonMode, failOnAny, cycle, bundleDir, validateOnly, reportJson,
+    annotateFrom, annotationsJson, annotationsSummary, schemaVersion, sortPaths, migrate, paths,
+  } = parseArgs(process.argv.slice(2));
   let { csv } = parseArgs(process.argv.slice(2));
 
   // ------------------------------------------------------------------
@@ -1174,9 +1181,20 @@ async function main() {
     let report;
     try { report = JSON.parse(raw); }
     catch (e) { console.error(`Invalid validation report ${annotateFrom}: ${e.message}`); process.exit(1); return; }
+    if (sortPaths) report = sortValidationReport(report);
     for (const line of buildAnnotationsFromReport(report)) console.log(line);
-    if (annotationsJson) {
+    if (annotationsJson || annotationsSummary) {
       const doc = buildAnnotationObjects(report);
+      if (annotationsSummary) {
+        const sAbs = resolve(annotationsSummary);
+        await mkdir(dirname(sAbs), { recursive: true }).catch(() => {});
+        await writeFile(sAbs, buildAnnotationsSummaryText(doc, { source: annotateFrom }));
+        console.log(`Wrote ${relative(process.cwd(), sAbs)} (human-readable annotations report)`);
+      }
+      if (!annotationsJson) {
+        if (report.failedFiles > 0 && failOnAny) process.exit(1);
+        return;
+      }
       const abs = resolve(annotationsJson);
       await mkdir(dirname(abs), { recursive: true }).catch(() => {});
       await writeFile(abs, JSON.stringify(doc, null, 2) + "\n");
@@ -1215,14 +1233,15 @@ async function main() {
     }
     const perFile = [];
     for (const f of files) {
-      const results = await validateArtifactPair(f, { migrate });
+      const results = await validateArtifactPair(f, { migrate, forceVersion: schemaVersion });
       perFile.push({ summary: relative(process.cwd(), f), results });
     }
     for (const b of bundlePaths) {
-      const results = await validateBundle(b, { migrate });
+      const results = await validateBundle(b, { migrate, forceVersion: schemaVersion });
       perFile.push({ summary: relative(process.cwd(), b), results });
     }
-    const report = buildValidationReport(perFile);
+    let report = buildValidationReport(perFile);
+    if (sortPaths) report = sortValidationReport(report);
     printValidationReport(report, useGithub);
     if (reportJson) {
       const written = await writeValidationReport(reportJson, report);
