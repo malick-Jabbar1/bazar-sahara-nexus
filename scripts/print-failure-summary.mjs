@@ -20,6 +20,9 @@
  *   node scripts/print-failure-summary.mjs --validate-many cycle-3-bundle.txt  # bundle from summary.html
  *   node scripts/print-failure-summary.mjs --annotate-from validation-report.json --github
  *   node scripts/print-failure-summary.mjs --annotate-from validation-report.json --annotations-json annotations.json
+ *   node scripts/print-failure-summary.mjs --annotate-from validation-report.json --annotations-json-summary annotations.md
+ *   node scripts/print-failure-summary.mjs --validate-many b.txt --schema-version 2  # force strict v2
+ *   node scripts/print-failure-summary.mjs --validate-many out/ --sort-paths  # deterministic ordering
  *   node scripts/print-failure-summary.mjs --validate-only --no-migrate  # disable v1→v2 migration
 
  *

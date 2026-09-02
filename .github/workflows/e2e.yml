@@ -242,7 +242,7 @@ jobs:
           # per-path v1 -> v2 migration trace). Cycle bundles downloaded
           # from summary.html can be validated the same way:
           #   node scripts/print-failure-summary.mjs --validate-many cycle-*-bundle.txt
-          node scripts/print-failure-summary.mjs --report-json validation-report.json || true
+          node scripts/print-failure-summary.mjs --report-json validation-report.json --sort-paths || true
 
       - name: Annotate schema validation from report JSON
         if: failure()
@@ -250,7 +250,9 @@ jobs:
         # never re-derived from the human-readable text output.
         run: |
           node scripts/print-failure-summary.mjs --annotate-from validation-report.json \
-            --github --annotations-json annotations.json || true
+            --github --sort-paths \
+            --annotations-json annotations.json \
+            --annotations-json-summary annotations.md || true
 
       - name: Annotate convergence failures
         if: failure()
@@ -273,6 +275,7 @@ jobs:
             cycle-bundles/**
             validation-report.json
             annotations.json
+            annotations.md
             failure-summaries.json
           if-no-files-found: ignore
           retention-days: 30
