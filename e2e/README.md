@@ -817,6 +817,110 @@ Exit codes: `--validate-many` / `--validate-only` / `--report-json` exit `1` on 
 schema failure. `--annotate-from` exits `0` unless `--fail-on-any` is given (so the
 annotation step never masks the validation step's own result).
 
+#### `--annotations-json-summary` (human-readable twin)
+
+Writes the same annotations as Markdown, alongside `annotations.json`, so the
+report can be opened straight from the CI artifact list or pasted into a PR
+comment. Path defaults to the JSON path with a `.md` extension
+(`out/ann.json` → `out/ann.md`), or `annotations.md` when `--annotations-json`
+is absent.
+
+```bash
+node scripts/print-failure-summary.mjs --annotate-from validation-report.json \
+  --github --annotations-json annotations.json --annotations-json-summary annotations.md
+```
+
+```markdown
+# E2E artifact validation — annotations
+
+- Result: **FAIL**
+- Errors: 1
+- Notices (legacy migration): 3
+- Source report: `validation-report.json`
+
+## Errors
+
+### `cycle-2-bundle.txt` — cycle-events · schema v2
+Document: `cycle-2-bundle.txt#cycle-events.json`
+
+- `cycle-events.json.cycles`
+- `cycle-events.json.testTitle`
+
+> cycle-events.json.cycles: expected array, got string (+1 more)
+
+## Legacy migration (v1 → v2)
+
+| file | path | action | value | source fields | reason |
+| --- | --- | --- | --- | --- | --- |
+| `legacy/failure-summary.json` | `failure-summary.testId` | derived | `"e2e/a.spec.ts › converges"` | `specFile`, `testTitle` | derived from specFile/testTitle |
+```
+
+Unlike the `::error` lines (which carry only the first failing path plus a
+`+N more` counter), the Markdown lists **every** failing path per file.
+
+### `--sort-paths` (deterministic ordering)
+
+Filesystem scan order, glob expansion and `readdir` differ between Linux, macOS
+and Windows runners, which makes a raw diff of two `validation-report.json`
+files noisy even when nothing about the failures changed. `--sort-paths` forces a
+stable order in both the console table and the JSON documents:
+
+- files sorted by `(summary, file, kind)`,
+- `errors[]` sorted by `(path, message)`,
+- `missingPaths` / `invalidPaths` / `migrations` / `warnings` sorted and deduplicated,
+- `migrationTrace[]` sorted by `(path, action)`.
+
+The written report gains `"sorted": true`. Sorting is idempotent and
+input-order independent, so two runs over the same artifacts in a different
+scan order produce byte-identical reports (modulo `generatedAt`):
+
+```bash
+node scripts/print-failure-summary.mjs --validate-many test-results --sort-paths \
+  --report-json validation-report.json
+node scripts/print-failure-summary.mjs --annotate-from validation-report.json \
+  --github --sort-paths --annotations-json annotations.json
+```
+
+### `--schema-version N` (strict version override)
+
+Validates every document as schema version `N` (1…2) regardless of what it
+declares — the way to hold a bundle to v2 when `schemaVersion` is missing,
+wrong-typed, or inconsistent between the two embedded documents.
+
+```bash
+# Hold a legacy bundle to the real v2 contract (no silent migration).
+node scripts/print-failure-summary.mjs --validate-many cycle-2-bundle.txt \
+  --schema-version 2 --no-migrate
+#   ✗ FAIL v2!  cycle-2-bundle.txt#failure-summary.json  [bundle]
+#     ! failure-summary.json: no schemaVersion field — forced to v2 by --schema-version
+#     - cycle-2-bundle.txt#failure-summary.json.testId: required string, got undefined
+#   * = undeclared schemaVersion, ! = forced by --schema-version
+```
+
+The declared value is never hidden: it is still reported as
+`declaredSchemaVersion` (and `forcedSchemaVersion` records the override), and a
+disagreement between declared and forced version surfaces as a warning. Combine
+with `--no-migrate` for the strictest possible gate; leave migration on to see
+what a v1 → v2 upgrade would fix first.
+
+### Embedded validation report in summary.html
+
+`summary.html` inlines the **same structured document** as
+`--report-json` (`reportVersion`, per-file `status` / `schemaVersion` /
+`declaredSchemaVersion` / `missingPaths` / `invalidPaths` / `errors[]` /
+`migrationTrace[]`), under **Machine-readable validation result**:
+
+- a per-path table pairing each failing path with its v1 → v2 migration
+  explanation (or "no migration applies"),
+- the full JSON in a collapsible `<details>` block,
+- **Download validation-report.json** and **Copy JSON** buttons,
+- `window.EMBEDDED_VALIDATION_REPORT` for console/scripted access,
+- a `===== validation-report.json (raw JSON) =====` section inside the
+  downloaded cycle bundle, so offline triage keeps the machine-readable result.
+
+Override it with `renderSummaryHtml({ validationReport })`; pass `generatedAt`
+to pin the timestamp in snapshots.
+
 #### Coverage
 
 - `e2e/cycle-bundle-validate.spec.ts` — real download from summary.html, healthy and
@@ -827,6 +931,11 @@ annotation step never masks the validation step's own result).
   `--validate-many` reports **exactly** the broken paths — no false positives.
 - `scripts/annotate-from-report.test.mjs` — report → console annotation parity plus
   `--annotations-json` structure.
+- `scripts/validate-options.test.mjs` — `--schema-version`, `--sort-paths`
+  (including byte-identical reports across shuffled inputs) and
+  `--annotations-json-summary`.
+- `e2e/summaryHtmlValidationReport.test.ts` — the embedded `--report-json`
+  payload in summary.html and its per-path/migration table.
 - `e2e/summaryHtmlMigration.test.ts` — snapshots of the summary.html schema banner and
   `migrationTrace[]` rendering, locking the exact error paths at schema v2. The pure
   renderer lives in `e2e/fixtures/summaryHtml.ts` (no Playwright import) so vitest can
