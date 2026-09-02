@@ -758,10 +758,14 @@ export default function AdminPanel() {
                       </TableHeader>
                       <TableBody>
                         {diagnostics.flatMap(d =>
-                          d.normalizedFields.map((f, i) => (
+                          [
+                            ...d.normalizedFields.map(f => ({ ...f, kind: 'coerced' as const })),
+                            ...(d.defaultedFields ?? []).map(f => ({ ...f, kind: 'defaulted' as const })),
+                          ].map((f, i) => (
                             <TableRow key={`${d.id}-${f.field}-${i}`}>
                               <TableCell className="font-medium">{d.name}</TableCell>
                               <TableCell><code className="text-xs">{f.field}</code></TableCell>
+                              <TableCell className="text-xs capitalize text-muted-foreground">{f.kind}</TableCell>
                               <TableCell><code className="text-xs">{JSON.stringify(f.before)}</code></TableCell>
                               <TableCell><code className="text-xs">{JSON.stringify(f.after)}</code></TableCell>
                             </TableRow>

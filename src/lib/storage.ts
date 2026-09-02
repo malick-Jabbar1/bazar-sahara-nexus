@@ -149,7 +149,10 @@ export const normalizeSupplier = (raw: any): Supplier | null => {
 export interface SupplierNormalizationDiagnostic {
   id: string;
   name: string;
+  /** Fields whose supplied value had to be coerced (" usd " -> "USD", 1 -> true). */
   normalizedFields: Array<{ field: string; before: unknown; after: unknown }>;
+  /** Fields that were absent and filled with a generated default (id, timestamps). */
+  defaultedFields: Array<{ field: string; before: unknown; after: unknown }>;
 }
 
 export const normalizeSupplierWithDiagnostics = (
@@ -169,14 +172,22 @@ export const normalizeSupplierWithDiagnostics = (
   check('paymentMethod', raw.paymentMethod);
   check('country', raw.country);
   check('isActive', raw.isActive);
-  if (!raw.id) changes.push({ field: 'id', before: raw.id, after: supplier.id });
-  if (!raw.createdAt) changes.push({ field: 'createdAt', before: raw.createdAt, after: supplier.createdAt });
-  if (!raw.updatedAt) changes.push({ field: 'updatedAt', before: raw.updatedAt, after: supplier.updatedAt });
+  // Missing identity/timestamp fields are *defaults*, not coercions, so they are
+  // tracked separately — a row that only lacks timestamps was not mis-shaped.
+  const defaults: Array<{ field: string; before: unknown; after: unknown }> = [];
+  if (!raw.id) defaults.push({ field: 'id', before: raw.id, after: supplier.id });
+  if (!raw.createdAt) defaults.push({ field: 'createdAt', before: raw.createdAt, after: supplier.createdAt });
+  if (!raw.updatedAt) defaults.push({ field: 'updatedAt', before: raw.updatedAt, after: supplier.updatedAt });
 
   return {
     supplier,
-    diagnostic: changes.length
-      ? { id: supplier.id, name: supplier.name || '(unnamed)', normalizedFields: changes }
+    diagnostic: changes.length || defaults.length
+      ? {
+          id: supplier.id,
+          name: supplier.name || '(unnamed)',
+          normalizedFields: changes,
+          defaultedFields: defaults,
+        }
       : null,
   };
 };
