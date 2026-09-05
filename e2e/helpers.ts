@@ -72,11 +72,11 @@ export async function loginAsAdmin(
 
   const minted = await readMintedSession();
   if (minted) {
-    const base = new URL(page.context().browser() ? "/" : "/", process.env.E2E_BASE_URL || "http://localhost:8080");
+    const origin = new URL(process.env.E2E_BASE_URL || "http://localhost:8080").origin;
     if (Array.isArray(minted.cookies) && minted.cookies.length) {
       await page
         .context()
-        .addCookies(minted.cookies.map((c) => ({ ...c, url: base.origin })) as never)
+        .addCookies(minted.cookies.map((c) => ({ ...c, url: origin })) as never)
         .catch(() => {/* cookie shape mismatch is non-fatal — localStorage carries the session */});
     }
     await page.goto("/");
