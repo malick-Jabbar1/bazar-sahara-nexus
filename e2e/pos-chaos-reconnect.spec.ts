@@ -39,8 +39,11 @@ async function addSupplier(page: Page, name: string, stamp: string) {
   await dlg.getByLabel(/^name/i).fill(name);
   await dlg.getByLabel(/email/i).fill(`chaos+${stamp}@example.com`);
   await dlg.getByLabel(/phone/i).fill("+923009998888");
-  await dlg.getByLabel(/address/i).fill("Chaos test");
+  // Address is optional in the supplier dialog and is not always rendered.
+  const address = dlg.getByLabel(/address/i);
+  if (await address.count()) await address.first().fill("Chaos test");
   await dlg.getByLabel(/country/i).fill("Pakistan");
+
   await dlg.getByRole("button", { name: /save|create|add/i }).last().click();
   await expect(dlg).toBeHidden();
 }
