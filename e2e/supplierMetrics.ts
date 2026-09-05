@@ -173,9 +173,9 @@ export async function expectSupplierConvergence(
   opts: ConvergenceOpts = {},
 ) {
   const rowTimeout =
-    opts.rowTimeout ?? Number(process.env.E2E_CONVERGE_TIMEOUT_MS) || 30_000;
+    opts.rowTimeout ?? (Number(process.env.E2E_CONVERGE_TIMEOUT_MS) || 30_000);
   const headerTimeout =
-    opts.headerTimeout ?? Number(process.env.E2E_HEADER_TIMEOUT_MS) || 15_000;
+    opts.headerTimeout ?? (Number(process.env.E2E_HEADER_TIMEOUT_MS) || 15_000);
   const intervals = opts.intervals
     ?? parseIntervals(process.env.E2E_CONVERGE_INTERVALS, [500, 1000, 1500, 2000]);
   const tag = opts.message ? `${opts.message}: ` : "";
