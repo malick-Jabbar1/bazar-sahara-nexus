@@ -29,7 +29,38 @@ export const ADMIN_ROUTES: { path: string; heading: RegExp }[] = [
 ];
 
 /**
- * Sign in as an admin via the /auth page. Reuses the same form the app ships with.
+ * Optional pre-minted session (no password needed). Set E2E_SESSION_FILE to a
+ * JSON file shaped `{ storage_key, session, cookies? }` — the format produced by
+ * `lovable auth-session --json`. When present, loginAsAdmin restores that
+ * session directly instead of driving the sign-in form. This keeps the suite
+ * runnable in environments where the admin password is not available.
+ */
+export const SESSION_FILE = process.env.E2E_SESSION_FILE || "";
+
+type MintedSession = {
+  storage_key: string;
+  session: unknown;
+  cookies?: Array<Record<string, unknown>>;
+};
+
+let mintedSessionCache: MintedSession | null | undefined;
+
+async function readMintedSession(): Promise<MintedSession | null> {
+  if (mintedSessionCache !== undefined) return mintedSessionCache;
+  if (!SESSION_FILE) return (mintedSessionCache = null);
+  try {
+    const raw = await readFile(SESSION_FILE, "utf8");
+    const parsed = JSON.parse(raw) as MintedSession;
+    mintedSessionCache = parsed?.storage_key && parsed?.session ? parsed : null;
+  } catch {
+    mintedSessionCache = null;
+  }
+  return mintedSessionCache;
+}
+
+/**
+ * Sign in as an admin: restores a pre-minted session when E2E_SESSION_FILE is
+ * set, otherwise drives the /auth form the app ships with.
  * Pass `skipIfSignedIn` when running inside a test that may already have a session.
  */
 export async function loginAsAdmin(
@@ -39,6 +70,25 @@ export async function loginAsAdmin(
   const email = opts.email ?? ADMIN_EMAIL;
   const password = opts.password ?? ADMIN_PASSWORD;
 
+  const minted = await readMintedSession();
+  if (minted) {
+    const base = new URL(page.context().browser() ? "/" : "/", process.env.E2E_BASE_URL || "http://localhost:8080");
+    if (Array.isArray(minted.cookies) && minted.cookies.length) {
+      await page
+        .context()
+        .addCookies(minted.cookies.map((c) => ({ ...c, url: base.origin })) as never)
+        .catch(() => {/* cookie shape mismatch is non-fatal — localStorage carries the session */});
+    }
+    await page.goto("/");
+    await page.evaluate(
+      ([key, value]) => window.localStorage.setItem(key as string, value as string),
+      [minted.storage_key, JSON.stringify(minted.session)] as const,
+    );
+    await page.goto("/");
+    await waitForRoleGate(page);
+    return;
+  }
+
   await page.goto("/auth");
   // If already signed in, /auth redirects to "/"
   if (opts.skipIfSignedIn && !/\/auth/.test(page.url())) return;
@@ -47,10 +97,21 @@ export async function loginAsAdmin(
   await page.getByLabel(/password/i).fill(password);
   await page.getByRole("button", { name: /sign in|log in/i }).click();
 
-  // Wait for redirect away from /auth
-  await page.waitForURL((url) => !/\/auth$/.test(url.pathname), { timeout: 15_000 });
+  // Surface the app's own error toast instead of a bare navigation timeout.
+  const failed = page.getByText(/invalid login credentials|login failed/i).first();
+  const redirected = page.waitForURL((url) => !/\/auth$/.test(url.pathname), { timeout: 15_000 });
+  await Promise.race([
+    redirected,
+    failed.waitFor({ state: "visible", timeout: 15_000 }).then(async () => {
+      throw new Error(
+        `Sign-in rejected for ${email}: ${(await failed.textContent())?.trim() || "invalid credentials"}. ` +
+          `Set E2E_ADMIN_PASSWORD, or point E2E_SESSION_FILE at a pre-minted session.`,
+      );
+    }),
+  ]);
   await waitForRoleGate(page);
 }
+
 
 /**
  * RoleGate renders a spinner (Loader2 with `animate-spin`) while `useAuth` resolves
