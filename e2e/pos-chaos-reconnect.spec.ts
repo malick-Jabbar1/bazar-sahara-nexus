@@ -2,7 +2,7 @@ import { test, expect } from "./fixtures/captureArtifacts";
 import { chromium, Page, BrowserContext } from "@playwright/test";
 import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
 import { rowCount, headerCounts, expectSupplierConvergence } from "./supplierMetrics";
-import { setCurrentCycle } from "./fixtures/runContext";
+import { setCurrentCycle, cycleTag } from "./fixtures/runContext";
 
 /**
  * POS chaos test — rapidly toggles the realtime websocket and REST
@@ -49,7 +49,9 @@ async function addSupplier(page: Page, name: string, stamp: string) {
 }
 
 async function severRealtime(ctx: BrowserContext, page: Page) {
-  await ctx.route(/realtime\/v1\/websocket/i, (r) => r.abort());
+  // context.route() cannot intercept WebSocket handshakes, so realtime traffic
+  // survives a pure route-abort. setOffline is what actually severs the socket.
+  await ctx.setOffline(true);
   await ctx.route(/\/rest\/v1\/suppliers/i, (r) => r.abort());
   await page.evaluate(() => {
     // @ts-expect-error - app may not expose __sockets
@@ -57,14 +59,18 @@ async function severRealtime(ctx: BrowserContext, page: Page) {
   });
 }
 
-async function restoreRealtime(ctx: BrowserContext, page: Page, opts: { keepRestSevered?: boolean } = {}) {
-  await ctx.unroute(/realtime\/v1\/websocket/i);
+async function restoreRealtime(
+  ctx: BrowserContext,
+  page: Page,
+  opts: { keepRestSevered?: boolean; keepSocketSevered?: boolean } = {},
+) {
+  if (!opts.keepSocketSevered) await ctx.setOffline(false);
   if (!opts.keepRestSevered) await ctx.unroute(/\/rest\/v1\/suppliers/i);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 }
 
-test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashboard figures", async ({}, testInfo) => {
+test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashboard figures", async ({ timelineLog }, testInfo) => {
   const browser = await chromium.launch();
   const ctxA = await browser.newContext();
   const ctxB = await browser.newContext();
@@ -75,7 +81,13 @@ test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashb
   const timeline: string[] = [];
   const t0 = Date.now();
   const tstamp = () => `+${String(Date.now() - t0).padStart(6, " ")}ms`;
-  const log = (msg: string) => timeline.push(`[${tstamp()}] ${msg}`);
+  const log = (msg: string) => {
+    timeline.push(`[${tstamp()}] ${msg}`);
+    // Mirror into the shared timeline (with a CYCLE=<n> tag) so
+    // failure-summary.json / cycle-events.json / summary.html's cycle
+    // selector see the chaos events too.
+    timelineLog.push(`[${new Date().toISOString()}]${cycleTag()} CHAOS ${msg}`);
+  };
   let firstFailingCycle: number | null = null;
 
   // Surface WS events from session B into the timeline (in addition to the
@@ -114,13 +126,14 @@ test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashb
       }
 
       await pageB.waitForTimeout(400);
+      log(`cycle ${cycle} — B rows while severed = ${await rowCount(pageB).catch(() => -1)}`);
       const keepRestSevered = FORCE_DIVERGENCE_CYCLE === cycle;
       log(
         keepRestSevered
-          ? `cycle ${cycle} — restore realtime on B (FAULT INJECTED: suppliers REST stays severed)`
+          ? `cycle ${cycle} — restore realtime on B (FAULT INJECTED: suppliers REST + realtime socket stay severed)`
           : `cycle ${cycle} — restore realtime on B`,
       );
-      await restoreRealtime(ctxB, pageB, { keepRestSevered });
+      await restoreRealtime(ctxB, pageB, { keepRestSevered, keepSocketSevered: keepRestSevered });
 
       try {
         await expectSupplierConvergence(
@@ -144,7 +157,9 @@ test("POS chaos: rapid disconnect/reconnect cycles all converge supplier + dashb
     // (Suppliers table + dashboard header) using the same *-actual.png
     // naming convention as the visual regression suite so the CI
     // "visual-diffs" artifact picks them up automatically.
-    if (testInfo.status !== "passed") {
+    // testInfo.status is not final inside the test body, so also treat a
+    // recorded convergence failure as "capture the artifacts".
+    if (testInfo.status !== "passed" || firstFailingCycle !== null || testInfo.errors.length > 0) {
       const { mkdir, writeFile } = await import("node:fs/promises");
       const { join } = await import("node:path");
       await mkdir(testInfo.outputDir, { recursive: true });

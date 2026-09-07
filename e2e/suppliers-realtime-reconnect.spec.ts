@@ -51,7 +51,9 @@ test("supplier count recovers on B after a brief WebSocket disconnect", async ()
     // --- Simulate WebSocket disconnect on B by blocking realtime endpoints. ---
     // Supabase realtime uses /realtime/v1/websocket; we block both supabase + any
     // app-level sync poll so B is functionally offline w.r.t. live updates.
-    await ctxB.route(/realtime\/v1\/websocket/i, (route) => route.abort());
+    // route() cannot intercept WebSocket handshakes — setOffline is what
+    // actually severs realtime traffic for this context.
+    await ctxB.setOffline(true);
     await ctxB.route(/\/rest\/v1\/suppliers/i, (route) => route.abort());
     // Force any open socket on B to drop
     await pageB.evaluate(() => {
@@ -71,7 +73,7 @@ test("supplier count recovers on B after a brief WebSocket disconnect", async ()
     expect(await rowCount(pageB)).toBe(baseline);
 
     // --- Restore connectivity on B and let realtime resubscribe ---
-    await ctxB.unroute(/realtime\/v1\/websocket/i);
+    await ctxB.setOffline(false);
     await ctxB.unroute(/\/rest\/v1\/suppliers/i);
 
     // Nudge the app to resubscribe (sync managers typically reconnect on focus)

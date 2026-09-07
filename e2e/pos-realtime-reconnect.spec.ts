@@ -57,7 +57,9 @@ test("POS websocket auto-updates resume after a client disconnect/reconnect (das
     const baselineHeader = (await headerCounts(pageB))?.total ?? baselineRows;
 
     // --- Sever B's realtime channel (websocket + REST suppliers) ---
-    await ctxB.route(/realtime\/v1\/websocket/i, (route) => route.abort());
+    // route() cannot intercept WebSocket handshakes — setOffline is what
+    // actually severs realtime traffic for this context.
+    await ctxB.setOffline(true);
     await ctxB.route(/\/rest\/v1\/suppliers/i, (route) => route.abort());
     await pageB.evaluate(() => {
       // Best-effort: close any tracked sockets so the client notices the drop
@@ -77,7 +79,7 @@ test("POS websocket auto-updates resume after a client disconnect/reconnect (das
     expect(await rowCount(pageB)).toBe(baselineRows);
 
     // --- Restore connectivity, nudge the app to resubscribe ---
-    await ctxB.unroute(/realtime\/v1\/websocket/i);
+    await ctxB.setOffline(false);
     await ctxB.unroute(/\/rest\/v1\/suppliers/i);
     await pageB.evaluate(() => window.dispatchEvent(new Event("online")));
     await pageB.evaluate(() => window.dispatchEvent(new Event("focus")));
