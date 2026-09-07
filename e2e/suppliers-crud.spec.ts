@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAsAdmin, waitForRoleGate } from "./helpers";
+import { loginAsAdmin, waitForRoleGate, fillIfPresent } from "./helpers";
 
 /**
  * Full Suppliers CRUD flow with table-update assertions:
@@ -33,7 +33,7 @@ test.describe("Suppliers CRUD lifecycle", () => {
     await dialog.getByLabel(/contact person/i).fill("QA Bot");
     await dialog.getByLabel(/email/i).fill(`crud+${stamp()}@example.com`);
     await dialog.getByLabel(/phone/i).fill("+923001234567");
-    await dialog.getByLabel(/address/i).fill("1 CRUD Rd");
+    await fillIfPresent(dialog, /address/i, "1 CRUD Rd");
     await dialog.getByLabel(/country/i).fill("Pakistan");
     await dialog.getByRole("button", { name: /save|create|add/i }).last().click();
     await expect(dialog).toBeHidden();

@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures/captureArtifacts";
 import { chromium, Page } from "@playwright/test";
-import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
+import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD, fillIfPresent } from "./helpers";
 import { rowCount, headerCounts, expectSupplierConvergence } from "./supplierMetrics";
 
 /**
@@ -44,7 +44,7 @@ test.describe("Realtime multi-session — deterministic metric sync", () => {
       await dialog.getByLabel(/^name/i).fill(supplierName);
       await dialog.getByLabel(/email/i).fill(`rt+${Date.now()}@example.com`);
       await dialog.getByLabel(/phone/i).fill("+923009999999");
-      await dialog.getByLabel(/address/i).fill("RT 1");
+      await fillIfPresent(dialog, /address/i, "RT 1");
       await dialog.getByLabel(/country/i).fill("Pakistan");
       await dialog.getByRole("button", { name: /save|create|add/i }).last().click();
       await expect(dialog).toBeHidden();

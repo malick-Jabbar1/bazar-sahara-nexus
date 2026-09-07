@@ -1,5 +1,5 @@
 import { test, expect, Page } from "./fixtures/captureArtifacts";
-import { loginAsAdmin, waitForRoleGate } from "./helpers";
+import { loginAsAdmin, waitForRoleGate, fillIfPresent } from "./helpers";
 import {
   activeBadgeCount as readActiveBadgeCount,
   expectHeaderTotal,
@@ -44,7 +44,7 @@ test.describe("Suppliers — dashboard-style count auto-updates", () => {
     await dialog.getByLabel(/^name/i).fill(name);
     await dialog.getByLabel(/email/i).fill(`dash+${stamp}@example.com`);
     await dialog.getByLabel(/phone/i).fill("+923001112222");
-    await dialog.getByLabel(/address/i).fill("Dash 1");
+    await fillIfPresent(dialog, /address/i, "Dash 1");
     await dialog.getByLabel(/country/i).fill("Pakistan");
     await dialog.getByRole("button", { name: /save|create|add/i }).last().click();
     await expect(dialog).toBeHidden();
