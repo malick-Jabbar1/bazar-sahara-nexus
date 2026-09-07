@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures/captureArtifacts";
 import { chromium, Page } from "@playwright/test";
-import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
+import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD, fillIfPresent } from "./helpers";
 import { rowCount, headerCounts, expectSupplierConvergence } from "./supplierMetrics";
 
 /**
@@ -27,7 +27,7 @@ async function addSupplier(page: Page, name: string, stamp: string) {
   await dlg.getByLabel(/^name/i).fill(name);
   await dlg.getByLabel(/email/i).fill(`pos+${stamp}@example.com`);
   await dlg.getByLabel(/phone/i).fill("+923004445555");
-  await dlg.getByLabel(/address/i).fill("POS Reconnect");
+  await fillIfPresent(dlg, /address/i, "POS Reconnect");
   await dlg.getByLabel(/country/i).fill("Pakistan");
   await dlg.getByRole("button", { name: /save|create|add/i }).last().click();
   await expect(dlg).toBeHidden();
@@ -57,7 +57,9 @@ test("POS websocket auto-updates resume after a client disconnect/reconnect (das
     const baselineHeader = (await headerCounts(pageB))?.total ?? baselineRows;
 
     // --- Sever B's realtime channel (websocket + REST suppliers) ---
-    await ctxB.route(/realtime\/v1\/websocket/i, (route) => route.abort());
+    // route() cannot intercept WebSocket handshakes — setOffline is what
+    // actually severs realtime traffic for this context.
+    await ctxB.setOffline(true);
     await ctxB.route(/\/rest\/v1\/suppliers/i, (route) => route.abort());
     await pageB.evaluate(() => {
       // Best-effort: close any tracked sockets so the client notices the drop
@@ -77,7 +79,7 @@ test("POS websocket auto-updates resume after a client disconnect/reconnect (das
     expect(await rowCount(pageB)).toBe(baselineRows);
 
     // --- Restore connectivity, nudge the app to resubscribe ---
-    await ctxB.unroute(/realtime\/v1\/websocket/i);
+    await ctxB.setOffline(false);
     await ctxB.unroute(/\/rest\/v1\/suppliers/i);
     await pageB.evaluate(() => window.dispatchEvent(new Event("online")));
     await pageB.evaluate(() => window.dispatchEvent(new Event("focus")));

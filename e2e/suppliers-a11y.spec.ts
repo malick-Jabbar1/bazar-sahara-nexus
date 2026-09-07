@@ -1,5 +1,5 @@
 import { test, expect, Page } from "@playwright/test";
-import { loginAsAdmin, waitForRoleGate } from "./helpers";
+import { loginAsAdmin, waitForRoleGate, fillIfPresent } from "./helpers";
 
 /**
  * Accessibility checks for Suppliers add / edit / confirm-delete dialogs.
@@ -63,7 +63,7 @@ test.describe("Suppliers dialogs accessibility", () => {
       await d.getByLabel(/^name/i).fill(`A11y ${Date.now().toString().slice(-5)}`);
       await d.getByLabel(/email/i).fill(`a11y+${Date.now()}@example.com`);
       await d.getByLabel(/phone/i).fill("+923000000000");
-      await d.getByLabel(/address/i).fill("a");
+      await fillIfPresent(d, /address/i, "a");
       await d.getByLabel(/country/i).fill("Pakistan");
       await d.getByRole("button", { name: /save|create|add/i }).last().click();
       await expect(d).toBeHidden();

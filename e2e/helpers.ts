@@ -176,3 +176,16 @@ export async function captureDownload(
   }
   return { path, buffer, download };
 }
+
+/**
+ * Fill a field only when the form actually renders it. The supplier dialog
+ * ships without an Address input, so specs must not hard-fail on it.
+ */
+export async function fillIfPresent(
+  scope: { getByLabel: (re: RegExp) => import("@playwright/test").Locator },
+  label: RegExp,
+  value: string,
+) {
+  const field = scope.getByLabel(label);
+  if (await field.count()) await field.first().fill(value);
+}
