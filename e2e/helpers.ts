@@ -189,3 +189,17 @@ export async function fillIfPresent(
   const field = scope.getByLabel(label);
   if (await field.count()) await field.first().fill(value);
 }
+
+/**
+ * Filters the Suppliers list by text. With a large shared dataset, a newly
+ * created supplier may land on a later page, so specs must search before
+ * asserting that a row is visible.
+ */
+export async function searchSuppliers(
+  page: import("@playwright/test").Page,
+  term: string,
+) {
+  const box = page.getByPlaceholder(/search suppliers/i);
+  await box.fill(term);
+  await page.waitForTimeout(400);
+}

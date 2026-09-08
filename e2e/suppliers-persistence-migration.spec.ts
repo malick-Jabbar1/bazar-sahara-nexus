@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAsAdmin, waitForRoleGate } from "./helpers";
+import { loginAsAdmin, waitForRoleGate, searchSuppliers } from "./helpers";
 import { seedSuppliers, seedLegacySuppliers, SEED_SUPPLIERS } from "./seed";
 
 /**
@@ -28,9 +28,11 @@ test.describe("Suppliers persistence after reload", () => {
     await dialog.getByRole("button", { name: /^add supplier$/i }).click();
     await expect(dialog).toBeHidden();
 
+    await searchSuppliers(page, newName);
     await expect(page.getByText(newName).filter({ visible: true }).first()).toBeVisible();
     await page.reload();
     await waitForRoleGate(page);
+    await searchSuppliers(page, newName);
     await expect(page.getByText(newName).filter({ visible: true }).first()).toBeVisible();
   });
 
@@ -44,9 +46,11 @@ test.describe("Suppliers persistence after reload", () => {
     await dialog.getByRole("button", { name: /update supplier/i }).click();
     await expect(dialog).toBeHidden();
 
+    await searchSuppliers(page, renamed);
     await expect(page.getByText(renamed).filter({ visible: true }).first()).toBeVisible();
     await page.reload();
     await waitForRoleGate(page);
+    await searchSuppliers(page, renamed);
     await expect(page.getByText(renamed).filter({ visible: true }).first()).toBeVisible();
   });
 
@@ -61,6 +65,7 @@ test.describe("Suppliers persistence after reload", () => {
     await dialog.getByRole("button", { name: /update supplier/i }).click();
     await expect(dialog).toBeHidden();
 
+    await searchSuppliers(page, nameCell);
     const statusBefore = await page
       .locator("table tbody tr", { hasText: nameCell })
       .locator('td:has-text("Active"), td:has-text("Inactive")')
@@ -69,6 +74,7 @@ test.describe("Suppliers persistence after reload", () => {
 
     await page.reload();
     await waitForRoleGate(page);
+    await searchSuppliers(page, nameCell);
 
     const statusAfter = await page
       .locator("table tbody tr", { hasText: nameCell })
