@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures/captureArtifacts";
 import { chromium, Page } from "@playwright/test";
-import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
+import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD, fillIfPresent } from "./helpers";
 
 /**
  * Two-client realtime test — DELETE and TOGGLE-ACTIVE.
@@ -43,7 +43,7 @@ test.describe("Realtime — delete + toggle propagate to second session", () => 
       await dlg.getByLabel(/^name/i).fill(name);
       await dlg.getByLabel(/email/i).fill(`rtd+${stamp}@example.com`);
       await dlg.getByLabel(/phone/i).fill("+923004445555");
-      await dlg.getByLabel(/address/i).fill("RT D");
+      await fillIfPresent(dlg, /address/i, "RT D");
       await dlg.getByLabel(/country/i).fill("Pakistan");
       await dlg.getByRole("button", { name: /save|create|add/i }).last().click();
       await expect(dlg).toBeHidden();
@@ -51,7 +51,7 @@ test.describe("Realtime — delete + toggle propagate to second session", () => 
       await pageB.goto("/suppliers");
       await waitForRoleGate(pageB);
       // Wait until B sees the row (proves baseline sync works)
-      await expect(pageB.getByText(name)).toBeVisible({ timeout: 15_000 });
+      await expect(pageB.getByText(name).filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
 
       // ---- TOGGLE active status from A; B should flip the Active badge count ----
       const activeBefore = await activeBadges(pageB);

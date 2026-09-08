@@ -32,7 +32,15 @@ export async function rowCount(page: Page): Promise<number> {
 }
 
 export async function activeBadgeCount(page: Page): Promise<number> {
-  return page.getByText(ACTIVE_PILL).count();
+  // The page renders a desktop table AND a mobile card list; only one is
+  // visible at a time, so count visible pills to avoid double counting.
+  const pills = page.getByText(ACTIVE_PILL);
+  const total = await pills.count();
+  let visible = 0;
+  for (let i = 0; i < total; i++) {
+    if (await pills.nth(i).isVisible()) visible++;
+  }
+  return visible;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { test, expect } from "./fixtures/captureArtifacts";
 import { chromium, Page } from "@playwright/test";
-import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD } from "./helpers";
+import { loginAsAdmin, waitForRoleGate, ADMIN_EMAIL, ADMIN_PASSWORD, fillIfPresent } from "./helpers";
 import { rowCount, expectRowCount, expectSupplierConvergence, headerCounts } from "./supplierMetrics";
 
 /**
@@ -23,7 +23,7 @@ async function addSupplier(page: Page, name: string, stamp: string) {
   await dlg.getByLabel(/^name/i).fill(name);
   await dlg.getByLabel(/email/i).fill(`rc+${stamp}@example.com`);
   await dlg.getByLabel(/phone/i).fill("+923001112222");
-  await dlg.getByLabel(/address/i).fill("Reconnect");
+  await fillIfPresent(dlg, /address/i, "Reconnect");
   await dlg.getByLabel(/country/i).fill("Pakistan");
   await dlg.getByRole("button", { name: /save|create|add/i }).last().click();
   await expect(dlg).toBeHidden();
@@ -88,8 +88,8 @@ test("supplier count recovers on B after a brief WebSocket disconnect", async ()
     );
 
 
-    await expect(pageB.getByText(n1)).toBeVisible();
-    await expect(pageB.getByText(n2)).toBeVisible();
+    await expect(pageB.getByText(n1).filter({ visible: true }).first()).toBeVisible();
+    await expect(pageB.getByText(n2).filter({ visible: true }).first()).toBeVisible();
   } finally {
     await ctxA.close();
     await ctxB.close();

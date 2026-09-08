@@ -28,10 +28,10 @@ test.describe("Suppliers persistence after reload", () => {
     await dialog.getByRole("button", { name: /^add supplier$/i }).click();
     await expect(dialog).toBeHidden();
 
-    await expect(page.getByText(newName)).toBeVisible();
+    await expect(page.getByText(newName).filter({ visible: true }).first()).toBeVisible();
     await page.reload();
     await waitForRoleGate(page);
-    await expect(page.getByText(newName)).toBeVisible();
+    await expect(page.getByText(newName).filter({ visible: true }).first()).toBeVisible();
   });
 
   test("edit persists across reload", async ({ page }) => {
@@ -44,10 +44,10 @@ test.describe("Suppliers persistence after reload", () => {
     await dialog.getByRole("button", { name: /update supplier/i }).click();
     await expect(dialog).toBeHidden();
 
-    await expect(page.getByText(renamed)).toBeVisible();
+    await expect(page.getByText(renamed).filter({ visible: true }).first()).toBeVisible();
     await page.reload();
     await waitForRoleGate(page);
-    await expect(page.getByText(renamed)).toBeVisible();
+    await expect(page.getByText(renamed).filter({ visible: true }).first()).toBeVisible();
   });
 
   test("toggle active (edit form switch) persists across reload", async ({ page }) => {

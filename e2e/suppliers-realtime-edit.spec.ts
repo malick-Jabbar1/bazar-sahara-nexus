@@ -55,7 +55,7 @@ test.describe("Suppliers realtime multi-user sync", () => {
     await expect(dlg).toBeHidden();
 
     // --- Session B: Suppliers table should reflect the rename in realtime ---
-    await expect(pageB_sup.getByText(newName)).toBeVisible({ timeout: 15_000 });
+    await expect(pageB_sup.getByText(newName).filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
 
     // Row count + header total unchanged (an edit, not a create/delete)
     await expectSupplierConvergence(

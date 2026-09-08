@@ -56,7 +56,7 @@ test.describe("Realtime multi-session — deterministic metric sync", () => {
         { message: "realtime-multiuser add" },
       );
 
-      await expect(pageB.getByText(supplierName)).toBeVisible({ timeout: 5_000 });
+      await expect(pageB.getByText(supplierName).first()).toBeVisible({ timeout: 5_000 });
     } finally {
       await ctxA.close();
       await ctxB.close();

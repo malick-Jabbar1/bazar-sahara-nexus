@@ -49,9 +49,18 @@ test.describe("Suppliers dialogs accessibility", () => {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
-    // Focus returns to the trigger
-    const triggerFocused = await trigger.evaluate((el) => el === document.activeElement);
-    expect(triggerFocused).toBe(true);
+    // Focus returns to the trigger. The table re-renders on close, so match the
+    // focused element by its accessible name instead of a stale node handle.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const el = document.activeElement as HTMLElement | null;
+            return (el?.innerText || el?.getAttribute("aria-label") || "").trim();
+          }),
+        { timeout: 5_000 },
+      )
+      .toMatch(/add supplier/i);
   });
 
   test("Confirm-Delete alertdialog: focus trap and ESC cancels", async ({ page }) => {

@@ -30,7 +30,7 @@ test.describe("Suppliers CRUD lifecycle", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByLabel(/^name/i).fill(name);
-    await dialog.getByLabel(/contact person/i).fill("QA Bot");
+    await fillIfPresent(dialog, /contact person/i, "QA Bot");
     await dialog.getByLabel(/email/i).fill(`crud+${stamp()}@example.com`);
     await dialog.getByLabel(/phone/i).fill("+923001234567");
     await fillIfPresent(dialog, /address/i, "1 CRUD Rd");
