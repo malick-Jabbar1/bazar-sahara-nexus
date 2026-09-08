@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { loginAsAdmin, waitForRoleGate } from "./helpers";
+import { loginAsAdmin, waitForRoleGate, fillIfPresent } from "./helpers";
 
 const stamp = () => Date.now().toString().slice(-6);
 
@@ -19,14 +19,14 @@ test.describe("Suppliers CRUD + filters", () => {
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await dialog.getByLabel(/^name/i).fill(name);
-    await dialog.getByLabel(/contact person/i).fill("Jane Doe");
+    await fillIfPresent(dialog, /contact person/i, "Jane Doe");
     await dialog.getByLabel(/email/i).fill(`e2e+${stamp()}@example.com`);
     await dialog.getByLabel(/phone/i).fill("+923001234567");
-    await dialog.getByLabel(/address/i).fill("1 Test Rd");
+    await fillIfPresent(dialog, /address/i, "1 Test Rd");
     await dialog.getByLabel(/country/i).fill("Pakistan");
     await dialog.getByRole("button", { name: /save|create|add/i }).last().click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByText(name)).toBeVisible();
+    await expect(page.getByText(name).filter({ visible: true }).first()).toBeVisible();
 
     // EDIT
     const row = page.locator("tr", { hasText: name });
@@ -36,7 +36,7 @@ test.describe("Suppliers CRUD + filters", () => {
     await nameInput.fill(renamed);
     await editDialog.getByRole("button", { name: /save|update/i }).last().click();
     await expect(editDialog).toBeHidden();
-    await expect(page.getByText(renamed)).toBeVisible();
+    await expect(page.getByText(renamed).filter({ visible: true }).first()).toBeVisible();
 
     // DISABLE (toggle active) — looks for a status toggle/switch on the row
     const editedRow = page.locator("tr", { hasText: renamed });

@@ -93,8 +93,8 @@ test("POS websocket auto-updates resume after a client disconnect/reconnect (das
 
 
     // The actual rows are visible
-    await expect(pageB.getByText(n1)).toBeVisible();
-    await expect(pageB.getByText(n2)).toBeVisible();
+    await expect(pageB.getByText(n1).first()).toBeVisible();
+    await expect(pageB.getByText(n2).first()).toBeVisible();
   } finally {
     await ctxA.close();
     await ctxB.close();
