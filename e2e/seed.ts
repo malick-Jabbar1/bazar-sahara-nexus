@@ -69,13 +69,23 @@ export const STORAGE_VERSION_KEY = "bazar-sahara-version";
  */
 export async function seedSuppliers(page: Page, suppliers: readonly unknown[] = SEED_SUPPLIERS) {
   await page.addInitScript(
-    ({ key, vKey, data }) => {
+    ({ key, vKey, data, onceKey }) => {
       try {
+        // Seed only on the FIRST navigation of the context. Re-seeding on every
+        // reload would wipe data the test just created and make persistence
+        // assertions impossible.
+        if (sessionStorage.getItem(onceKey)) return;
+        sessionStorage.setItem(onceKey, "1");
         localStorage.setItem(key, JSON.stringify(data));
         localStorage.setItem(vKey, JSON.stringify("2.0.0"));
       } catch {}
     },
-    { key: SUPPLIERS_STORAGE_KEY, vKey: STORAGE_VERSION_KEY, data: suppliers },
+    {
+      key: SUPPLIERS_STORAGE_KEY,
+      vKey: STORAGE_VERSION_KEY,
+      data: suppliers,
+      onceKey: "__e2e_suppliers_seeded__",
+    },
   );
 }
 
