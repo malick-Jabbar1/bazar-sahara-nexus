@@ -53,6 +53,21 @@ test.describe("Realtime — delete + toggle propagate to second session", () => 
       // Wait until B sees the row (proves baseline sync works)
       await expect(pageB.getByText(name).filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
 
+      // Age the record on BOTH sessions. The app treats two versions edited
+      // within one minute of each other as a conflict and keeps the local copy
+      // for manual resolution, which would otherwise mask the incoming flip.
+      const backdate = (nm: string) => {
+        const list = JSON.parse(localStorage.getItem("bazar-sahara-suppliers") || "[]");
+        const s = list.find((x: any) => x.name === nm);
+        if (!s) return;
+        const old = new Date(Date.now() - 5 * 60_000).toISOString();
+        s.createdAt = old;
+        s.updatedAt = old;
+        localStorage.setItem("bazar-sahara-suppliers", JSON.stringify(list));
+      };
+      await pageA.evaluate(backdate, name);
+      await pageB.evaluate(backdate, name);
+
       // ---- TOGGLE active status from A; B should flip that supplier's badge ----
       // Assert on THIS supplier rather than a global badge count: the list is
       // paginated over a large shared dataset, so a global count is not a
