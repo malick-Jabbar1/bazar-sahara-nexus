@@ -11,6 +11,7 @@ import {
   purchaseOrderStorage,
   expenseStorage,
   returnStorage,
+  tombstones,
 } from './storage';
 import { employeeStorage } from './employeeStorage';
 import { locationStorage, transferStorage } from './locationStorage';
@@ -73,6 +74,9 @@ const mergeRecordsWithConflictDetection = <T extends { id: string; updatedAt?: s
   // Add all local records
   local.forEach(record => merged.set(record.id, record));
   
+  // Never resurrect records this device deleted.
+  remote = tombstones.filterDeleted(remote);
+  
   // Merge remote records with conflict detection
   remote.forEach(remoteRecord => {
     const localRecord = merged.get(remoteRecord.id);
@@ -119,6 +123,9 @@ const mergeRecords = <T extends { id: string; updatedAt?: string }>(
   const merged = new Map<string, T>();
   
   local.forEach(record => merged.set(record.id, record));
+  
+  // Never resurrect records this device deleted.
+  remote = tombstones.filterDeleted(remote);
   
   remote.forEach(remoteRecord => {
     const localRecord = merged.get(remoteRecord.id);

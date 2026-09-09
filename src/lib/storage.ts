@@ -201,6 +201,54 @@ export const getSupplierNormalizationReport = (): SupplierNormalizationDiagnosti
     .filter((d): d is SupplierNormalizationDiagnostic => d !== null);
 };
 
+/**
+ * Deletion tombstones.
+ *
+ * Records live in localStorage and are merged with peer devices over realtime.
+ * Without a record of deletions, any peer (or a peer's full-sync snapshot) that
+ * still holds a deleted record simply re-inserts it, so deletes appear to "come
+ * back" after a reload. Every delete writes an id -> timestamp tombstone here;
+ * the sync merge drops any incoming record whose id is tombstoned.
+ */
+const TOMBSTONES_KEY = 'bazar-sahara-deletions';
+const TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+
+export const tombstones = {
+  all: (): Record<string, number> => {
+    const raw = storage.get<Record<string, number>>(TOMBSTONES_KEY, {});
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    const cutoff = Date.now() - TOMBSTONE_TTL_MS;
+    const fresh: Record<string, number> = {};
+    Object.entries(raw).forEach(([id, ts]) => {
+      if (typeof ts === 'number' && ts > cutoff) fresh[id] = ts;
+    });
+    return fresh;
+  },
+
+  add: (id: string): void => {
+    const current = tombstones.all();
+    current[id] = Date.now();
+    storage.set(TOMBSTONES_KEY, current);
+  },
+
+  has: (id: string): boolean => Object.prototype.hasOwnProperty.call(tombstones.all(), id),
+
+  /** Drop the tombstone, e.g. when a record with the same id is re-created. */
+  clear: (id: string): void => {
+    const current = tombstones.all();
+    if (id in current) {
+      delete current[id];
+      storage.set(TOMBSTONES_KEY, current);
+    }
+  },
+
+  /** Remove every incoming record that this device has deleted. */
+  filterDeleted: <T extends { id: string }>(records: T[]): T[] => {
+    const dead = tombstones.all();
+    return records.filter(r => !(r.id in dead));
+  },
+};
+
 // Supplier storage functions
 export const supplierStorage = {
   getAll: (): Supplier[] => {
@@ -222,6 +270,7 @@ export const supplierStorage = {
       updatedAt: new Date().toISOString(),
     };
     
+    tombstones.clear(newSupplier.id);
     suppliers.push(newSupplier);
     supplierStorage.save(suppliers);
     return newSupplier;
@@ -250,6 +299,7 @@ export const supplierStorage = {
     
     if (filtered.length === suppliers.length) return false;
     
+    tombstones.add(id);
     supplierStorage.save(filtered);
     return true;
   },
@@ -332,6 +382,7 @@ export const productStorage = {
     
     if (filtered.length === products.length) return false;
     
+    tombstones.add(id);
     productStorage.save(filtered);
     return true;
   },
@@ -397,6 +448,7 @@ export const orderStorage = {
     
     if (filtered.length === orders.length) return false;
     
+    tombstones.add(id);
     orderStorage.save(filtered);
     return true;
   }
@@ -451,6 +503,7 @@ export const customerStorage = {
     
     if (filtered.length === customers.length) return false;
     
+    tombstones.add(id);
     customerStorage.save(filtered);
     return true;
   }
@@ -528,6 +581,7 @@ export const returnStorage = {
     
     if (filtered.length === returns.length) return false;
     
+    tombstones.add(id);
     returnStorage.save(filtered);
     return true;
   }
@@ -616,6 +670,7 @@ export const purchaseOrderStorage = {
 
     if (filtered.length === purchaseOrders.length) return false;
 
+    tombstones.add(id);
     purchaseOrderStorage.save(filtered);
     return true;
   },
@@ -676,6 +731,7 @@ export const expenseStorage = {
 
     if (filtered.length === expenses.length) return false;
 
+    tombstones.add(id);
     expenseStorage.save(filtered);
     return true;
   },

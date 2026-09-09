@@ -86,9 +86,23 @@ test.describe("Suppliers persistence after reload", () => {
   });
 
   test("delete persists across reload", async ({ page }) => {
-    const targetName = SEED_SUPPLIERS[SEED_SUPPLIERS.length - 1].name;
+    // Create a uniquely named supplier first: the shared dataset can already
+    // contain rows with the seeded names, which makes a name-based
+    // "is it gone?" assertion ambiguous.
+    const targetName = `Delete Me ${Date.now()}`;
+    await page.getByRole("button", { name: /add supplier/i }).first().click();
+    const addDialog = page.getByRole("dialog");
+    await addDialog.getByLabel(/^name$/i).fill(targetName);
+    await addDialog.getByLabel(/^email$/i).fill("delete@example.com");
+    await addDialog.getByLabel(/^phone$/i).fill("+92 300 8888888");
+    await addDialog.getByLabel(/^country$/i).fill("Pakistan");
+    await addDialog.getByRole("button", { name: /^add supplier$/i }).click();
+    await expect(addDialog).toBeHidden();
+
+    await searchSuppliers(page, targetName);
     const targetRow = page.locator("table tbody tr", { hasText: targetName });
-    await targetRow.getByRole("button").last().click();
+    await expect(targetRow.first()).toBeVisible();
+    await targetRow.first().getByRole("button").last().click();
     await page.getByRole("menuitem", { name: /delete/i }).click();
     const confirm = page.getByRole("alertdialog");
     await confirm.getByRole("button", { name: /delete/i }).click();
@@ -97,6 +111,7 @@ test.describe("Suppliers persistence after reload", () => {
     await expect(page.getByText(targetName)).toHaveCount(0);
     await page.reload();
     await waitForRoleGate(page);
+    await searchSuppliers(page, targetName);
     await expect(page.getByText(targetName)).toHaveCount(0);
   });
 });
@@ -116,8 +131,8 @@ test.describe("Suppliers legacy storage migration", () => {
     await waitForRoleGate(page);
 
     // Both legacy rows should be visible after migration
-    await expect(page.getByText("Legacy One")).toBeVisible();
-    await expect(page.getByText("Legacy Two")).toBeVisible();
+    await expect(page.getByText("Legacy One").filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText("Legacy Two").filter({ visible: true }).first()).toBeVisible();
 
     // The new key should now hold the migrated array and the old key should be cleared
     const migrated = await page.evaluate(() => ({

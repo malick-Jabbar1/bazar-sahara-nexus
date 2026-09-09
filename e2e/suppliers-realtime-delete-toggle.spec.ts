@@ -53,8 +53,10 @@ test.describe("Realtime — delete + toggle propagate to second session", () => 
       // Wait until B sees the row (proves baseline sync works)
       await expect(pageB.getByText(name).filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
 
-      // ---- TOGGLE active status from A; B should flip the Active badge count ----
-      const activeBefore = await activeBadges(pageB);
+      // ---- TOGGLE active status from A; B should flip that supplier's badge ----
+      // Assert on THIS supplier rather than a global badge count: the list is
+      // paginated over a large shared dataset, so a global count is not a
+      // reliable signal that this specific change arrived.
       await pageA.evaluate((nm) => {
         const raw = localStorage.getItem("bazar-sahara-suppliers")!;
         const list = JSON.parse(raw);
@@ -73,12 +75,19 @@ test.describe("Realtime — delete + toggle propagate to second session", () => 
       });
 
       await expect
-        .poll(() => activeBadges(pageB), {
-          timeout: 15_000,
-          intervals: [200, 400, 800, 1200],
-          message: "Session B should see active-count decrease by 1 after A toggles",
-        })
-        .toBe(activeBefore - 1);
+        .poll(
+          () =>
+            pageB.evaluate((nm) => {
+              const list = JSON.parse(localStorage.getItem("bazar-sahara-suppliers") || "[]");
+              return list.find((x: any) => x.name === nm)?.isActive ?? null;
+            }, name),
+          {
+            timeout: 15_000,
+            intervals: [200, 400, 800, 1200],
+            message: "Session B should receive the Inactive flip for this supplier",
+          },
+        )
+        .toBe(false);
 
       // ---- DELETE the row from A; B's row count + header total drop by 1 ----
       const rowsBefore = await rowCount(pageB);
