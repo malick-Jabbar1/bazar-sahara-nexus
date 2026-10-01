@@ -242,6 +242,20 @@ export const tombstones = {
     }
   },
 
+  /** Merge tombstones received from a peer device. */
+  merge: (remote: Record<string, number> | undefined | null): void => {
+    if (!remote || typeof remote !== 'object') return;
+    const current = tombstones.all();
+    let changed = false;
+    Object.entries(remote).forEach(([id, ts]) => {
+      if (typeof ts === 'number' && !(id in current)) {
+        current[id] = ts;
+        changed = true;
+      }
+    });
+    if (changed) storage.set(TOMBSTONES_KEY, current);
+  },
+
   /** Remove every incoming record that this device has deleted. */
   filterDeleted: <T extends { id: string }>(records: T[]): T[] => {
     const dead = tombstones.all();

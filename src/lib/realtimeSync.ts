@@ -56,6 +56,8 @@ interface SyncMessage {
   data: any;
   timestamp: string;
   senderId: string;
+  /** Deletion tombstones so peers drop records deleted on another device. */
+  deletions?: Record<string, number>;
 }
 
 // Conflict detection window in milliseconds (records edited within this window are potential conflicts)
@@ -112,7 +114,7 @@ const mergeRecordsWithConflictDetection = <T extends { id: string; updatedAt?: s
     }
   });
   
-  return Array.from(merged.values());
+  return tombstones.filterDeleted(Array.from(merged.values()));
 };
 
 // Simple merge without conflict detection (for backwards compatibility)
@@ -142,7 +144,7 @@ const mergeRecords = <T extends { id: string; updatedAt?: string }>(
     }
   });
   
-  return Array.from(merged.values());
+  return tombstones.filterDeleted(Array.from(merged.values()));
 };
 
 class RealtimeSyncManager {
@@ -334,6 +336,10 @@ class RealtimeSyncManager {
     console.log('📥 Received sync message:', message.type);
     this.status.lastSyncTime = message.timestamp;
 
+    // Adopt the sender's deletions before merging, so records deleted on
+    // another device are removed here instead of being merged back in.
+    tombstones.merge(message.deletions);
+
     const dataTypeFromEvent = (type: SyncEventType): string => {
       return type.replace('_UPDATE', '').toLowerCase().replace(/_/g, ' ');
     };
@@ -511,6 +517,7 @@ class RealtimeSyncManager {
       data,
       timestamp: new Date().toISOString(),
       senderId: this.deviceId,
+      deletions: tombstones.all(),
     };
 
     if (this.status.isOnline && this.channel) {
