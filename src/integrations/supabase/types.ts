@@ -41,6 +41,118 @@ export type Database = {
         }
         Relationships: []
       }
+      convergence_cycles: {
+        Row: {
+          actual: number | null
+          cycle: number
+          diverged: boolean
+          events: Json | null
+          expected: number | null
+          id: string
+          run_id: string
+        }
+        Insert: {
+          actual?: number | null
+          cycle: number
+          diverged?: boolean
+          events?: Json | null
+          expected?: number | null
+          id?: string
+          run_id: string
+        }
+        Update: {
+          actual?: number | null
+          cycle?: number
+          diverged?: boolean
+          events?: Json | null
+          expected?: number | null
+          id?: string
+          run_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "convergence_cycles_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "convergence_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      convergence_explanations: {
+        Row: {
+          content: string
+          created_at: string
+          id: string
+          model: string
+          run_id: string
+        }
+        Insert: {
+          content: string
+          created_at?: string
+          id?: string
+          model: string
+          run_id: string
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          id?: string
+          model?: string
+          run_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "convergence_explanations_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: false
+            referencedRelation: "convergence_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      convergence_runs: {
+        Row: {
+          branch: string | null
+          ci_run_url: string | null
+          commit_sha: string | null
+          created_at: string
+          failed_cycles: number
+          id: string
+          raw: Json | null
+          run_label: string
+          status: string
+          summary_html_url: string | null
+          total_cycles: number
+        }
+        Insert: {
+          branch?: string | null
+          ci_run_url?: string | null
+          commit_sha?: string | null
+          created_at?: string
+          failed_cycles?: number
+          id?: string
+          raw?: Json | null
+          run_label: string
+          status: string
+          summary_html_url?: string | null
+          total_cycles?: number
+        }
+        Update: {
+          branch?: string | null
+          ci_run_url?: string | null
+          commit_sha?: string | null
+          created_at?: string
+          failed_cycles?: number
+          id?: string
+          raw?: Json | null
+          run_label?: string
+          status?: string
+          summary_html_url?: string | null
+          total_cycles?: number
+        }
+        Relationships: []
+      }
       notification_history: {
         Row: {
           created_at: string
