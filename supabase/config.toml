@@ -2,3 +2,12 @@ project_id = "hytqibfznqxpbgeejqoi"
 
 [functions.send-transfer-notification]
 verify_jwt = false
+
+[functions.provision-e2e-user]
+verify_jwt = false
+
+[functions.ingest-convergence-run]
+verify_jwt = false
+
+[functions.explain-convergence-run]
+verify_jwt = false
