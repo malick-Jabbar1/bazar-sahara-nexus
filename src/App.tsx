@@ -24,6 +24,7 @@ import Locations from "./pages/Locations";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import AdminPanel from "./pages/AdminPanel";
+import ConvergenceRuns from "./pages/ConvergenceRuns";
 import Profile from "./pages/Profile";
 import CustomerPortal from "./pages/CustomerPortal";
 import Auth from "./pages/Auth";
@@ -86,6 +87,7 @@ function AuthenticatedApp() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/admin" element={<RoleGate path="/admin"><AdminPanel /></RoleGate>} />
+        <Route path="/admin/convergence" element={<RoleGate path="/admin"><ConvergenceRuns /></RoleGate>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppLayout>
