@@ -317,10 +317,13 @@ export default function AdminPanel() {
             <p className="text-muted-foreground">Manage user accounts and permissions</p>
           </div>
         </div>
-        <Button variant="outline" onClick={() => { loadUsers(); loadAuditLog(); }} disabled={loading} className="gap-2">
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </Button>
+        <div className="flex gap-2">
+          <Button asChild variant="outline"><a href="/admin/convergence">Convergence Runs</a></Button>
+          <Button variant="outline" onClick={() => { loadUsers(); loadAuditLog(); }} disabled={loading} className="gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {/* Stats */}
