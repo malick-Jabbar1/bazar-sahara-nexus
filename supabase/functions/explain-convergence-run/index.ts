@@ -6,12 +6,17 @@ const MODEL = "openai/gpt-6-astra";
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const Body = z.object({ run_id: z.string().uuid() });
+const Body = z.object({ run_id: z.string().uuid(), mode: z.enum(["explain", "compare"]).default("explain") });
 
 const SYSTEM = `You are a senior QA engineer analysing an offline-first POS app's realtime-sync chaos test.
 Each cycle disconnects clients, mutates records, reconnects, then compares expected vs actual row counts.
 Known app behaviour: 60-second conflict window keeps local copy on near-simultaneous edits; deletions propagate via tombstones; full-sync snapshots merge by id/timestamp.
 Write concise Markdown with sections: **Summary**, **Divergences** (per cycle: expected, actual, delta), **Likely causes** (ranked, cite timeline evidence), **What to check next**. Under 350 words. If no divergence, say so briefly.`;
+
+const COMPARE_SYSTEM = `You are a senior QA engineer analysing an offline-first POS app's realtime-sync chaos test history.
+You get one TARGET run and up to 15 PAST failed runs (cycle expected/actual counts and recent timeline events of diverged cycles).
+Known app behaviour: 60-second conflict window keeps local copy on near-simultaneous edits; deletions propagate via tombstones; full-sync snapshots merge by id/timestamp.
+Write concise Markdown with sections: **Most similar past runs** (label, date, why similar: same cycle position, same delta sign/size, same event kinds), **Recurring failure patterns** (each with how many runs show it and a short evidence quote), **Is the target run a new or known failure?**, **Suggested fix priority**. Under 400 words. If there are no past failed runs, say so and summarise the target only.`;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -48,6 +53,29 @@ Deno.serve(async (req) => {
     })),
   };
 
+  const mode = parsed.data.mode;
+  let systemPrompt = SYSTEM;
+  let userContent = "Convergence run data:\n```json\n" + JSON.stringify(payload).slice(0, 60000) + "\n```";
+  if (mode === "compare") {
+    const { data: past } = await db.from("convergence_runs")
+      .select("id,run_label,created_at,branch,total_cycles,failed_cycles")
+      .eq("status", "fail").neq("id", run.id).order("created_at", { ascending: false }).limit(15);
+    const ids = (past ?? []).map((r) => r.id);
+    const { data: pastCycles } = ids.length
+      ? await db.from("convergence_cycles").select("run_id,cycle,expected,actual,events").in("run_id", ids).eq("diverged", true)
+      : { data: [] as { run_id: string; cycle: number; expected: number | null; actual: number | null; events: unknown }[] };
+    const history = (past ?? []).map((r) => ({
+      label: r.run_label, date: r.created_at, branch: r.branch, total_cycles: r.total_cycles, failed_cycles: r.failed_cycles,
+      diverged: (pastCycles ?? []).filter((c) => c.run_id === r.id).map((c) => ({
+        cycle: c.cycle, expected: c.expected, actual: c.actual,
+        events: Array.isArray(c.events) ? (c.events as unknown[]).slice(-10) : null,
+      })),
+    }));
+    systemPrompt = COMPARE_SYSTEM;
+    userContent = "TARGET run:\n```json\n" + JSON.stringify(payload).slice(0, 30000) +
+      "\n```\n\nPAST failed runs:\n```json\n" + JSON.stringify(history).slice(0, 60000) + "\n```";
+  }
+
   const apiKey = Deno.env.get("LOVABLE_API_KEY");
   if (!apiKey) return json({ error: "AI is not configured" }, 500);
 
@@ -62,8 +90,8 @@ Deno.serve(async (req) => {
       reasoning: { effort: "low", summary: "auto" },
       include: ["reasoning.encrypted_content"],
       input: [
-        { role: "system", content: SYSTEM },
-        { role: "user", content: "Convergence run data:\n```json\n" + JSON.stringify(payload).slice(0, 60000) + "\n```" },
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userContent },
       ],
     }),
   });
@@ -108,7 +136,7 @@ Deno.serve(async (req) => {
           }
         }
         if (full.trim()) {
-          await db.from("convergence_explanations").insert({ run_id: run.id, model: MODEL, content: full });
+          await db.from("convergence_explanations").insert({ run_id: run.id, model: MODEL, content: full, kind: mode });
         }
         controller.close();
       } catch (e) {

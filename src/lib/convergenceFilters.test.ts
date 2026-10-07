@@ -23,3 +23,24 @@ describe("filterRuns", () => {
     expect(filterRuns(runs, { status: "fail", range: "30d" }, now).map((r) => r.id)).toEqual(["a"]);
   });
 });
+
+import { runsToCsv, buildTrend } from "./convergenceFilters";
+describe("runsToCsv", () => {
+  it("escapes and guards formulas", () => {
+    const csv = runsToCsv([{ created_at: "x", run_label: '=cmd,"a"', status: "fail", branch: null, commit_sha: null, total_cycles: 2, failed_cycles: 1, summary_html_url: null, ci_run_url: null }]);
+    expect(csv.split("\n")[1]).toBe(`x,"'=cmd,""a""",fail,,,2,1,,`);
+  });
+});
+describe("buildTrend", () => {
+  it("groups by day with pass rate and deltas", () => {
+    const t = buildTrend([
+      { id: "1", created_at: new Date(2026, 0, 2, 10).toISOString(), status: "pass", failed_cycles: 0 },
+      { id: "2", created_at: new Date(2026, 0, 2, 11).toISOString(), status: "fail", failed_cycles: 2 },
+      { id: "3", created_at: new Date(2026, 0, 1, 11).toISOString(), status: "fail", failed_cycles: 1 },
+    ], { "2": 3, "3": 1 });
+    expect(t).toEqual([
+      { day: "2026-01-01", runs: 1, passRate: 0, divergedCycles: 1, absDelta: 1 },
+      { day: "2026-01-02", runs: 2, passRate: 50, divergedCycles: 2, absDelta: 3 },
+    ]);
+  });
+});
