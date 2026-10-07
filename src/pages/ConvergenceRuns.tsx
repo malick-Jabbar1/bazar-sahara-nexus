@@ -7,10 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { ArrowLeft, ExternalLink, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, GitCompare, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { CartesianGrid, Line, LineChart, Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
 import { format } from "date-fns";
 import {
-  ConvergenceFilters, RangePreset, StatusFilter, filterRuns, loadFilters, saveFilters,
+  ConvergenceFilters, RangePreset, StatusFilter, filterRuns, loadFilters, saveFilters, runsToCsv, buildTrend,
 } from "@/lib/convergenceFilters";
 
 interface Run {
@@ -47,6 +48,29 @@ export default function ConvergenceRuns() {
   useEffect(() => { saveFilters(filters); }, [filters]);
 
   const visible = useMemo(() => filterRuns(runs, filters), [runs, filters]);
+  const [deltaByRun, setDeltaByRun] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const ids = runs.filter((r) => r.failed_cycles > 0).map((r) => r.id);
+    if (!ids.length) { setDeltaByRun({}); return; }
+    supabase.from("convergence_cycles").select("run_id,expected,actual").eq("diverged", true).in("run_id", ids.slice(0, 500))
+      .then(({ data }) => {
+        const m: Record<string, number> = {};
+        (data ?? []).forEach((c) => {
+          if (c.expected != null && c.actual != null) m[c.run_id] = (m[c.run_id] ?? 0) + Math.abs(c.actual - c.expected);
+        });
+        setDeltaByRun(m);
+      });
+  }, [runs]);
+  const trend = useMemo(() => buildTrend(visible, deltaByRun), [visible, deltaByRun]);
+
+  const exportCsv = () => {
+    const blob = new Blob([runsToCsv(visible)], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `convergence-runs-${filters.status}-${filters.range}-${format(new Date(), "yyyyMMdd-HHmm")}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
   const set = (p: Partial<ConvergenceFilters>) => setFilters((f) => ({ ...f, ...p }));
 
   return (
@@ -58,9 +82,14 @@ export default function ConvergenceRuns() {
           </Button>
           <h1 className="text-3xl font-bold">Convergence Runs</h1>
         </div>
-        <Button variant="outline" onClick={load} disabled={loading} className="gap-2">
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={exportCsv} disabled={!visible.length} className="gap-2">
+            <Download className="h-4 w-4" /> Export CSV ({visible.length})
+          </Button>
+          <Button variant="outline" onClick={load} disabled={loading} className="gap-2">
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
+          </Button>
+        </div>
       </div>
 
       <Card>
@@ -89,6 +118,41 @@ export default function ConvergenceRuns() {
           </div>
         </CardContent>
       </Card>
+
+      {trend.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle className="text-base">Pass rate over time</CardTitle></CardHeader>
+            <CardContent className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trend}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="day" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
+                  <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
+                  <Tooltip contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))" }} />
+                  <Line type="monotone" dataKey="passRate" name="Pass rate %" stroke="hsl(var(--primary))" strokeWidth={2} dot />
+                </LineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle className="text-base">Divergences over time</CardTitle></CardHeader>
+            <CardContent className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={trend}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="day" tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: "hsl(var(--muted-foreground))" }} />
+                  <Tooltip contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))" }} />
+                  <Legend />
+                  <Bar dataKey="divergedCycles" name="Diverged cycles" fill="hsl(var(--destructive))" />
+                  <Bar dataKey="absDelta" name="Rows off (expected vs actual)" fill="hsl(var(--primary))" />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       <Card>
         <CardContent className="pt-6">
@@ -135,48 +199,10 @@ export default function ConvergenceRuns() {
 
 function RunDetail({ run }: { run: Run }) {
   const [cycles, setCycles] = useState<Cycle[]>([]);
-  const [explanation, setExplanation] = useState("");
-  const [explaining, setExplaining] = useState(false);
-  const [aiError, setAiError] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-
   useEffect(() => {
     supabase.from("convergence_cycles").select("cycle,expected,actual,diverged").eq("run_id", run.id).order("cycle")
       .then(({ data }) => setCycles(data ?? []));
-    supabase.from("convergence_explanations").select("content").eq("run_id", run.id)
-      .order("created_at", { ascending: false }).limit(1)
-      .then(({ data }) => setExplanation(data?.[0]?.content ?? ""));
-    return () => abortRef.current?.abort();
   }, [run.id]);
-
-  const explain = async () => {
-    setExplaining(true); setAiError(null); setExplanation("");
-    const ctrl = new AbortController(); abortRef.current = ctrl;
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch(`https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/explain-convergence-run`, {
-        method: "POST", signal: ctrl.signal,
-        headers: {
-          "Content-Type": "application/json",
-          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
-          Authorization: `Bearer ${session?.access_token ?? ""}`,
-        },
-        body: JSON.stringify({ run_id: run.id }),
-      });
-      if (!res.ok || !res.body) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error ?? `Request failed (${res.status})`);
-      }
-      const reader = res.body.getReader(); const dec = new TextDecoder();
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        setExplanation((t) => t + dec.decode(value, { stream: true }));
-      }
-    } catch (e) {
-      if ((e as Error).name !== "AbortError") setAiError((e as Error).message);
-    } finally { setExplaining(false); }
-  };
 
   return (
     <div className="space-y-6">
@@ -199,21 +225,74 @@ function RunDetail({ run }: { run: Run }) {
           ))}
         </TableBody>
       </Table>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <CardTitle className="text-base flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /> AI explanation</CardTitle>
-          <Button size="sm" onClick={explain} disabled={explaining} className="gap-2">
-            {explaining && <Loader2 className="h-4 w-4 animate-spin" />}
-            {explanation ? "Regenerate" : "Explain with AI"}
-          </Button>
-        </CardHeader>
-        <CardContent>
-          {aiError && <p className="text-destructive text-sm mb-2">{aiError}</p>}
-          {explanation
-            ? <div className="whitespace-pre-wrap text-sm leading-relaxed">{explanation}</div>
-            : !explaining && <p className="text-sm text-muted-foreground">Ask AI to explain why the expected and actual counts differ and what to check next.</p>}
-        </CardContent>
-      </Card>
+      <AiPanel runId={run.id} mode="explain" title="AI explanation" icon={<Sparkles className="h-4 w-4 text-primary" />}
+        cta="Explain with AI" hint="Ask AI to explain why the expected and actual counts differ and what to check next." />
+      <AiPanel runId={run.id} mode="compare" title="Compare with past runs" icon={<GitCompare className="h-4 w-4 text-primary" />}
+        cta="Find recurring patterns" hint="Compare this run with recent failed runs to spot repeating failure patterns." />
     </div>
+  );
+}
+
+function AiPanel({ runId, mode, title, icon, cta, hint }: {
+  runId: string; mode: "explain" | "compare"; title: string; icon: React.ReactNode; cta: string; hint: string;
+}) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    setText("");
+    supabase.from("convergence_explanations").select("content").eq("run_id", runId).eq("kind", mode)
+      .order("created_at", { ascending: false }).limit(1)
+      .then(({ data }) => setText(data?.[0]?.content ?? ""));
+    return () => abortRef.current?.abort();
+  }, [runId, mode]);
+
+  const run = async () => {
+    setBusy(true); setErr(null); setText("");
+    const ctrl = new AbortController(); abortRef.current = ctrl;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/explain-convergence-run`, {
+        method: "POST", signal: ctrl.signal,
+        headers: {
+          "Content-Type": "application/json",
+          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${session?.access_token ?? ""}`,
+        },
+        body: JSON.stringify({ run_id: runId, mode }),
+      });
+      if (!res.ok || !res.body) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? `Request failed (${res.status})`);
+      }
+      const reader = res.body.getReader(); const dec = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        setText((t) => t + dec.decode(value, { stream: true }));
+      }
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setErr((e as Error).message);
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0">
+        <CardTitle className="text-base flex items-center gap-2">{icon} {title}</CardTitle>
+        <Button size="sm" onClick={run} disabled={busy} className="gap-2">
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+          {text ? "Regenerate" : cta}
+        </Button>
+      </CardHeader>
+      <CardContent>
+        {err && <p className="text-destructive text-sm mb-2">{err}</p>}
+        {text
+          ? <div className="whitespace-pre-wrap text-sm leading-relaxed">{text}</div>
+          : !busy && <p className="text-sm text-muted-foreground">{hint}</p>}
+      </CardContent>
+    </Card>
   );
 }
