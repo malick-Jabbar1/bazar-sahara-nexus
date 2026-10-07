@@ -1,0 +1,1 @@
+ALTER TABLE public.convergence_explanations ADD COLUMN kind text NOT NULL DEFAULT 'explain' CHECK (kind IN ('explain','compare'));

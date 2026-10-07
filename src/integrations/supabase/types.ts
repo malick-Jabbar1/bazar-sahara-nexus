@@ -84,6 +84,7 @@ export type Database = {
           content: string
           created_at: string
           id: string
+          kind: string
           model: string
           run_id: string
         }
@@ -91,6 +92,7 @@ export type Database = {
           content: string
           created_at?: string
           id?: string
+          kind?: string
           model: string
           run_id: string
         }
@@ -98,6 +100,7 @@ export type Database = {
           content?: string
           created_at?: string
           id?: string
+          kind?: string
           model?: string
           run_id?: string
         }
