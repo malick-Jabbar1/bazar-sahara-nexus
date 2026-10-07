@@ -38,6 +38,8 @@ jobs:
       E2E_BASE_URL: http://localhost:4173
       E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
       E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      SUPABASE_FUNCTIONS_URL: https://hytqibfznqxpbgeejqoi.supabase.co/functions/v1
+      E2E_PROVISION_TOKEN: ${{ secrets.E2E_PROVISION_TOKEN }}
       # Opt-in verbose logging for one-off debug runs via workflow_dispatch.
       # When "true", captureArtifacts fixture records REST bodies + full WS
       # frames into console.log/websocket.log/timeline.txt.
@@ -101,6 +103,10 @@ jobs:
             curl -sf http://localhost:4173 > /dev/null && exit 0 || sleep 2
           done
           echo "Preview server failed to start" && cat preview.log && exit 1
+
+      - name: Provision CI test admin
+        if: env.E2E_PROVISION_TOKEN != ''
+        run: bash scripts/provision-e2e-user.sh
 
       - name: Run Playwright tests (full suite)
         run: bunx playwright test --retries=3
@@ -197,6 +203,15 @@ jobs:
             e2e/pos-chaos-reconnect.spec.ts \
             --retries=3 \
             --output=test-results/pos-chaos-reconnect
+
+      - name: Upload convergence run to app
+        if: always()
+        env:
+          RUN_LABEL: "chaos #${{ github.run_number }} (attempt ${{ github.run_attempt }})"
+          CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SUMMARY_HTML_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}#artifacts
+          E2E_CHAOS_CYCLES: "4"
+        run: node scripts/upload-convergence.mjs test-results/pos-chaos-reconnect
 
       # Auto-verbose retry: when the main suite fails AND the user hasn't
       # already opted into full-run verbose logging, re-run ONLY the failed
