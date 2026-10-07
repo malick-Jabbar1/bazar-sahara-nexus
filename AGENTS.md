@@ -1,0 +1,2 @@
+- CI-only backend functions (provision-e2e-user, ingest-convergence-run) are gated by the shared E2E_PROVISION_TOKEN header, compared in constant time; why: CI needs repeatable access without a human-created account.
+- Convergence runs live in convergence_runs/cycles/explanations, readable by admins only and written only by functions using the service role; why: test data must not be editable from the browser.
