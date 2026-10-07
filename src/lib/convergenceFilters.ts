@@ -52,3 +52,38 @@ export function loadFilters(): ConvergenceFilters {
 export function saveFilters(f: ConvergenceFilters) {
   try { localStorage.setItem(FILTERS_KEY, JSON.stringify(f)); } catch { /* ignore */ }
 }
+
+export interface RunLike { created_at: string; status: string; run_label: string; branch: string | null;
+  commit_sha: string | null; total_cycles: number; failed_cycles: number; summary_html_url: string | null; ci_run_url: string | null }
+
+const csvCell = (v: unknown) => {
+  const s = v == null ? "" : String(v);
+  const safe = /^[=+\-@]/.test(s) ? `'${s}` : s; // block spreadsheet formula injection
+  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
+
+export function runsToCsv(runs: RunLike[]): string {
+  const header = ["created_at", "run_label", "status", "branch", "commit_sha", "total_cycles", "failed_cycles", "summary_html_url", "ci_run_url"];
+  const rows = runs.map((r) => [r.created_at, r.run_label, r.status, r.branch, r.commit_sha, r.total_cycles, r.failed_cycles, r.summary_html_url, r.ci_run_url].map(csvCell).join(","));
+  return [header.join(","), ...rows].join("\n");
+}
+
+export interface DayPoint { day: string; runs: number; passRate: number; divergedCycles: number; absDelta: number }
+
+/** Group runs by local day (yyyy-MM-dd), oldest first. `deltaByRun` = summed |actual-expected| per run id. */
+export function buildTrend<T extends { id: string; created_at: string; status: string; failed_cycles: number }>(
+  runs: T[], deltaByRun: Record<string, number> = {},
+): DayPoint[] {
+  const map = new Map<string, { runs: number; pass: number; diverged: number; delta: number }>();
+  for (const r of runs) {
+    const d = new Date(r.created_at);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const e = map.get(key) ?? { runs: 0, pass: 0, diverged: 0, delta: 0 };
+    e.runs++; if (r.status === "pass") e.pass++;
+    e.diverged += r.failed_cycles; e.delta += deltaByRun[r.id] ?? 0;
+    map.set(key, e);
+  }
+  return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, e]) => ({
+    day, runs: e.runs, passRate: Math.round((e.pass / e.runs) * 100), divergedCycles: e.diverged, absDelta: e.delta,
+  }));
+}
