@@ -7,11 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { ArrowLeft, Download, ExternalLink, GitCompare, Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, GitCompare, Loader2, MessageSquare, RefreshCw, Sparkles } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CartesianGrid, Line, LineChart, Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
 import { format } from "date-fns";
 import {
-  ConvergenceFilters, RangePreset, StatusFilter, filterRuns, loadFilters, saveFilters, runsToCsv, buildTrend,
+  ConvergenceFilters, RangePreset, StatusFilter, filterRuns, loadFilters, saveFilters, runsToCsv, buildTrend, filterByCycles, DivergenceFilter, CycleRow,
 } from "@/lib/convergenceFilters";
 
 interface Run {
@@ -47,20 +49,32 @@ export default function ConvergenceRuns() {
   useEffect(() => { load(); }, []);
   useEffect(() => { saveFilters(filters); }, [filters]);
 
-  const visible = useMemo(() => filterRuns(runs, filters), [runs, filters]);
-  const [deltaByRun, setDeltaByRun] = useState<Record<string, number>>({});
+  const [allCycles, setAllCycles] = useState<CycleRow[]>([]);
   useEffect(() => {
-    const ids = runs.filter((r) => r.failed_cycles > 0).map((r) => r.id);
-    if (!ids.length) { setDeltaByRun({}); return; }
-    supabase.from("convergence_cycles").select("run_id,expected,actual").eq("diverged", true).in("run_id", ids.slice(0, 500))
-      .then(({ data }) => {
-        const m: Record<string, number> = {};
-        (data ?? []).forEach((c) => {
-          if (c.expected != null && c.actual != null) m[c.run_id] = (m[c.run_id] ?? 0) + Math.abs(c.actual - c.expected);
-        });
-        setDeltaByRun(m);
-      });
+    const ids = runs.map((r) => r.id);
+    if (!ids.length) { setAllCycles([]); return; }
+    (async () => {
+      const out: CycleRow[] = [];
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data } = await supabase.from("convergence_cycles").select("run_id,cycle,diverged,expected,actual")
+          .in("run_id", ids.slice(i, i + 200)).limit(10000);
+        out.push(...(data ?? []));
+      }
+      setAllCycles(out);
+    })();
   }, [runs]);
+  const cycleNumbers = useMemo(() => [...new Set(allCycles.map((c) => c.cycle))].sort((a, b) => a - b), [allCycles]);
+  const visible = useMemo(
+    () => filterByCycles(filterRuns(runs, filters), allCycles, filters.cycle ?? null, filters.divergence ?? "any"),
+    [runs, filters, allCycles],
+  );
+  const deltaByRun = useMemo(() => {
+    const m: Record<string, number> = {};
+    allCycles.forEach((c) => {
+      if (c.diverged && c.expected != null && c.actual != null) m[c.run_id] = (m[c.run_id] ?? 0) + Math.abs(c.actual - c.expected);
+    });
+    return m;
+  }, [allCycles]);
   const trend = useMemo(() => buildTrend(visible, deltaByRun), [visible, deltaByRun]);
 
   const exportCsv = () => {
@@ -112,6 +126,22 @@ export default function ConvergenceRuns() {
               <Button key={s.value} size="sm" variant={filters.status === s.value ? "default" : "outline"}
                 aria-pressed={filters.status === s.value} onClick={() => set({ status: s.value })}>{s.label}</Button>
             ))}
+            <Select value={filters.cycle == null ? "all" : String(filters.cycle)}
+              onValueChange={(v) => set({ cycle: v === "all" ? undefined : Number(v) })}>
+              <SelectTrigger className="w-36" aria-label="Cycle number"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All cycles</SelectItem>
+                {cycleNumbers.map((n) => <SelectItem key={n} value={String(n)}>Cycle {n}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={filters.divergence ?? "any"} onValueChange={(v) => set({ divergence: v as DivergenceFilter })}>
+              <SelectTrigger className="w-44" aria-label="Divergence status"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="any">Any divergence</SelectItem>
+                <SelectItem value="diverged">Counts mismatched</SelectItem>
+                <SelectItem value="matched">Counts matched</SelectItem>
+              </SelectContent>
+            </Select>
             <span className="ml-auto text-sm text-muted-foreground" data-testid="run-count">
               {visible.length} of {runs.length} runs
             </span>
@@ -187,6 +217,8 @@ export default function ConvergenceRuns() {
             )}
         </CardContent>
       </Card>
+
+      <AskHistory runs={runs} onOpenRun={setSelected} />
 
       <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
         <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
@@ -292,6 +324,101 @@ function AiPanel({ runId, mode, title, icon, cta, hint }: {
         {text
           ? <div className="whitespace-pre-wrap text-sm leading-relaxed">{text}</div>
           : !busy && <p className="text-sm text-muted-foreground">{hint}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Renders text, turning `[label](run:<uuid>)` into buttons that open that run. */
+function RunLinkedText({ text, runs, onOpenRun }: { text: string; runs: Run[]; onOpenRun: (r: Run) => void }) {
+  const parts = text.split(/(\[[^\]]+\]\(run:[0-9a-f-]{36}\))/gi);
+  return (
+    <div className="whitespace-pre-wrap text-sm leading-relaxed">
+      {parts.map((p, i) => {
+        const m = p.match(/^\[([^\]]+)\]\(run:([0-9a-f-]{36})\)$/i);
+        if (!m) return <span key={i}>{p}</span>;
+        const run = runs.find((r) => r.id === m[2]);
+        return run
+          ? <button key={i} type="button" className="text-primary underline underline-offset-2" onClick={() => onOpenRun(run)}>{m[1]}</button>
+          : <span key={i}>{m[1]}</span>;
+      })}
+    </div>
+  );
+}
+
+const EXAMPLES = [
+  "Which cycle diverges most often in the last 30 days?",
+  "Is the pass rate getting better or worse this week?",
+  "Which runs lost rows (actual below expected)?",
+];
+
+function AskHistory({ runs, onOpenRun }: { runs: Run[]; onOpenRun: (r: Run) => void }) {
+  const [question, setQuestion] = useState("");
+  const [asked, setAsked] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  const ask = async (q: string) => {
+    const text = q.trim();
+    if (text.length < 3 || busy) return;
+    setBusy(true); setErr(null); setAnswer(""); setAsked(text);
+    const ctrl = new AbortController(); abortRef.current = ctrl;
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/explain-convergence-run`, {
+        method: "POST", signal: ctrl.signal,
+        headers: {
+          "Content-Type": "application/json",
+          apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+          Authorization: `Bearer ${session?.access_token ?? ""}`,
+        },
+        body: JSON.stringify({ mode: "ask", question: text }),
+      });
+      if (!res.ok || !res.body) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? `Request failed (${res.status})`);
+      }
+      const reader = res.body.getReader(); const dec = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        setAnswer((t) => t + dec.decode(value, { stream: true }));
+      }
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setErr((e as Error).message);
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-base flex items-center gap-2"><MessageSquare className="h-4 w-4 text-primary" /> Ask about run history</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); ask(question); }}>
+          <Textarea aria-label="Question about run history" rows={2} value={question} maxLength={1000}
+            placeholder="e.g. Which cycles keep diverging since last week?"
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(question); } }} />
+          <Button type="submit" disabled={busy || question.trim().length < 3} className="gap-2 sm:self-end">
+            {busy && <Loader2 className="h-4 w-4 animate-spin" />} Ask
+          </Button>
+        </form>
+        <div className="flex flex-wrap gap-2">
+          {EXAMPLES.map((q) => (
+            <Button key={q} type="button" size="sm" variant="outline" disabled={busy}
+              onClick={() => { setQuestion(q); ask(q); }}>{q}</Button>
+          ))}
+        </div>
+        {err && <p className="text-destructive text-sm">{err}</p>}
+        {asked && (answer || busy) && (
+          <div className="rounded-md border border-border p-3 space-y-2">
+            <p className="text-xs text-muted-foreground">Q: {asked}</p>
+            {answer ? <RunLinkedText text={answer} runs={runs} onOpenRun={onOpenRun} />
+              : <p className="text-sm text-muted-foreground">Looking through the runs…</p>}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

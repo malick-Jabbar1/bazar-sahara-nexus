@@ -44,3 +44,24 @@ describe("buildTrend", () => {
     ]);
   });
 });
+
+import { filterByCycles } from "./convergenceFilters";
+describe("filterByCycles", () => {
+  const rs = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const cs = [
+    { run_id: "a", cycle: 1, diverged: false, expected: 5, actual: 5 },
+    { run_id: "a", cycle: 2, diverged: true, expected: 52, actual: 51 },
+    { run_id: "b", cycle: 1, diverged: false, expected: 5, actual: 5 },
+    { run_id: "b", cycle: 2, diverged: false, expected: 9, actual: 9 },
+  ];
+  it("no filters keeps all", () => expect(filterByCycles(rs, cs, null, "any")).toHaveLength(3));
+  it("any-cycle divergence", () => {
+    expect(filterByCycles(rs, cs, null, "diverged").map((r) => r.id)).toEqual(["a"]);
+    expect(filterByCycles(rs, cs, null, "matched").map((r) => r.id)).toEqual(["b"]);
+  });
+  it("specific cycle", () => {
+    expect(filterByCycles(rs, cs, 2, "diverged").map((r) => r.id)).toEqual(["a"]);
+    expect(filterByCycles(rs, cs, 1, "matched").map((r) => r.id)).toEqual(["a", "b"]);
+    expect(filterByCycles(rs, cs, 3, "any")).toEqual([]);
+  });
+});

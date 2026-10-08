@@ -6,6 +6,8 @@ export interface ConvergenceFilters {
   range: RangePreset;
   from?: string; // yyyy-MM-dd
   to?: string;   // yyyy-MM-dd
+  cycle?: number;
+  divergence?: "any" | "diverged" | "matched";
 }
 
 export const DEFAULT_FILTERS: ConvergenceFilters = { status: "all", range: "30d" };
@@ -86,4 +88,28 @@ export function buildTrend<T extends { id: string; created_at: string; status: s
   return [...map.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, e]) => ({
     day, runs: e.runs, passRate: Math.round((e.pass / e.runs) * 100), divergedCycles: e.diverged, absDelta: e.delta,
   }));
+}
+
+export type DivergenceFilter = "any" | "diverged" | "matched";
+export interface CycleRow { run_id: string; cycle: number; diverged: boolean; expected: number | null; actual: number | null }
+
+/**
+ * Narrow runs by per-cycle divergence.
+ * - cycle set: keep runs that HAVE that cycle and (for diverged/matched) whose cycle has that state.
+ * - cycle unset: "diverged" = any cycle diverged; "matched" = has cycles and none diverged.
+ */
+export function filterByCycles<T extends { id: string }>(
+  runs: T[], cycles: CycleRow[], cycle: number | null, divergence: DivergenceFilter,
+): T[] {
+  if (cycle == null && divergence === "any") return runs;
+  const byRun = new Map<string, CycleRow[]>();
+  cycles.forEach((c) => { const l = byRun.get(c.run_id) ?? []; l.push(c); byRun.set(c.run_id, l); });
+  return runs.filter((r) => {
+    const list = byRun.get(r.id) ?? [];
+    const scoped = cycle == null ? list : list.filter((c) => c.cycle === cycle);
+    if (!scoped.length) return false;
+    if (divergence === "diverged") return scoped.some((c) => c.diverged);
+    if (divergence === "matched") return scoped.every((c) => !c.diverged);
+    return true;
+  });
 }
