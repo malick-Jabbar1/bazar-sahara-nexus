@@ -6,12 +6,20 @@ const MODEL = "openai/gpt-6-astra";
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const Body = z.object({ run_id: z.string().uuid(), mode: z.enum(["explain", "compare"]).default("explain") });
+const Body = z.union([
+  z.object({ mode: z.literal("ask"), question: z.string().trim().min(3).max(1000) }),
+  z.object({ run_id: z.string().uuid(), mode: z.enum(["explain", "compare"]).default("explain") }),
+]);
 
 const SYSTEM = `You are a senior QA engineer analysing an offline-first POS app's realtime-sync chaos test.
 Each cycle disconnects clients, mutates records, reconnects, then compares expected vs actual row counts.
 Known app behaviour: 60-second conflict window keeps local copy on near-simultaneous edits; deletions propagate via tombstones; full-sync snapshots merge by id/timestamp.
 Write concise Markdown with sections: **Summary**, **Divergences** (per cycle: expected, actual, delta), **Likely causes** (ranked, cite timeline evidence), **What to check next**. Under 350 words. If no divergence, say so briefly.`;
+
+const ASK_SYSTEM = `You answer QA engineers' questions about the convergence (chaos/realtime-sync) run history of an offline-first POS app.
+You get up to 200 recent runs as JSON: id, label, date, branch, commit, status, total_cycles, failed_cycles and diverged cycles (cycle, expected, actual).
+Rules: use ONLY this data; quote concrete numbers (counts, rates, dates, deltas) as evidence; when you mention a run, link it as [run label](run:<id>) using its exact id; if the data cannot answer, say so.
+Format: short Markdown — a direct answer first, then **Evidence** bullets, then **Trend** (if relevant). Under 300 words.`;
 
 const COMPARE_SYSTEM = `You are a senior QA engineer analysing an offline-first POS app's realtime-sync chaos test history.
 You get one TARGET run and up to 15 PAST failed runs (cycle expected/actual counts and recent timeline events of diverged cycles).
@@ -38,6 +46,23 @@ Deno.serve(async (req) => {
   let parsed;
   try { parsed = Body.safeParse(await req.json()); } catch { return json({ error: "Invalid JSON" }, 400); }
   if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
+
+  if (parsed.data.mode === "ask") {
+    const { data: hist } = await db.from("convergence_runs")
+      .select("id,run_label,created_at,branch,commit_sha,status,total_cycles,failed_cycles")
+      .order("created_at", { ascending: false }).limit(200);
+    const ids = (hist ?? []).map((r) => r.id);
+    const { data: dc } = ids.length
+      ? await db.from("convergence_cycles").select("run_id,cycle,expected,actual").in("run_id", ids).eq("diverged", true)
+      : { data: [] as { run_id: string; cycle: number; expected: number | null; actual: number | null }[] };
+    const history = (hist ?? []).map((r) => ({
+      id: r.id, label: r.run_label, date: r.created_at, branch: r.branch, commit: r.commit_sha?.slice(0, 7),
+      status: r.status, total_cycles: r.total_cycles, failed_cycles: r.failed_cycles,
+      diverged: (dc ?? []).filter((c) => c.run_id === r.id).map(({ cycle, expected, actual }) => ({ cycle, expected, actual })),
+    }));
+    return streamAnswer(req, ASK_SYSTEM,
+      "Run history:\n```json\n" + JSON.stringify(history).slice(0, 90000) + "\n```\n\nQuestion: " + parsed.data.question, null);
+  }
 
   const { data: run } = await db.from("convergence_runs").select("*").eq("id", parsed.data.run_id).maybeSingle();
   if (!run) return json({ error: "Run not found" }, 404);
