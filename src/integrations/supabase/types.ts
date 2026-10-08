@@ -114,6 +114,54 @@ export type Database = {
           },
         ]
       }
+      convergence_report_settings: {
+        Row: {
+          app_url: string | null
+          enabled: boolean
+          frequency: string
+          id: number
+          include_mismatches: boolean
+          include_pass_rate: boolean
+          include_recent_runs: boolean
+          last_error: string | null
+          last_sent_at: string | null
+          recipients: string[]
+          send_hour_utc: number
+          updated_at: string
+          weekday: number
+        }
+        Insert: {
+          app_url?: string | null
+          enabled?: boolean
+          frequency?: string
+          id?: number
+          include_mismatches?: boolean
+          include_pass_rate?: boolean
+          include_recent_runs?: boolean
+          last_error?: string | null
+          last_sent_at?: string | null
+          recipients?: string[]
+          send_hour_utc?: number
+          updated_at?: string
+          weekday?: number
+        }
+        Update: {
+          app_url?: string | null
+          enabled?: boolean
+          frequency?: string
+          id?: number
+          include_mismatches?: boolean
+          include_pass_rate?: boolean
+          include_recent_runs?: boolean
+          last_error?: string | null
+          last_sent_at?: string | null
+          recipients?: string[]
+          send_hour_utc?: number
+          updated_at?: string
+          weekday?: number
+        }
+        Relationships: []
+      }
       convergence_runs: {
         Row: {
           branch: string | null
