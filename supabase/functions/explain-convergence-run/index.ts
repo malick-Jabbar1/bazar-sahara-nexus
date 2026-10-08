@@ -8,6 +8,7 @@ const json = (body: unknown, status = 200) =>
 
 const Body = z.union([
   z.object({ mode: z.literal("ask"), question: z.string().trim().min(3).max(1000) }),
+  z.object({ mode: z.literal("patterns"), run_ids: z.array(z.string().uuid()).min(2).max(50) }),
   z.object({ run_id: z.string().uuid(), mode: z.enum(["explain", "compare"]).default("explain") }),
 ]);
 
@@ -20,6 +21,12 @@ const ASK_SYSTEM = `You answer QA engineers' questions about the convergence (ch
 You get up to 200 recent runs as JSON: id, label, date, branch, commit, status, total_cycles, failed_cycles and diverged cycles (cycle, expected, actual).
 Rules: use ONLY this data; quote concrete numbers (counts, rates, dates, deltas) as evidence; when you mention a run, link it as [run label](run:<id>) using its exact id; if the data cannot answer, say so.
 Format: short Markdown — a direct answer first, then **Evidence** bullets, then **Trend** (if relevant). Under 300 words.`;
+
+const PATTERNS_SYSTEM = `You analyse a QA-selected set of convergence (chaos/realtime-sync) runs of an offline-first POS app to find RECURRING cycle mismatch patterns.
+Each run has id, label, date, status and cycles (cycle, expected, actual, diverged, last timeline events for diverged cycles).
+Known app behaviour: 60-second conflict window keeps local copy on near-simultaneous edits; deletions propagate via tombstones; full-sync snapshots merge by id/timestamp.
+Rules: use ONLY this data; every pattern must cite evidence (cycle numbers, expected vs actual, delta, quoted event lines) and link every run it involves as [run label](run:<id>) using the exact id.
+Format: Markdown — **Patterns** (each: name, how many of the selected runs show it, evidence, likely cause), **Runs without a pattern**, **What to fix first**. Under 450 words.`;
 
 const COMPARE_SYSTEM = `You are a senior QA engineer analysing an offline-first POS app's realtime-sync chaos test history.
 You get one TARGET run and up to 15 PAST failed runs (cycle expected/actual counts and recent timeline events of diverged cycles).
@@ -62,6 +69,22 @@ Deno.serve(async (req) => {
     }));
     return streamAnswer(req, ASK_SYSTEM,
       "Run history:\n```json\n" + JSON.stringify(history).slice(0, 90000) + "\n```\n\nQuestion: " + parsed.data.question, null);
+  }
+
+  if (parsed.data.mode === "patterns") {
+    const { data: sel } = await db.from("convergence_runs")
+      .select("id,run_label,created_at,status,total_cycles,failed_cycles").in("id", parsed.data.run_ids);
+    if (!sel?.length) return json({ error: "Runs not found" }, 404);
+    const { data: cyc } = await db.from("convergence_cycles")
+      .select("run_id,cycle,expected,actual,diverged,events").in("run_id", sel.map((r) => r.id)).order("cycle");
+    const data = sel.map((r) => ({
+      id: r.id, label: r.run_label, date: r.created_at, status: r.status,
+      cycles: (cyc ?? []).filter((c) => c.run_id === r.id).map((c) => ({
+        cycle: c.cycle, expected: c.expected, actual: c.actual, diverged: c.diverged,
+        events: c.diverged && Array.isArray(c.events) ? (c.events as unknown[]).slice(-8) : undefined,
+      })),
+    }));
+    return streamAnswer(req, PATTERNS_SYSTEM, "Selected runs:\n```json\n" + JSON.stringify(data).slice(0, 90000) + "\n```", null);
   }
 
   const { data: run } = await db.from("convergence_runs").select("*").eq("id", parsed.data.run_id).maybeSingle();

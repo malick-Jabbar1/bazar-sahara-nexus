@@ -11,3 +11,6 @@ verify_jwt = false
 
 [functions.explain-convergence-run]
 verify_jwt = false
+
+[functions.send-convergence-report]
+verify_jwt = false
