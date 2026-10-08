@@ -101,6 +101,12 @@ Deno.serve(async (req) => {
       "\n```\n\nPAST failed runs:\n```json\n" + JSON.stringify(history).slice(0, 60000) + "\n```";
   }
 
+  return streamAnswer(req, systemPrompt, userContent, async (full) => {
+    await db.from("convergence_explanations").insert({ run_id: run.id, model: MODEL, content: full, kind: mode });
+  });
+});
+
+async function streamAnswer(req: Request, systemPrompt: string, userContent: string, onDone: ((full: string) => Promise<void>) | null) {
   const apiKey = Deno.env.get("LOVABLE_API_KEY");
   if (!apiKey) return json({ error: "AI is not configured" }, 500);
 
@@ -124,13 +130,12 @@ Deno.serve(async (req) => {
   if (!upstream.ok || !upstream.body) {
     const text = await upstream.text();
     console.error(`AI gateway failed [${upstream.status}]: ${text}`);
-    const msg = upstream.status === 402 ? "AI credits are used up. Add credits to keep using explanations."
+    const msg = upstream.status === 402 ? "AI credits are used up. Add credits to keep using AI answers."
       : upstream.status === 429 ? "Too many AI requests right now. Try again in a minute."
       : "The AI request failed.";
     return json({ error: msg, status: upstream.status, details: text.slice(0, 500) }, upstream.status);
   }
 
-  // Pass text deltas through as plain text, and save the full explanation at the end.
   let full = "";
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
@@ -155,14 +160,12 @@ Deno.serve(async (req) => {
                 full += evt.delta;
                 controller.enqueue(encoder.encode(evt.delta));
               } else if (evt.type === "response.failed" || evt.type === "error") {
-                controller.enqueue(encoder.encode("\n\n_The AI could not finish this explanation._"));
+                controller.enqueue(encoder.encode("\n\n_The AI could not finish this answer._"));
               }
             } catch { /* partial frame */ }
           }
         }
-        if (full.trim()) {
-          await db.from("convergence_explanations").insert({ run_id: run.id, model: MODEL, content: full, kind: mode });
-        }
+        if (full.trim() && onDone) await onDone(full);
         controller.close();
       } catch (e) {
         if (req.signal.aborted) { controller.close(); return; }
@@ -171,7 +174,5 @@ Deno.serve(async (req) => {
     },
   });
 
-  return new Response(stream, {
-    headers: { ...corsHeaders, "Content-Type": "text/plain; charset=utf-8" },
-  });
-});
+  return new Response(stream, { headers: { ...corsHeaders, "Content-Type": "text/plain; charset=utf-8" } });
+}
