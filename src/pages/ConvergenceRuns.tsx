@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ReportSettings } from "@/components/convergence/ReportSettings";
+import { compareCycles } from "@/lib/compareRuns";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { ArrowLeft, Download, ExternalLink, GitCompare, Loader2, MessageSquare, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowLeft, Columns2, Layers, Download, ExternalLink, GitCompare, Loader2, MessageSquare, RefreshCw, Sparkles } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CartesianGrid, Line, LineChart, Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from "recharts";
@@ -37,6 +41,11 @@ export default function ConvergenceRuns() {
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<ConvergenceFilters>(loadFilters);
   const [selected, setSelected] = useState<Run | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [comparing, setComparing] = useState(false);
+  const [patternIds, setPatternIds] = useState<string[] | null>(null);
+  const [params, setParams] = useSearchParams();
+  const togglePick = (id: string) => setPicked((p) => p.includes(id) ? p.filter((x) => x !== id) : p.length >= 50 ? p : [...p, id]);
 
   const load = async () => {
     setLoading(true); setError(null);
@@ -47,6 +56,14 @@ export default function ConvergenceRuns() {
     setLoading(false);
   };
   useEffect(() => { load(); }, []);
+  // Deep link from email reports: /admin/convergence?run=<id>
+  useEffect(() => {
+    const id = params.get("run");
+    if (!id || !runs.length) return;
+    const r = runs.find((x) => x.id === id);
+    if (r) setSelected(r);
+    params.delete("run"); setParams(params, { replace: true });
+  }, [runs, params, setParams]);
   useEffect(() => { saveFilters(filters); }, [filters]);
 
   const [allCycles, setAllCycles] = useState<CycleRow[]>([]);
@@ -184,6 +201,22 @@ export default function ConvergenceRuns() {
         </div>
       )}
 
+      {picked.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-border p-3">
+          <span className="text-sm">{picked.length} selected</span>
+          <Button size="sm" className="gap-2" disabled={picked.length < 2} onClick={() => setPatternIds([...picked])}>
+            <Layers className="h-4 w-4" /> Explain recurring patterns
+          </Button>
+          <Button size="sm" variant="outline" className="gap-2" disabled={picked.length !== 2} onClick={() => setComparing(true)}>
+            <Columns2 className="h-4 w-4" /> Compare side by side
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setPicked([])}>Clear</Button>
+          <span className="text-xs text-muted-foreground">Pick 2+ runs for patterns, exactly 2 to compare.</span>
+        </div>
+      )}
+
+      {patternIds && <PatternsPanel runIds={patternIds} runs={runs} onOpenRun={setSelected} onClose={() => setPatternIds(null)} />}
+
       <Card>
         <CardContent className="pt-6">
           {error ? <p className="text-destructive">{error}</p>
@@ -192,12 +225,20 @@ export default function ConvergenceRuns() {
             : (
               <Table>
                 <TableHeader><TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox aria-label="Select all shown runs"
+                      checked={visible.length > 0 && visible.slice(0, 50).every((r) => picked.includes(r.id))}
+                      onCheckedChange={(v) => setPicked(v ? visible.slice(0, 50).map((r) => r.id) : [])} />
+                  </TableHead>
                   <TableHead>When</TableHead><TableHead>Run</TableHead><TableHead>Result</TableHead>
                   <TableHead>Cycles</TableHead><TableHead>Report</TableHead>
                 </TableRow></TableHeader>
                 <TableBody>
                   {visible.map((r) => (
                     <TableRow key={r.id} className="cursor-pointer" onClick={() => setSelected(r)}>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        <Checkbox aria-label={`Select ${r.run_label}`} checked={picked.includes(r.id)} onCheckedChange={() => togglePick(r.id)} />
+                      </TableCell>
                       <TableCell className="whitespace-nowrap">{format(new Date(r.created_at), "dd/MM/yyyy HH:mm")}</TableCell>
                       <TableCell>
                         <div className="font-medium">{r.run_label}</div>
@@ -219,6 +260,16 @@ export default function ConvergenceRuns() {
       </Card>
 
       <AskHistory runs={runs} onOpenRun={setSelected} />
+
+      <ReportSettings />
+
+      <Dialog open={comparing} onOpenChange={setComparing}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          {comparing && picked.length === 2 && (
+            <CompareRuns a={runs.find((r) => r.id === picked[0])!} b={runs.find((r) => r.id === picked[1])!} />
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Sheet open={!!selected} onOpenChange={(o) => !o && setSelected(null)}>
         <SheetContent className="w-full sm:max-w-2xl overflow-y-auto">
@@ -421,5 +472,100 @@ function AskHistory({ runs, onOpenRun }: { runs: Run[]; onOpenRun: (r: Run) => v
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function PatternsPanel({ runIds, runs, onOpenRun, onClose }: { runIds: string[]; runs: Run[]; onOpenRun: (r: Run) => void; onClose: () => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    (async () => {
+      setText(""); setErr(null); setBusy(true);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const res = await fetch(`https://${import.meta.env.VITE_SUPABASE_PROJECT_ID}.supabase.co/functions/v1/explain-convergence-run`, {
+          method: "POST", signal: ctrl.signal,
+          headers: { "Content-Type": "application/json", apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${session?.access_token ?? ""}` },
+          body: JSON.stringify({ mode: "patterns", run_ids: runIds }),
+        });
+        if (!res.ok || !res.body) { const b = await res.json().catch(() => ({})); throw new Error(b.error ?? `Request failed (${res.status})`); }
+        const reader = res.body.getReader(); const dec = new TextDecoder();
+        while (true) { const { done, value } = await reader.read(); if (done) break; setText((t) => t + dec.decode(value, { stream: true })); }
+      } catch (e) { if ((e as Error).name !== "AbortError") setErr((e as Error).message); }
+      finally { setBusy(false); }
+    })();
+    return () => ctrl.abort();
+  }, [runIds]);
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between space-y-0">
+        <CardTitle className="text-base flex items-center gap-2"><Layers className="h-4 w-4 text-primary" /> Recurring patterns across {runIds.length} runs</CardTitle>
+        <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
+      </CardHeader>
+      <CardContent>
+        {err && <p className="text-destructive text-sm">{err}</p>}
+        {text ? <RunLinkedText text={text} runs={runs} onOpenRun={onOpenRun} />
+          : busy && <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Looking for patterns…</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
+function CompareRuns({ a, b }: { a: Run; b: Run }) {
+  const [ca, setCa] = useState<Cycle[]>([]);
+  const [cb, setCb] = useState<Cycle[]>([]);
+  useEffect(() => {
+    const q = (id: string) => supabase.from("convergence_cycles").select("cycle,expected,actual,diverged").eq("run_id", id).order("cycle");
+    q(a.id).then(({ data }) => setCa(data ?? []));
+    q(b.id).then(({ data }) => setCb(data ?? []));
+  }, [a.id, b.id]);
+  const rows = useMemo(() => compareCycles(ca, cb), [ca, cb]);
+  const changed = rows.filter((r) => r.change !== "same").length;
+  const cell = (v: number | null | undefined, hi: boolean) =>
+    <TableCell className={hi ? "bg-primary/15 font-semibold" : ""}>{v ?? "—"}</TableCell>;
+  const head = (r: Run, tag: string) => (
+    <div className="space-y-1">
+      <div className="text-xs text-muted-foreground">{tag}</div>
+      <div className="font-medium">{r.run_label}</div>
+      <div className="text-xs text-muted-foreground">{format(new Date(r.created_at), "dd/MM/yyyy HH:mm")}</div>
+      <Badge variant={r.status === "fail" ? "destructive" : "secondary"}>{r.status === "fail" ? "Failed" : "Passed"} · {r.failed_cycles}/{r.total_cycles}</Badge>
+    </div>
+  );
+  return (
+    <div className="space-y-4">
+      <DialogHeader><DialogTitle>Compare runs</DialogTitle></DialogHeader>
+      <div className="grid grid-cols-2 gap-4">{head(a, "Run A")}{head(b, "Run B")}</div>
+      <p className="text-sm text-muted-foreground">{changed} of {rows.length} cycles changed. Highlighted cells differ between the runs.</p>
+      <Table>
+        <TableHeader><TableRow>
+          <TableHead>Cycle</TableHead><TableHead>A expected</TableHead><TableHead>A actual</TableHead>
+          <TableHead>B expected</TableHead><TableHead>B actual</TableHead><TableHead>Change</TableHead>
+        </TableRow></TableHeader>
+        <TableBody>
+          {rows.map((r) => {
+            const e = r.change === "expected" || r.change === "both";
+            const ac = r.change === "actual" || r.change === "both";
+            const label = { same: "No change", expected: "Expected changed", actual: "Actual changed", both: "Both changed",
+              status: "Match status changed", "only-a": "Only in A", "only-b": "Only in B" }[r.change];
+            return (
+              <TableRow key={r.cycle} className={r.change === "same" ? "" : "border-l-2 border-l-primary"}>
+                <TableCell>{r.cycle}</TableCell>
+                {cell(r.a?.expected, e)}
+                <TableCell className={`${ac ? "bg-primary/15 font-semibold" : ""} ${r.a?.diverged ? "text-destructive" : ""}`}>{r.a?.actual ?? "—"}</TableCell>
+                {cell(r.b?.expected, e)}
+                <TableCell className={`${ac ? "bg-primary/15 font-semibold" : ""} ${r.b?.diverged ? "text-destructive" : ""}`}>{r.b?.actual ?? "—"}</TableCell>
+                <TableCell className="text-sm">
+                  {label}
+                  {r.statusChanged && r.a && r.b && <div className="text-xs text-muted-foreground">{r.a.diverged ? "mismatch" : "match"} → {r.b.diverged ? "mismatch" : "match"}</div>}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      <p className="text-xs text-muted-foreground">Red actual = that cycle's counts didn't match in that run.</p>
+    </div>
   );
 }
