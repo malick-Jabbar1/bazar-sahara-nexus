@@ -14,4 +14,5 @@
 - [ ] Secure CI test-account provisioning + run upload (built; blocked: E2E_PROVISION_TOKEN not saved yet)
 - [ ] Real GitHub Actions run + artifact check (blocked: project not connected to GitHub)
 - [ ] Re-run chaos forced-failure verification (blocked: needs a signed-in user)
+- [ ] Harden CI result upload and provisioning responses, with regression tests
 - [ ] Publish (waiting on user to click Publish)
