@@ -29,7 +29,7 @@ const CYCLES = Number(process.env.E2E_CHAOS_CYCLES) || 4;
 const ADDS_PER_CYCLE = Number(process.env.E2E_CHAOS_ADDS_PER_CYCLE) || 2;
 const FORCE_DIVERGENCE_CYCLE = Number(process.env.E2E_CHAOS_FORCE_DIVERGENCE) || 0;
 
-test.describe.configure({ retries: 3, timeout: 60_000 + CYCLES * 60_000 });
+test.describe.configure({ retries: FORCE_DIVERGENCE_CYCLE ? 0 : 3, timeout: 60_000 + CYCLES * 60_000 });
 test.use({ actionTimeout: 20_000, navigationTimeout: 45_000 });
 
 async function addSupplier(page: Page, name: string, stamp: string) {

@@ -186,6 +186,7 @@ jobs:
       # captureArtifacts fixture (HAR + console + websocket.log) so failures
       # surface in the realtime-visual-failure-logs upload below.
       - name: Run POS chaos reconnect spec
+        id: chaos
         if: always()
         env:
           E2E_VIEWPORT_WIDTH: "1280"
@@ -205,8 +206,9 @@ jobs:
             --output=test-results/pos-chaos-reconnect
 
       - name: Upload convergence run to app
-        if: always()
+        if: always() && env.E2E_PROVISION_TOKEN != '' && (steps.chaos.outcome == 'success' || steps.chaos.outcome == 'failure')
         env:
+          CONVERGENCE_TEST_OUTCOME: ${{ steps.chaos.outcome }}
           RUN_LABEL: "chaos #${{ github.run_number }} (attempt ${{ github.run_attempt }})"
           CI_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SUMMARY_HTML_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}#artifacts
