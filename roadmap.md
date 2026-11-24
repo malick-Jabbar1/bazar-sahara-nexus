@@ -13,6 +13,7 @@
 - [x] Scheduled email reports (hourly check, daily/weekly send)
 - [ ] Secure CI test-account provisioning + run upload (built; blocked: E2E_PROVISION_TOKEN not saved yet)
 - [ ] Real GitHub Actions run + artifact check (blocked: project not connected to GitHub)
-- [ ] Re-run chaos forced-failure verification (blocked: needs a signed-in user)
-- [ ] Harden CI result upload and provisioning responses, with regression tests
+- [ ] Finish chaos summary cycle-selector + annotation verification (forced cycle 2 reproduced; artifacts cleared by sandbox restart; sign-in mint now blocked by database-access error)
+- [x] Harden CI result upload and provisioning responses, with regression tests
+- [ ] Enable QA-team report delivery (blocked: sender domain required; default sender is limited to the email service account owner)
 - [ ] Publish (waiting on user to click Publish)
