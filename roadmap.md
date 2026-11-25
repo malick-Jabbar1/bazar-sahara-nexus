@@ -17,3 +17,6 @@
 - [x] Harden CI result upload and provisioning responses, with regression tests
 - [ ] Enable QA-team report delivery (blocked: sender domain required; default sender is limited to the email service account owner)
 - [ ] Publish (waiting on user to click Publish)
+- [ ] Deliver evidence-based professional-readiness gap review
+- [ ] Add opt-in Pakistani karyana starter catalog without guessed prices or quantities
+- [ ] Add quick price/quantity editing and safe partial CSV updates with regression tests
