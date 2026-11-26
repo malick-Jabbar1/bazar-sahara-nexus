@@ -10,6 +10,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,12 +18,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Edit, Trash2, Package, AlertTriangle } from "lucide-react";
+import { MoreHorizontal, Edit, Trash2, Package, AlertTriangle, Check, X } from "lucide-react";
 import { Product, Supplier } from "@/types";
 import { AddProductForm } from "./AddProductForm";
 import { DeleteProductDialog } from "./DeleteProductDialog";
-import { settingsStorage } from "@/lib/storage";
+import { productStorage, settingsStorage } from "@/lib/storage";
 import { SyncStatusBadge } from "@/components/sync/SyncStatusBadge";
+import { syncManager } from "@/lib/syncManager";
+import { logAuditEvent } from "@/lib/auditLog";
+import { useToast } from "@/hooks/use-toast";
 
 interface ProductsTableProps {
   products: Product[];
@@ -35,6 +39,10 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
   const [deletingProduct, setDeletingProduct] = useState<Product | undefined>();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [quickEditId, setQuickEditId] = useState<string | null>(null);
+  const [draftPrice, setDraftPrice] = useState("");
+  const [draftStock, setDraftStock] = useState("");
+  const { toast } = useToast();
   
   const settings = settingsStorage.get();
 
@@ -46,6 +54,49 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
   const handleDelete = (product: Product) => {
     setDeletingProduct(product);
     setIsDeleteOpen(true);
+  };
+
+  const startQuickEdit = (product: Product) => {
+    setQuickEditId(product.id);
+    setDraftPrice(String(product.price));
+    setDraftStock(String(product.stock));
+  };
+
+  const cancelQuickEdit = () => {
+    setQuickEditId(null);
+    setDraftPrice("");
+    setDraftStock("");
+  };
+
+  const saveQuickEdit = (product: Product) => {
+    const price = Number(draftPrice);
+    const stock = Number(draftStock);
+    if (!draftPrice.trim() || !Number.isFinite(price) || price <= 0) {
+      toast({ title: "Check the price", description: "Enter a price greater than zero.", variant: "destructive" });
+      return;
+    }
+    if (!draftStock.trim() || !Number.isInteger(stock) || stock < 0) {
+      toast({ title: "Check the quantity", description: "Enter a whole-number quantity of zero or more.", variant: "destructive" });
+      return;
+    }
+
+    const updated = productStorage.update(product.id, { price, stock });
+    if (!updated) {
+      toast({ title: "Update failed", description: "This product could not be updated.", variant: "destructive" });
+      return;
+    }
+
+    void logAuditEvent("product_updated", {
+      product_name: updated.name,
+      sku: updated.sku,
+      source: "quick_price_quantity_edit",
+      before: { price: product.price, stock: product.stock },
+      after: { price, stock },
+    });
+    syncManager.syncProducts();
+    onProductUpdate();
+    cancelQuickEdit();
+    toast({ title: "Product updated", description: `${updated.name} price and quantity were saved.` });
   };
 
   const handleFormClose = () => {
@@ -119,6 +170,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
           <TableBody>
             {products.map((product) => {
               const stockStatus = getStockStatus(product);
+              const isQuickEditing = quickEditId === product.id;
               return (
                 <TableRow key={product.id} className="hover:bg-muted/50 transition-colors">
                   <TableCell>
@@ -138,11 +190,17 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                     <Badge variant="outline">{product.category}</Badge>
                   </TableCell>
                   <TableCell className="font-mono text-sm">{product.sku}</TableCell>
-                  <TableCell className="font-medium">{formatCurrency(product.price)}</TableCell>
+                  <TableCell className="font-medium">
+                    {isQuickEditing ? (
+                      <Input aria-label={`Price for ${product.name}`} type="number" min="0.01" step="0.01" value={draftPrice} onChange={(event) => setDraftPrice(event.target.value)} className="w-28" />
+                    ) : formatCurrency(product.price)}
+                  </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
-                      <span>{product.stock} {product.unit}</span>
-                      {stockStatus.icon}
+                      {isQuickEditing ? (
+                        <Input aria-label={`Quantity for ${product.name}`} type="number" min="0" step="1" value={draftStock} onChange={(event) => setDraftStock(event.target.value)} className="w-24" />
+                      ) : <span>{product.stock} {product.unit}</span>}
+                      {!isQuickEditing && stockStatus.icon}
                     </div>
                   </TableCell>
                   <TableCell>
@@ -159,6 +217,12 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                   </TableCell>
                   <TableCell>{getSupplierName(product.supplierId)}</TableCell>
                   <TableCell>
+                    {isQuickEditing ? (
+                      <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="icon" aria-label={`Save price and quantity for ${product.name}`} onClick={() => saveQuickEdit(product)}><Check className="h-4 w-4" /></Button>
+                        <Button variant="ghost" size="icon" aria-label={`Cancel edits for ${product.name}`} onClick={cancelQuickEdit}><X className="h-4 w-4" /></Button>
+                      </div>
+                    ) : (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover-scale">
@@ -166,6 +230,10 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="animate-scale-in">
+                        <DropdownMenuItem onClick={() => startQuickEdit(product)}>
+                          <Edit className="mr-2 h-4 w-4" />
+                          Quick edit price & quantity
+                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleEdit(product)}>
                           <Edit className="mr-2 h-4 w-4" />
                           Edit
@@ -180,6 +248,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
+                    )}
                   </TableCell>
                 </TableRow>
               );
@@ -194,6 +263,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
     <div className="md:hidden space-y-4 animate-fade-in">
       {products.map((product) => {
         const stockStatus = getStockStatus(product);
+        const isQuickEditing = quickEditId === product.id;
         return (
           <Card key={product.id} className="hover:shadow-card-custom transition-shadow">
             <CardContent className="p-4">
@@ -211,13 +281,22 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                     </Badge>
                   </div>
                 </div>
-                <DropdownMenu>
+                {isQuickEditing ? (
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="icon" aria-label={`Save price and quantity for ${product.name}`} onClick={() => saveQuickEdit(product)}><Check className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon" aria-label={`Cancel edits for ${product.name}`} onClick={cancelQuickEdit}><X className="h-4 w-4" /></Button>
+                  </div>
+                ) : <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover-scale">
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="animate-scale-in">
+                      <DropdownMenuItem onClick={() => startQuickEdit(product)}>
+                        <Edit className="mr-2 h-4 w-4" />
+                        Quick edit price & quantity
+                      </DropdownMenuItem>
                     <DropdownMenuItem onClick={() => handleEdit(product)}>
                       <Edit className="mr-2 h-4 w-4" />
                       Edit
@@ -231,7 +310,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                       Delete
                     </DropdownMenuItem>
                   </DropdownMenuContent>
-                </DropdownMenu>
+                </DropdownMenu>}
               </div>
 
               <div className="grid grid-cols-2 gap-4 text-sm">
@@ -241,11 +320,15 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                 </div>
                 <div>
                   <p className="text-muted-foreground">Price</p>
-                  <p className="font-medium">{formatCurrency(product.price)}</p>
+                  {isQuickEditing ? (
+                    <Input aria-label={`Price for ${product.name}`} type="number" min="0.01" step="0.01" value={draftPrice} onChange={(event) => setDraftPrice(event.target.value)} />
+                  ) : <p className="font-medium">{formatCurrency(product.price)}</p>}
                 </div>
                 <div>
-                  <p className="text-muted-foreground">Stock</p>
-                  <p>{product.stock} {product.unit}</p>
+                  <p className="text-muted-foreground">On hand</p>
+                  {isQuickEditing ? (
+                    <Input aria-label={`Quantity for ${product.name}`} type="number" min="0" step="1" value={draftStock} onChange={(event) => setDraftStock(event.target.value)} />
+                  ) : <p>{product.stock} {product.unit}</p>}
                 </div>
                 <div>
                   <p className="text-muted-foreground">Supplier</p>

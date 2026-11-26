@@ -58,8 +58,12 @@ const UNITS = [
 ];
 
 const CATEGORIES = [
-  'Services', 'Electronics', 'Clothing', 'Food & Beverage', 'Home & Garden', 'Books', 
-  'Sports', 'Beauty', 'Automotive', 'Office Supplies', 'Stationery', 'Other'
+  'Flour & Grains', 'Rice', 'Pulses & Beans', 'Cooking Oil & Ghee', 'Salt, Sugar & Sweeteners',
+  'Spices & Masala', 'Tea & Coffee', 'Dairy & Eggs', 'Bakery & Breakfast', 'Biscuits & Snacks',
+  'Sweets & Confectionery', 'Beverages', 'Condiments & Sauces', 'Fresh Fruits', 'Fresh Vegetables',
+  'Frozen Foods', 'Cleaning & Household', 'Personal Care', 'Baby & Family', 'Food & Beverage',
+  'Home & Garden', 'Electronics', 'Clothing', 'Books', 'Sports', 'Automotive', 'Office Supplies',
+  'Stationery', 'Services', 'Other'
 ];
 
 export function AddProductForm({ open, onOpenChange, product, onProductSaved }: AddProductFormProps) {

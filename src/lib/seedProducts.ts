@@ -1,89 +1,213 @@
 import { productStorage } from "@/lib/storage";
 import { Product } from "@/types";
 
-const babyItems = [
-  "Baby Onesie - White", "Baby Onesie - Blue", "Baby Onesie - Pink", "Baby Onesie - Yellow", "Baby Onesie - Green",
-  "Baby Romper - Striped", "Baby Romper - Floral", "Baby Romper - Polka Dot", "Baby Romper - Animal", "Baby Romper - Plain",
-  "Baby Bodysuit - Cotton", "Baby Bodysuit - Organic", "Baby Bodysuit - Long Sleeve", "Baby Bodysuit - Printed", "Baby Sleepsuit - Stars",
-  "Baby Dungarees - Denim", "Baby Dungarees - Corduroy", "Baby Cardigan - Knit", "Baby Cardigan - Cotton", "Baby Jacket - Fleece",
-  "Baby Beanie - Wool", "Baby Beanie - Cotton", "Baby Mittens Set", "Baby Booties - Knit", "Baby Booties - Fleece",
-  "Baby Socks 3-Pack", "Baby Socks 5-Pack", "Baby Bib Set - 5pcs", "Baby Bib Set - 3pcs", "Baby Dress - Floral",
-  "Baby Dress - Tutu", "Baby Dress - Lace", "Baby Shorts - Cotton", "Baby Shorts - Denim", "Baby Leggings - Striped",
-  "Baby Leggings - Plain", "Baby T-Shirt - Animal Print", "Baby T-Shirt - Graphic", "Baby T-Shirt - Plain", "Baby Hoodie - Bear Ears",
-  "Baby Sweatshirt - Pastel", "Baby Sweatshirt - Graphic", "Baby Pajama Set - Stars", "Baby Pajama Set - Animals", "Baby Snowsuit - Winter",
-  "Baby Swimsuit - UV Protection", "Baby Christening Gown", "Baby Formal Suit", "Baby Hat - Sun Protection", "Baby Headband Set",
-  "Baby Gloves - Winter", "Baby Vest - Cotton 3pk", "Baby Vest - Wool", "Baby Joggers - Soft", "Baby Joggers - Fleece",
-  "Baby Overalls - Corduroy", "Baby Overalls - Denim", "Baby Kimono Top", "Baby Kimono Bodysuit", "Baby Wrap Bodysuit",
-  "Baby Tunic - Embroidered", "Baby Tunic - Cotton", "Baby Polo Shirt", "Baby Polo - Striped", "Baby Cargo Pants",
-  "Baby Denim Jacket", "Baby Rain Jacket", "Baby Thermal Set", "Baby Thermal Top", "Baby Flannel Shirt",
-  "Baby Knit Pants", "Baby Knit Sweater", "Baby Muslin Dress", "Baby Muslin Romper", "Baby Linen Romper",
-  "Baby Linen Dress", "Baby Swaddle Blanket", "Baby Sleep Sack", "Baby Sleep Sack - Warm", "Baby Footed Pajamas",
-  "Baby Overall Dress", "Baby Puffer Vest", "Baby Puffer Jacket", "Baby Tracksuit Set", "Baby Tracksuit Pants",
-  "Baby Bandana Bib", "Baby Mittens - Fleece", "Baby Leg Warmers", "Baby Bloomers - Ruffle", "Baby Bloomers - Cotton",
-  "Baby Jumpsuit - Fleece", "Baby Jumpsuit - Cotton", "Baby Cape - Hooded", "Baby Poncho - Knit", "Baby Waistcoat",
-  "Baby Kurta Set", "Baby Ethnic Dress", "Baby Party Dress", "Baby Tuxedo Romper", "Baby Bow Tie Set",
+interface KaryanaItem {
+  name: string;
+  unit?: Product["unit"];
+}
+
+interface KaryanaGroup {
+  category: string;
+  code: string;
+  unit: Product["unit"];
+  items: KaryanaItem[];
+}
+
+const karyanaGroups: KaryanaGroup[] = [
+  {
+    category: "Flour & Grains", code: "FLR", unit: "kg", items: [
+      { name: "Whole Wheat Atta" }, { name: "Chakki Atta" }, { name: "Fine Wheat Flour (Maida)" },
+      { name: "Gram Flour (Besan)" }, { name: "Semolina (Sooji)" }, { name: "Rice Flour" },
+      { name: "Corn Flour" }, { name: "Corn Starch" }, { name: "Barley Flour" },
+      { name: "Millet Flour (Bajra)" }, { name: "Sorghum Flour (Jowar)" }, { name: "Broken Wheat (Dalia)" },
+    ],
+  },
+  {
+    category: "Rice", code: "RIC", unit: "kg", items: [
+      { name: "Basmati Rice" }, { name: "Super Basmati Rice" }, { name: "1121 Basmati Rice" },
+      { name: "Sella Basmati Rice" }, { name: "IRRI Rice" }, { name: "Broken Rice" },
+      { name: "Brown Rice" }, { name: "Short Grain Rice" }, { name: "Rice for Kheer" },
+    ],
+  },
+  {
+    category: "Pulses & Beans", code: "PLS", unit: "kg", items: [
+      { name: "Red Lentils (Masoor)" }, { name: "Split Red Lentils (Masoor Dal)" },
+      { name: "Yellow Lentils (Moong Dal)" }, { name: "Whole Green Gram (Moong)" },
+      { name: "Split Green Gram with Skin" }, { name: "Split Green Gram without Skin" },
+      { name: "Chana Dal" }, { name: "Whole Chickpeas (White Chana)" },
+      { name: "Black Chickpeas (Kala Chana)" }, { name: "Black Gram (Mash Dal)" },
+      { name: "Split Black Gram (Mash Dal)" }, { name: "Kidney Beans (Lobia)" },
+      { name: "Red Kidney Beans" }, { name: "White Beans" }, { name: "Mixed Lentils" },
+    ],
+  },
+  {
+    category: "Cooking Oil & Ghee", code: "OIL", unit: "liter", items: [
+      { name: "Cooking Oil - Loose" }, { name: "Sunflower Oil" }, { name: "Canola Oil" },
+      { name: "Soybean Oil" }, { name: "Corn Oil" }, { name: "Olive Oil" },
+      { name: "Coconut Oil" }, { name: "Banaspati Ghee", unit: "kg" },
+      { name: "Desi Ghee", unit: "kg" }, { name: "Clarified Butter", unit: "kg" },
+    ],
+  },
+  {
+    category: "Salt, Sugar & Sweeteners", code: "SWT", unit: "kg", items: [
+      { name: "White Sugar" }, { name: "Brown Sugar" }, { name: "Raw Sugar (Gur)" },
+      { name: "Jaggery Blocks (Gur)" }, { name: "Icing Sugar" }, { name: "Rock Salt" },
+      { name: "Table Salt" }, { name: "Black Salt (Kala Namak)" }, { name: "Pink Salt" },
+      { name: "Sugar Substitutes", unit: "piece" },
+    ],
+  },
+  {
+    category: "Spices & Masala", code: "SPC", unit: "piece", items: [
+      { name: "Red Chili Powder Pack" }, { name: "Turmeric Powder Pack" }, { name: "Coriander Powder Pack" },
+      { name: "Cumin Seeds Pack" }, { name: "Cumin Powder Pack" }, { name: "Black Pepper Pack" },
+      { name: "White Pepper Pack" }, { name: "Garam Masala Pack" }, { name: "Biryani Masala Pack" },
+      { name: "Karahi Masala Pack" }, { name: "Tikka Masala Pack" }, { name: "Qorma Masala Pack" },
+      { name: "Chaat Masala Pack" }, { name: "Cinnamon Sticks Pack" }, { name: "Cloves Pack" },
+      { name: "Green Cardamom Pack" }, { name: "Black Cardamom Pack" }, { name: "Bay Leaves Pack" },
+      { name: "Mustard Seeds Pack" }, { name: "Fenugreek Seeds Pack" }, { name: "Ajwain Pack" },
+      { name: "Fennel Seeds Pack" }, { name: "Dried Mint Pack" }, { name: "Whole Dried Red Chilies Pack" },
+    ],
+  },
+  {
+    category: "Tea & Coffee", code: "TEA", unit: "piece", items: [
+      { name: "Black Tea Leaves" }, { name: "Green Tea" }, { name: "Tea Bags" },
+      { name: "Cardamom Tea" }, { name: "Instant Coffee" }, { name: "Ground Coffee" },
+      { name: "Coffee Sachets" }, { name: "Cocoa Powder" }, { name: "Tea Whitener" },
+      { name: "Hot Chocolate Mix" },
+    ],
+  },
+  {
+    category: "Dairy & Eggs", code: "DRY", unit: "piece", items: [
+      { name: "Fresh Milk", unit: "liter" }, { name: "UHT Milk 1 Litre" }, { name: "Milk Powder" },
+      { name: "Yogurt" }, { name: "Butter" }, { name: "Cheddar Cheese" },
+      { name: "Processed Cheese Slices" }, { name: "Cream" }, { name: "Eggs" },
+      { name: "Flavoured Milk" }, { name: "Lassi" }, { name: "Desi Yogurt" },
+    ],
+  },
+  {
+    category: "Bakery & Breakfast", code: "BAK", unit: "piece", items: [
+      { name: "White Bread" }, { name: "Whole Wheat Bread" }, { name: "Buns" },
+      { name: "Rusk" }, { name: "Toast Biscuits" }, { name: "Oats" },
+      { name: "Cornflakes" }, { name: "Breakfast Cereal" }, { name: "Jam" },
+      { name: "Honey" }, { name: "Peanut Butter" }, { name: "Pancake Mix" },
+    ],
+  },
+  {
+    category: "Biscuits & Snacks", code: "SNK", unit: "piece", items: [
+      { name: "Plain Tea Biscuits" }, { name: "Chocolate Biscuits" }, { name: "Cream Biscuits" },
+      { name: "Salted Crackers" }, { name: "Digestive Biscuits" }, { name: "Wafer Biscuits" },
+      { name: "Potato Chips" }, { name: "Corn Snacks" }, { name: "Nimko Mix" },
+      { name: "Roasted Peanuts" }, { name: "Salted Peanuts" }, { name: "Popcorn" },
+      { name: "Instant Noodles" }, { name: "Vermicelli (Sheer Khurma)" }, { name: "Macaroni" },
+      { name: "Pasta" }, { name: "Soup Sachet" }, { name: "Puffed Rice Snacks" },
+    ],
+  },
+  {
+    category: "Sweets & Confectionery", code: "SWT2", unit: "piece", items: [
+      { name: "Milk Chocolate Bar" }, { name: "Chocolate Candy" }, { name: "Fruit Candy" },
+      { name: "Lollipops" }, { name: "Chewing Gum" }, { name: "Mints" },
+      { name: "Jelly Sweets" }, { name: "Toffees" }, { name: "Marshmallows" },
+      { name: "Dates" }, { name: "Raisins" }, { name: "Mixed Nuts" },
+    ],
+  },
+  {
+    category: "Beverages", code: "BEV", unit: "piece", items: [
+      { name: "Bottled Water" }, { name: "Sparkling Water" }, { name: "Cola Drink" },
+      { name: "Lemon-Lime Drink" }, { name: "Orange Drink" }, { name: "Malt Drink" },
+      { name: "Fruit Juice" }, { name: "Mango Drink" }, { name: "Energy Drink" },
+      { name: "Syrup Concentrate" }, { name: "Instant Drink Powder" }, { name: "Coconut Water" },
+    ],
+  },
+  {
+    category: "Condiments & Sauces", code: "CND", unit: "piece", items: [
+      { name: "Tomato Ketchup" }, { name: "Chili Garlic Sauce" }, { name: "Hot Sauce" },
+      { name: "Soy Sauce" }, { name: "Vinegar" }, { name: "Mayonnaise" },
+      { name: "Mustard Sauce" }, { name: "Mixed Pickle" }, { name: "Mango Pickle" },
+      { name: "Tamarind Chutney" }, { name: "Tomato Paste" },
+    ],
+  },
+  {
+    category: "Fresh Fruits", code: "FRT", unit: "kg", items: [
+      { name: "Apples" }, { name: "Bananas" }, { name: "Oranges" }, { name: "Mangoes" },
+      { name: "Guavas" }, { name: "Grapes" }, { name: "Pomegranates" }, { name: "Dates - Fresh" },
+      { name: "Lemons" }, { name: "Seasonal Melon" }, { name: "Seasonal Fruit" },
+    ],
+  },
+  {
+    category: "Fresh Vegetables", code: "VEG", unit: "kg", items: [
+      { name: "Potatoes" }, { name: "Onions" }, { name: "Tomatoes" }, { name: "Garlic" },
+      { name: "Ginger" }, { name: "Green Chilies" }, { name: "Cucumbers" }, { name: "Carrots" },
+      { name: "Cabbage" }, { name: "Cauliflower" }, { name: "Spinach" }, { name: "Fresh Coriander" },
+      { name: "Lemons - Produce" }, { name: "Seasonal Vegetables" },
+    ],
+  },
+  {
+    category: "Frozen Foods", code: "FRZ", unit: "piece", items: [
+      { name: "Frozen Paratha" }, { name: "Frozen Samosa" }, { name: "Frozen Spring Rolls" },
+      { name: "Frozen Peas" }, { name: "Frozen Mixed Vegetables" }, { name: "Frozen French Fries" },
+      { name: "Frozen Chicken Nuggets" }, { name: "Ice Cream Tub" },
+    ],
+  },
+  {
+    category: "Cleaning & Household", code: "CLN", unit: "piece", items: [
+      { name: "Laundry Detergent Powder" }, { name: "Laundry Detergent Liquid" },
+      { name: "Dishwashing Liquid" }, { name: "Dishwashing Bar" }, { name: "Floor Cleaner" },
+      { name: "Toilet Cleaner" }, { name: "Bleach" }, { name: "Surface Disinfectant" },
+      { name: "Hand Wash" }, { name: "Laundry Soap" }, { name: "Scrub Sponge" },
+      { name: "Garbage Bags" }, { name: "Tissue Box" }, { name: "Toilet Tissue Roll" },
+      { name: "Aluminium Foil" }, { name: "Cling Film" }, { name: "Matchbox" },
+      { name: "Candles" }, { name: "Mosquito Repellent" },
+    ],
+  },
+  {
+    category: "Personal Care", code: "PER", unit: "piece", items: [
+      { name: "Bath Soap" }, { name: "Shampoo" }, { name: "Conditioner" },
+      { name: "Toothpaste" }, { name: "Toothbrush" }, { name: "Hair Oil" },
+      { name: "Body Lotion" }, { name: "Face Wash" }, { name: "Deodorant" },
+      { name: "Sanitary Pads" }, { name: "Disposable Razor" }, { name: "Cotton Buds" },
+      { name: "Petroleum Jelly" }, { name: "Talcum Powder" },
+    ],
+  },
+  {
+    category: "Baby & Family", code: "BAB", unit: "piece", items: [
+      { name: "Baby Diapers" }, { name: "Baby Wipes" }, { name: "Baby Shampoo" },
+      { name: "Baby Soap" }, { name: "Baby Powder" }, { name: "Infant Formula" },
+      { name: "Feeding Bottle" }, { name: "Baby Lotion" },
+    ],
+  },
 ];
 
-const womenItems = [
-  "Women's Blouse - Silk", "Women's T-Shirt - V-Neck", "Women's Crop Top - Ribbed", "Women's Tank Top - Cotton", "Women's Cardigan - Long",
-  "Women's Sweater - Cashmere", "Women's Hoodie - Oversized", "Women's Jacket - Blazer", "Women's Coat - Trench", "Women's Denim Jacket",
-  "Women's Jeans - Skinny", "Women's Jeans - Wide Leg", "Women's Trousers - Palazzo", "Women's Shorts - High Waist", "Women's Leggings - Active",
-  "Women's Skirt - Midi", "Women's Skirt - Mini Pleated", "Women's Skirt - Maxi Floral", "Women's Dress - Wrap", "Women's Dress - Maxi",
-  "Women's Dress - Shift", "Women's Dress - Bodycon", "Women's Dress - A-Line", "Women's Jumpsuit - Wide Leg", "Women's Romper - Summer",
-  "Women's Pajama Set - Satin", "Women's Robe - Silk", "Women's Nightgown - Cotton", "Women's Lingerie Set - Lace", "Women's Sports Bra",
-  "Women's Yoga Pants", "Women's Workout Top", "Women's Swimsuit - One Piece", "Women's Bikini Set", "Women's Sarong - Beach",
-  "Women's Scarf - Pashmina", "Women's Belt - Leather", "Women's Gloves - Leather", "Women's Hat - Fedora", "Women's Socks - Ankle 5pk",
-  "Women's Polo Shirt", "Women's Turtleneck", "Women's Puffer Jacket", "Women's Wool Coat", "Women's Rain Jacket",
-  "Women's Linen Pants", "Women's Culottes", "Women's Formal Dress", "Women's Silk Camisole", "Women's Denim Skirt",
-];
-
-const menItems = [
-  "Men's T-Shirt - Crew Neck", "Men's T-Shirt - Henley", "Men's Polo Shirt - Classic", "Men's Oxford Shirt - Blue", "Men's Dress Shirt - White",
-  "Men's Flannel Shirt - Plaid", "Men's Denim Shirt", "Men's Linen Shirt - Summer", "Men's Sweater - V-Neck", "Men's Hoodie - Zip Up",
-  "Men's Jacket - Bomber", "Men's Jacket - Leather", "Men's Blazer - Slim Fit", "Men's Coat - Pea Coat", "Men's Coat - Overcoat",
-  "Men's Jeans - Slim Fit", "Men's Jeans - Straight", "Men's Chinos - Khaki", "Men's Trousers - Formal", "Men's Shorts - Cargo",
-  "Men's Shorts - Chino", "Men's Joggers - Cotton", "Men's Sweatpants - Fleece", "Men's Suit - 2 Piece Navy", "Men's Suit - 3 Piece Grey",
-  "Men's Vest - Formal", "Men's Tie - Silk", "Men's Bow Tie - Classic", "Men's Belt - Genuine Leather", "Men's Suspenders",
-  "Men's Socks - Dress 5pk", "Men's Socks - Athletic 6pk", "Men's Boxers - Cotton 3pk", "Men's Briefs - 5pk", "Men's Undershirt - 3pk",
-  "Men's Pajama Set - Cotton", "Men's Robe - Terry", "Men's Swim Trunks", "Men's Board Shorts", "Men's Rashguard",
-  "Men's Puffer Jacket", "Men's Windbreaker", "Men's Denim Jacket", "Men's Track Jacket", "Men's Wool Scarf",
-  "Men's Gloves - Leather", "Men's Beanie - Wool", "Men's Cap - Baseball", "Men's Kurta - Cotton", "Men's Thobe - Traditional",
-];
-
-export const seedGarmentProducts = () => {
+/** Add the common Pakistani karyana starter catalog without overwriting store data. */
+export const seedKaryanaProducts = (): number => {
   const existing = productStorage.getAll();
-  const existingNames = new Set(existing.map(p => p.name));
+  const existingNames = new Set(existing.map((product) => product.name.trim().toLowerCase()));
+  const existingSkus = new Set(existing.map((product) => product.sku.trim().toLowerCase()));
   let added = 0;
 
-  const createProducts = (items: string[], subcategory: string, priceRange: [number, number], costRatio: number) => {
-    items.forEach((name, i) => {
-      if (existingNames.has(name)) return;
-      const price = +(priceRange[0] + Math.random() * (priceRange[1] - priceRange[0])).toFixed(2);
-      const cost = +(price * costRatio).toFixed(2);
-      const stock = Math.floor(10 + Math.random() * 90);
-      const sku = `GAR-${subcategory.slice(0, 3).toUpperCase()}-${String(i + 1).padStart(3, "0")}`;
+  for (const group of karyanaGroups) {
+    group.items.forEach((item, index) => {
+      const sku = `KRY-${group.code}-${String(index + 1).padStart(3, "0")}`;
+      if (existingNames.has(item.name.toLowerCase()) || existingSkus.has(sku.toLowerCase())) return;
 
       productStorage.add({
-        name,
-        description: `${subcategory} garment - ${name}`,
-        category: `Garments - ${subcategory}`,
-        price,
-        cost,
+        name: item.name,
+        description: "Starter catalog item. Enter your shop's price and opening quantity before enabling it for sale.",
+        category: group.category,
+        price: 0,
+        cost: 0,
         sku,
-        barcode: `${Date.now()}${Math.floor(Math.random() * 1000)}`,
-        stock,
-        minStock: 5,
-        unit: "piece" as const,
-        isActive: true,
-        tags: ["garments", subcategory.toLowerCase()],
+        stock: 0,
+        minStock: 0,
+        unit: item.unit ?? group.unit,
+        isActive: false,
+        tags: ["karyana", group.code.toLowerCase()],
       });
+
+      existingNames.add(item.name.toLowerCase());
+      existingSkus.add(sku.toLowerCase());
       added++;
     });
-  };
-
-  createProducts(babyItems, "Baby", [5, 35], 0.45);
-  createProducts(womenItems, "Women", [15, 120], 0.4);
-  createProducts(menItems, "Men", [12, 150], 0.4);
+  }
 
   return added;
 };
