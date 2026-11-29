@@ -2,15 +2,18 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";  
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Search, Download, Package, Upload, DatabaseBackup } from "lucide-react";
+import { Plus, Search, Download, Upload, DatabaseBackup, ShoppingBasket } from "lucide-react";
 import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { ProductsTable } from "@/components/products/ProductsTable";
 import { AddProductForm } from "@/components/products/AddProductForm";
 import { QuickBarcodeLookup } from "@/components/products/QuickBarcodeLookup";
 import { BulkImportProducts } from "@/components/products/BulkImportProducts";
+import { BulkProductUpdates } from "@/components/products/BulkProductUpdates";
 import { exportProducts, exportInventoryReport, exportProductsBackup } from "@/lib/export";
-import { seedGarmentProducts } from "@/lib/seedProducts";
+import { seedKaryanaProducts } from "@/lib/seedProducts";
+import { syncManager } from "@/lib/syncManager";
+import { logAuditEvent } from "@/lib/auditLog";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Products() {
@@ -19,6 +22,7 @@ export default function Products() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [isUpdateOpen, setIsUpdateOpen] = useState(false);
   const { toast } = useToast();
 
   const loadData = () => {
@@ -89,7 +93,7 @@ export default function Products() {
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Products</h1>
-          <p className="text-muted-foreground">Manage your product inventory</p>
+            <p className="text-muted-foreground">Manage grocery items, prices, and on-hand quantities</p>
         </div>
         <div className="flex flex-wrap gap-2 w-full lg:w-auto">
           <Button 
@@ -116,7 +120,15 @@ export default function Products() {
             className="gap-2 bg-background/50 backdrop-blur-sm"
           >
             <Upload className="h-4 w-4" />
-            Import CSV
+            Import items CSV
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setIsUpdateOpen(true)}
+            className="gap-2 bg-background/50 backdrop-blur-sm"
+          >
+            <Upload className="h-4 w-4" />
+            Update prices / qty
           </Button>
           <Button
             variant="outline"
@@ -130,17 +142,23 @@ export default function Products() {
           <Button
             variant="outline"
             onClick={() => {
-              const count = seedGarmentProducts();
+              const count = seedKaryanaProducts();
               loadData();
+              if (count > 0) {
+                syncManager.syncProducts();
+                void logAuditEvent("product_created", { source: "karyana_starter_catalog", products_added: count });
+              }
               toast({
-                title: "Products Seeded",
-                description: `Added ${count} garment products (Baby, Women, Men)`,
+                title: count > 0 ? "Karyana catalog added" : "Catalog already added",
+                description: count > 0
+                  ? `Added ${count} grocery items. Set your prices and opening quantities before enabling them for sale.`
+                  : "All starter items already exist in your inventory.",
               });
             }}
             className="gap-2 bg-background/50 backdrop-blur-sm"
           >
-            <Package className="h-4 w-4" />
-            Seed Garments
+            <ShoppingBasket className="h-4 w-4" />
+            Add Karyana catalog
           </Button>
           <Button onClick={() => setIsFormOpen(true)} className="bg-gradient-primary hover:opacity-90 hover-scale shadow-info">
             <Plus className="mr-2 h-4 w-4" />
@@ -184,6 +202,13 @@ export default function Products() {
         open={isImportOpen}
         onOpenChange={setIsImportOpen}
         onImported={loadData}
+      />
+
+      <BulkProductUpdates
+        open={isUpdateOpen}
+        onOpenChange={setIsUpdateOpen}
+        products={products}
+        onUpdated={loadData}
       />
     </div>
   );

@@ -66,8 +66,10 @@ export function parseProductCsvUpdateRows(rows: Record<string, unknown>[]): Prod
       const value = rowValue(row, aliases);
       if (!value) continue;
       const parsed = Number(value);
-      if (!Number.isFinite(parsed) || parsed < 0 || (wholeNumber && !Number.isInteger(parsed))) {
-        errors.push(`${field} must be a non-negative ${wholeNumber ? "whole number" : "number"}`);
+      if (!Number.isFinite(parsed) || parsed < 0 || (field === "price" && parsed <= 0) || (wholeNumber && !Number.isInteger(parsed))) {
+        errors.push(field === "price" && parsed <= 0
+          ? "price must be greater than zero"
+          : `${field} must be a non-negative ${wholeNumber ? "whole number" : "number"}`);
       } else {
         updates[field] = parsed;
       }
