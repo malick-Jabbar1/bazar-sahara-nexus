@@ -21,3 +21,4 @@
 - [ ] Add opt-in Pakistani karyana starter catalog without guessed prices or quantities
 - [ ] Add quick price/quantity editing and safe partial CSV updates with regression tests
 - [ ] Convert clinic-specific screens and business defaults to a karyana-store POS while preserving general inventory, sales, and admin capabilities
+- [ ] Replace remaining clinic-specific checkout labels with grocery-store customer terminology

@@ -67,26 +67,15 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
   };
 
   const downloadTemplate = () => {
-    const csv = Papa.unparse([
-      {
-        name: "Sample T-Shirt",
-        category: "Garments",
-        sku: "GAR-MEN-001",
-        price: 25.99,
-        cost: 12.50,
-        stock: 100,
-        minStock: 10,
-        unit: "piece",
-        description: "Cotton t-shirt",
-        barcode: "1234567890",
-        isActive: true,
-      },
-    ]);
+    const csv = Papa.unparse({
+      fields: ["name", "category", "sku", "price", "cost", "stock", "minStock", "unit", "description", "barcode", "isActive"],
+      data: [],
+    });
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "products_template.csv";
+    link.download = "karyana_products_template.csv";
     link.click();
     URL.revokeObjectURL(url);
   };

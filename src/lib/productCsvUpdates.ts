@@ -19,7 +19,7 @@ export interface PlannedProductCsvUpdate extends ProductCsvUpdateRow {
 
 const validUnits = new Set<Product["unit"]>(["piece", "kg", "liter", "meter", "box", "service"]);
 
-const normalizeHeader = (header: string) => header.toLowerCase().replace(/[\s_-]/g, "");
+const normalizeHeader = (header: string) => header.replace(/^\uFEFF/, "").toLowerCase().replace(/[\s_-]/g, "");
 
 function rowValue(row: Record<string, unknown>, names: string[]): string {
   for (const [header, value] of Object.entries(row)) {
@@ -43,7 +43,7 @@ export function parseProductCsvUpdateRows(rows: Record<string, unknown>[]): Prod
     if (normalizedSku && seenSkus.has(normalizedSku)) errors.push("SKU appears more than once in this file");
     if (normalizedSku) seenSkus.add(normalizedSku);
 
-    const textFields: Array<[keyof EditableProductField, string[]]> = [
+    const textFields: Array<["name" | "description" | "category" | "barcode", string[]]> = [
       ["name", ["name", "productname", "item"]],
       ["description", ["description", "details"]],
       ["category", ["category", "department"]],
@@ -52,7 +52,11 @@ export function parseProductCsvUpdateRows(rows: Record<string, unknown>[]): Prod
 
     for (const [field, aliases] of textFields) {
       const value = rowValue(row, aliases);
-      if (value) updates[field] = value;
+      if (!value) continue;
+      if (field === "name") updates.name = value;
+      if (field === "description") updates.description = value;
+      if (field === "category") updates.category = value;
+      if (field === "barcode") updates.barcode = value;
     }
 
     const numericFields: Array<["price" | "cost" | "stock" | "minStock", string[], boolean]> = [
@@ -108,7 +112,7 @@ export function planProductCsvUpdates(
   rows: ProductCsvUpdateRow[],
   products: Product[],
 ): PlannedProductCsvUpdate[] {
-  const bySku = new Map(products.map((product) => [product.sku.trim().toLowerCase(), product]));
+  const bySku = new Map(products.map((product) => [String(product.sku ?? "").trim().toLowerCase(), product]));
 
   return rows.map((row) => {
     if (row.errors.length > 0) return { ...row, status: "invalid" };

@@ -180,8 +180,8 @@ const karyanaGroups: KaryanaGroup[] = [
 /** Add the common Pakistani karyana starter catalog without overwriting store data. */
 export const seedKaryanaProducts = (): number => {
   const existing = productStorage.getAll();
-  const existingNames = new Set(existing.map((product) => product.name.trim().toLowerCase()));
-  const existingSkus = new Set(existing.map((product) => product.sku.trim().toLowerCase()));
+  const existingNames = new Set(existing.map((product) => String(product.name ?? "").trim().toLowerCase()));
+  const existingSkus = new Set(existing.map((product) => String(product.sku ?? "").trim().toLowerCase()));
   let added = 0;
 
   for (const group of karyanaGroups) {

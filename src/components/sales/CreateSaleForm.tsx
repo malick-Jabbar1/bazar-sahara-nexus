@@ -463,7 +463,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
               <CardHeader className="pb-3">
                 <CardTitle className="text-lg flex items-center gap-2">
                   <User className="h-4 w-4" />
-                  Patient Information
+                  Customer Information
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -489,11 +489,11 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div>
-                    <Label>Patient Name</Label>
+                    <Label>Customer Name</Label>
                     <Input
                       value={customerInfo.customerName}
                       onChange={(e) => setCustomerInfo(prev => ({ ...prev, customerName: e.target.value }))}
-                      placeholder="Enter patient name"
+                      placeholder="Enter customer name"
                     />
                   </div>
                   <div>

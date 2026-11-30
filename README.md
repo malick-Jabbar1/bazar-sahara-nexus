@@ -1,4 +1,4 @@
-# 🏪 Bazar Sahara POS System
+# Bazar Sahara Karyana POS
 
 A modern, responsive Point of Sale (POS) system built with React, TypeScript, and real-time WebSocket integration for managing suppliers, sales, and business analytics.
 

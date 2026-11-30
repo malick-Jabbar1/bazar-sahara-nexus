@@ -122,7 +122,7 @@ export default function Auth() {
           </div>
           <div>
             <CardTitle className="text-2xl font-bold">Bazar Sahara</CardTitle>
-            <CardDescription>Professional POS System</CardDescription>
+            <CardDescription>Karyana Store POS</CardDescription>
           </div>
         </CardHeader>
         <CardContent>

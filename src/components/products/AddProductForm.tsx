@@ -48,26 +48,37 @@ interface AddProductFormProps {
   onProductSaved: () => void;
 }
 
-const UNITS = [
+const KARYANA_UNITS: Array<{ value: Product["unit"]; label: string }> = [
   { value: 'piece', label: 'Piece' },
   { value: 'kg', label: 'Kilogram' },
   { value: 'liter', label: 'Liter' },
-  { value: 'meter', label: 'Meter' },
   { value: 'box', label: 'Box' },
-  { value: 'service', label: 'Service' },
 ];
 
 const CATEGORIES = [
   'Flour & Grains', 'Rice', 'Pulses & Beans', 'Cooking Oil & Ghee', 'Salt, Sugar & Sweeteners',
   'Spices & Masala', 'Tea & Coffee', 'Dairy & Eggs', 'Bakery & Breakfast', 'Biscuits & Snacks',
   'Sweets & Confectionery', 'Beverages', 'Condiments & Sauces', 'Fresh Fruits', 'Fresh Vegetables',
-  'Frozen Foods', 'Cleaning & Household', 'Personal Care', 'Baby & Family', 'Food & Beverage',
-  'Home & Garden', 'Electronics', 'Clothing', 'Books', 'Sports', 'Automotive', 'Office Supplies',
-  'Stationery', 'Services', 'Other'
+  'Frozen Foods', 'Cleaning & Household', 'Personal Care', 'Baby & Family', 'Other'
 ];
+
+const LEGACY_UNIT_LABELS: Record<Product["unit"], string> = {
+  piece: 'Piece',
+  kg: 'Kilogram',
+  liter: 'Liter',
+  meter: 'Meter',
+  box: 'Box',
+  service: 'Service',
+};
 
 export function AddProductForm({ open, onOpenChange, product, onProductSaved }: AddProductFormProps) {
   const { toast } = useToast();
+  const categoryOptions = product && !CATEGORIES.includes(product.category)
+    ? [product.category, ...CATEGORIES]
+    : CATEGORIES;
+  const unitOptions = product && !KARYANA_UNITS.some((unit) => unit.value === product.unit)
+    ? [{ value: product.unit, label: LEGACY_UNIT_LABELS[product.unit] }, ...KARYANA_UNITS]
+    : KARYANA_UNITS;
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [tags, setTags] = useState<string[]>(product?.tags || []);
   const [newTag, setNewTag] = useState('');
@@ -252,7 +263,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
                       <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
-                      {CATEGORIES.map((category) => (
+                      {categoryOptions.map((category) => (
                         <SelectItem key={category} value={category}>
                           {category}
                         </SelectItem>
@@ -276,7 +287,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
                       <SelectValue placeholder="Select unit" />
                     </SelectTrigger>
                     <SelectContent>
-                      {UNITS.map((unit) => (
+                      {unitOptions.map((unit) => (
                         <SelectItem key={unit.value} value={unit.value}>
                           {unit.label}
                         </SelectItem>

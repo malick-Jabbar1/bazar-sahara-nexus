@@ -161,7 +161,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
               <TableHead>Category</TableHead>
               <TableHead>SKU</TableHead>
               <TableHead>Price</TableHead>
-              <TableHead>Stock</TableHead>
+              <TableHead>On hand</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Supplier</TableHead>
               <TableHead className="w-[70px]">Actions</TableHead>
