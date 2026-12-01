@@ -17,8 +17,29 @@
 - [x] Harden CI result upload and provisioning responses, with regression tests
 - [ ] Enable QA-team report delivery (blocked: sender domain required; default sender is limited to the email service account owner)
 - [ ] Publish (waiting on user to click Publish)
-- [ ] Deliver evidence-based professional-readiness gap review
-- [ ] Add opt-in Pakistani karyana starter catalog without guessed prices or quantities
-- [ ] Add quick price/quantity editing and safe partial CSV updates with regression tests
-- [ ] Convert clinic-specific screens and business defaults to a karyana-store POS while preserving general inventory, sales, and admin capabilities
-- [ ] Replace remaining clinic-specific checkout labels with grocery-store customer terminology
+- [x] Deliver evidence-based professional-readiness gap review
+- [x] Add opt-in Pakistani karyana starter catalog without guessed prices or quantities
+- [x] Add quick price/quantity editing and safe partial CSV updates with regression tests
+- [x] Convert clinic-specific screens and business defaults to a karyana-store POS while preserving general inventory, sales, and admin capabilities
+- [x] Replace remaining clinic-specific checkout labels with grocery-store customer terminology
+
+## Readiness gaps (prioritized, not implemented)
+
+### P0 — resolve before real multi-device store use
+- [ ] Move sales, products, customers, and inventory to a durable store-scoped system of record; local browser storage currently remains the main business-data store (`src/lib/storage.ts`, `src/lib/realtimeSync.ts`).
+- [ ] Make checkout and returns atomic and server-validated; stock is not rechecked at checkout, related records are written separately, credit orders are marked paid, and return limits/refund allocations can be inaccurate (`src/components/sales/CreateSaleForm.tsx`, `src/components/returns/CreateReturnForm.tsx`).
+- [ ] Enforce store/user isolation on every read, write, and realtime channel; shared sync and browser-local records are not a secure tenant boundary (`src/lib/realtimeSync.ts`, `src/lib/storage.ts`, `src/hooks/useAuth.ts`).
+- [ ] Support fractional stock and sale quantities for goods sold by weight or volume; current product and sale controls use whole numbers (`src/components/products/AddProductForm.tsx`, `src/components/sales/CreateSaleForm.tsx`).
+
+### P1 — required for dependable operations
+- [ ] Add durable sync acknowledgements, retry visibility, and conflict resolution that cannot leave devices divergent (`src/lib/realtimeSync.ts`, `src/lib/storage.ts`).
+- [ ] Protect the customer portal with customer verification and centrally stored customer data (`src/pages/CustomerPortal.tsx`).
+- [ ] Reconcile reports against paid tenders, discounts, taxes, and returns, and refresh them when data changes (`src/components/reports/SalesReports.tsx`).
+- [ ] Enforce role checks for settings and verify audit writes rather than treating browser-side logging as guaranteed (`src/App.tsx`, `src/lib/auditLog.ts`).
+
+### P2 — quality and release confidence
+- [ ] Add accessible names to checkout quantity controls and verify the full checkout flow with assistive technology (`src/components/sales/CreateSaleForm.tsx`).
+- [ ] Run the complete E2E suite and verify convergence artifacts in a real GitHub Actions run; still blocked on GitHub connection and the CI provisioning token.
+- [ ] Enable QA-team scheduled email delivery after a verified sender domain is configured.
+- [x] Confirm signed-in access to Products and visibility of catalog, import, and update actions without changing store records.
+- [ ] Verify a product import/edit against an isolated test store; the current shared sync model makes mutating a live store during QA unsafe.

@@ -8,7 +8,8 @@ import { InventoryAlertsWidget } from "@/components/dashboard/InventoryAlertsWid
 import { Plus, RefreshCw, Activity, TrendingUp, Package, AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { orderStorage, productStorage } from "@/lib/storage";
+import { formatCurrency } from "@/lib/currencies";
+import { orderStorage, settingsStorage } from "@/lib/storage";
 import { useState, useEffect } from "react";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { syncManager } from "@/lib/syncManager";
@@ -16,6 +17,7 @@ import { syncManager } from "@/lib/syncManager";
 function RecentOrders() {
   const [orders, setOrders] = useState(orderStorage.getAll().slice(-5).reverse());
   const navigate = useNavigate();
+  const currency = settingsStorage.get().currency;
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -42,7 +44,7 @@ function RecentOrders() {
             <p className="text-xs text-muted-foreground">{order.customerName || 'Walk-in Customer'}</p>
           </div>
           <div className="text-right">
-            <p className="text-sm font-semibold">${order.total.toFixed(2)}</p>
+            <p className="text-sm font-semibold">{formatCurrency(order.total, currency)}</p>
             <Badge variant={order.status === 'delivered' ? 'default' : order.status === 'cancelled' ? 'destructive' : 'secondary'} className="text-xs">
               {order.status}
             </Badge>
@@ -80,7 +82,7 @@ export default function Dashboard() {
         <div>
           <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
           <p className="text-muted-foreground">
-            Overview of your business operations and key metrics
+            Sales, stock, and customer activity at a glance
           </p>
         </div>
         
@@ -96,11 +98,11 @@ export default function Dashboard() {
           
           <Button 
             variant="business"
-            onClick={() => navigate('/suppliers')}
+            onClick={() => navigate('/sales')}
             className="flex items-center gap-2 shadow-glow"
           >
-            <Plus className="w-4 h-4" />
-            Add Supplier
+            <Activity className="w-4 h-4" />
+            Record Sale
           </Button>
         </div>
       </div>

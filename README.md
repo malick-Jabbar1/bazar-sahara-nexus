@@ -1,244 +1,58 @@
 # Bazar Sahara Karyana POS
 
-A modern, responsive Point of Sale (POS) system built with React, TypeScript, and real-time WebSocket integration for managing suppliers, sales, and business analytics.
+A grocery-store point-of-sale app for managing inventory, sales, customers, suppliers, and store operations.
 
-## ✨ Features
+## Current capabilities
 
-### 🎯 Core Functionality
-- **📊 Real-time Dashboard** - Live stats with WebSocket updates
-- **👥 Supplier Management** - Full CRUD operations with advanced filtering
-- **📱 Cross-platform Responsive** - Works on desktop, tablet, and mobile
-- **🔄 Live POS Updates** - Real-time sales and supplier notifications
-- **🎨 Modern UI** - Beautiful design with Tailwind CSS and Shadcn/UI
+- Product CRUD, stock adjustments, inventory alerts, purchase orders, and supplier management.
+- Sales, customers, returns, coupons, loyalty, expenses, and operational reports.
+- Quick product price and on-hand quantity edits, plus full CSV import and a SKU-matched CSV update workflow.
+- A 241-item Pakistani grocery starter catalog that is added only when requested. Starter items have no guessed prices, costs, or quantities and remain inactive until configured.
+- Audit history with CSV/PDF export and role-based access to protected areas.
+- Convergence-run QA tools with cycle history, mismatch comparisons, AI explanations, and configurable scheduled reports.
+- Responsive layouts for desktop and mobile.
 
-### 🚀 Technical Features
-- **TypeScript** - Full type safety and developer experience
-- **WebSocket Integration** - Real-time updates across multiple clients
-- **Local Storage** - Persistent data with graceful migration
-- **Form Validation** - Zod schema validation for data integrity
-- **Responsive Design** - Mobile-first responsive layouts
-- **Accessibility** - WCAG-compliant keyboard navigation
+## Product files
 
-## 🏗️ Architecture
+Product import and update files use CSV, which can be created or edited in spreadsheet software and saved as CSV. The full import creates products; the update flow matches existing items by SKU, previews changes, and only updates fields supplied in the file. Unmatched SKUs are not created by the update flow. The template contains headers only so it cannot imply store-specific prices or quantities.
 
-### Frontend Stack
-- **React 18** with TypeScript
-- **Vite** for fast development and building
-- **Tailwind CSS** with custom design system
-- **Shadcn/UI** for consistent component library
-- **React Router** for client-side routing
-- **React Hook Form** + **Zod** for form management
+## Data and operating limits
 
-### Real-time Features
-- **WebSocket Manager** - Singleton pattern for connection management
-- **POS Simulation** - Demo real-time sales and supplier updates
-- **Cross-client Sync** - Changes sync across all connected clients
+Core store records are currently persisted in the browser and synchronized between connected devices. Authentication, audit records, and convergence reporting use the Cloud backend, but core sales and inventory are not yet a durable, store-scoped server-side system of record. Do not treat the current sync model as a substitute for transactional inventory or accounting controls.
 
-### Data Management
-- **Local Storage** - Persistent supplier data
-- **Type-safe Storage** - TypeScript interfaces for all data
-- **Migration Support** - Graceful handling of data schema changes
+## Development
 
-## 🚀 Quick Start
+Requirements: Bun and a modern browser.
 
-### Prerequisites
-- Node.js 18+ and npm/yarn/bun
-- Modern web browser with WebSocket support
-
-### Installation
 ```bash
-# Clone the repository
-git clone <repository-url>
-cd bazar-sahara-pos
-
-# Install dependencies
-npm install
-
-# Start development server
-npm run dev
-
-# Build for production
-npm run build
+bun install
+bun run dev
+bun run test
+bun run build
 ```
 
-### Development
-```bash
-npm run dev          # Start development server
-npm run build        # Build for production  
-npm run preview      # Preview production build
-npm run lint         # Run ESLint
-```
+The E2E suite lives under `e2e/` and its workflow is in `.github/workflows/e2e.yml`. A connected GitHub repository and the CI provisioning token are still required to verify a real Actions run.
 
-## 📱 Usage Guide
+## Professional-readiness priorities
 
-### Dashboard
-- View real-time business metrics
-- Monitor POS activity with live updates
-- Track supplier and sales statistics
+### P0 — before real multi-device store use
 
-### Supplier Management
-- **Add Suppliers**: Click "Add Supplier" button
-- **Edit Suppliers**: Use actions menu on supplier cards/table
-- **Delete Suppliers**: Confirmation dialog for safe deletion
-- **Search & Filter**: By country, currency, payment method, active status
-- **Real-time Sync**: Changes sync across all connected clients
+1. Make sales, products, customers, and inventory durable and store-scoped on the server.
+2. Make checkout, payments, stock deductions, and returns one validated transaction; current client workflows can write related records separately, do not recheck stock at commit, and have known credit/return accounting gaps.
+3. Enforce store isolation and authorization on database reads/writes and realtime channels; browser-local storage and a shared sync channel are not security boundaries.
+4. Support fractional quantities for weighed goods; product stock and sale quantity controls currently use whole numbers, limiting items sold by a fraction of a kilogram or liter.
 
-### Responsive Design
-- **Desktop**: Full table view with advanced filtering
-- **Tablet**: Optimized layout with collapsible sidebar
-- **Mobile**: Card-based layout with touch-friendly interactions
+### P1 — dependable daily operations
 
-## 🏛️ Project Structure
+5. Add acknowledged sync, visible retries, and reliable conflict resolution so devices cannot silently diverge.
+6. Require customer verification for the public loyalty/receipt portal and serve its data centrally.
+7. Reconcile reports with payment status, split tenders, discounts, taxes, and returns, and keep them fresh as records change.
+8. Gate settings by role and ensure audit events are durably recorded and verified.
 
-```
-src/
-├── components/          # Reusable UI components
-│   ├── ui/             # Shadcn/UI base components
-│   ├── layout/         # App layout components (Sidebar, TopBar)
-│   ├── dashboard/      # Dashboard-specific components
-│   └── suppliers/      # Supplier management components
-├── pages/              # Route-level page components
-├── lib/                # Utilities and core logic
-│   ├── storage.ts      # Local storage management
-│   ├── websocket.ts    # WebSocket manager
-│   └── utils.ts        # Helper utilities
-├── types/              # TypeScript type definitions
-├── hooks/              # Custom React hooks
-└── assets/             # Static assets
-```
+### P2 — release confidence
 
-## 🎨 Design System
+9. Add accessibility coverage for checkout controls and test critical workflows with assistive technology.
+10. Run and inspect the full E2E suite in GitHub Actions; the project connection and CI token are not configured yet.
+11. Configure a verified sender domain before enabling scheduled reports for the QA team.
 
-### Color Palette
-- **Primary**: Business-focused blue gradient
-- **Secondary**: Complementary accent colors
-- **Success/Error**: Semantic color coding
-- **Muted**: Subtle backgrounds and borders
-
-### Components
-- **Buttons**: Multiple variants (primary, outline, ghost, destructive)
-- **Cards**: Consistent spacing and shadows
-- **Tables**: Responsive with mobile card fallback
-- **Forms**: Validated inputs with error states
-- **Modals**: Accessible dialogs and confirmations
-
-### Responsive Breakpoints
-- **Mobile**: < 768px (sm)
-- **Tablet**: 768px - 1024px (md)
-- **Desktop**: > 1024px (lg, xl, 2xl)
-
-## 🔌 WebSocket Integration
-
-### Connection Management
-- Auto-reconnection with exponential backoff
-- Connection status monitoring
-- Graceful error handling
-
-### Message Types
-- **SALES_UPDATE**: Real-time sales transactions
-- **SUPPLIER_UPDATE**: Supplier CRUD operations  
-- **DASHBOARD_REFRESH**: General dashboard updates
-
-### POS Simulation
-- Simulated sales activities every 20-30 seconds
-- Random supplier order updates
-- Revenue and metric changes
-
-## 🛡️ Security & Validation
-
-### Input Validation
-- **Zod schemas** for type-safe validation
-- **Client-side validation** with real-time feedback
-- **XSS prevention** with proper escaping
-- **Input sanitization** for all user data
-
-### Data Security
-- Local storage with data migration
-- Type-safe interfaces prevent data corruption
-- Graceful fallbacks for missing data
-
-## 📱 Accessibility
-
-### WCAG Compliance
-- **Keyboard Navigation**: Full keyboard accessibility
-- **Screen Reader Support**: Semantic HTML and ARIA labels
-- **Color Contrast**: WCAG AA compliant color ratios
-- **Focus Management**: Visible focus indicators
-
-### Responsive Features
-- **Touch-friendly**: Mobile-optimized tap targets
-- **Readable Text**: Responsive typography scaling
-- **Flexible Layouts**: Content reflows on all screen sizes
-
-## 🧪 Testing & QA
-
-### Quality Checklist
-- ✅ Cross-browser compatibility (Chrome, Firefox, Safari, Edge)
-- ✅ Mobile responsiveness (iOS Safari, Chrome Mobile)
-- ✅ WebSocket connection handling
-- ✅ Form validation and error states
-- ✅ Data persistence and migration
-- ✅ Real-time update synchronization
-- ✅ Accessibility compliance
-- ✅ Performance optimization
-
-### Manual Testing
-1. **Supplier CRUD**: Create, read, update, delete operations
-2. **Real-time Updates**: Multi-tab WebSocket sync testing
-3. **Responsive Design**: Test on various device sizes
-4. **Form Validation**: Invalid data handling
-5. **Navigation**: Keyboard and mouse accessibility
-
-## 🚀 Deployment
-
-### Build Process
-```bash
-npm run build        # Creates optimized production build
-npm run preview      # Preview production build locally
-```
-
-### Production Considerations
-- **WebSocket URL**: Update WebSocket endpoint for production
-- **Environment Variables**: Configure for production environment
-- **CDN**: Serve static assets from CDN for better performance
-- **Monitoring**: Add error tracking and analytics
-
-## 🔮 Future Enhancements
-
-### Planned Features
-- **Product Management**: Complete inventory system
-- **Sales Reporting**: Advanced analytics and charts  
-- **User Authentication**: Multi-user support with roles
-- **Export Features**: CSV/PDF export for reports
-- **Print Support**: Receipt and report printing
-- **Offline Support**: PWA with offline capabilities
-
-### Technical Improvements
-- **Unit Testing**: Jest and React Testing Library
-- **E2E Testing**: Playwright or Cypress
-- **State Management**: Redux Toolkit or Zustand
-- **Database Integration**: Supabase or Firebase
-- **Real WebSocket Server**: Production WebSocket implementation
-
-## 📄 License
-
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/amazing-feature`
-3. Commit changes: `git commit -m 'Add amazing feature'`
-4. Push to branch: `git push origin feature/amazing-feature`
-5. Open a Pull Request
-
-## 📞 Support
-
-For questions and support:
-- 📧 Email: support@bazarsahara.com
-- 💬 Discord: [Join our community]
-- 📚 Documentation: [Full docs](docs/)
-
----
-
-Built with ❤️ using React, TypeScript, and modern web technologies.
+The detailed task list and evidence references are maintained in [`roadmap.md`](roadmap.md).
