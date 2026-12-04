@@ -23,6 +23,7 @@ export type Database = {
           performed_by: string
           target_user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -51,6 +52,7 @@ export type Database = {
           id: string
           run_id: string
         }
+        ComputedFields: never
         Insert: {
           actual?: number | null
           cycle: number
@@ -88,6 +90,7 @@ export type Database = {
           model: string
           run_id: string
         }
+        ComputedFields: never
         Insert: {
           content: string
           created_at?: string
@@ -130,6 +133,7 @@ export type Database = {
           updated_at: string
           weekday: number
         }
+        ComputedFields: never
         Insert: {
           app_url?: string | null
           enabled?: boolean
@@ -176,6 +180,7 @@ export type Database = {
           summary_html_url: string | null
           total_cycles: number
         }
+        ComputedFields: never
         Insert: {
           branch?: string | null
           ci_run_url?: string | null
@@ -216,6 +221,7 @@ export type Database = {
           transfer_id: string
           transfer_number: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -251,6 +257,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -279,6 +286,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
