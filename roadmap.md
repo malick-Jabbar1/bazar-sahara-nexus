@@ -1,5 +1,12 @@
 # Roadmap
 
+## MJ Traders upgrade
+- [ ] Update app, sign-in, dashboard, and receipt branding to MJ Traders / Powered by Pioneer Digital Solutions
+- [ ] Add voice billing with English, Urdu/Roman Urdu recognition, inventory matching, cart commands, and verified totals
+- [ ] Add grocery units and validated conversions for sale quantities and pricing
+- [ ] Make the app phone-first with bottom navigation, compact headers, full-screen checkout, and touch-friendly controls
+- [ ] Add secure username/email authentication and account settings (waiting for staff profile preference and admin account details)
+
 - [x] Remove duplicate sidebar on Employees and Inventory Alerts
 - [x] Convergence runs storage + Convergence Runs page with date/status filters
 - [x] AI explanation of a run's divergences
