@@ -2,3 +2,6 @@
 - Convergence runs live in convergence_runs/cycles/explanations, readable by admins only and written only by functions using the service role; why: test data must not be editable from the browser.
 - CI convergence uploads use the latest attempt's measured row counts and require a confirmed test outcome before synthesizing passing cycles; why: missing artifacts and successful retries must not produce misleading history.
 - Product CSV updates use one pure parser/planner for validation and SKU matching; why: the preview and saved changes must follow identical rules.
+- Voice billing and unit conversions use pure, tested parsers; why: spoken quantities, package rates, stock deductions, and totals must share one deterministic calculation path.
+- Phone navigation derives available destinations from the existing role-access menu; why: mobile shortcuts must not create a second permissions system.
+- Username sign-in resolves a profile to an auth session only inside an Edge Function; why: staff email addresses and account credentials must never be exposed to anonymous browser queries.
