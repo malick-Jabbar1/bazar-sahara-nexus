@@ -5,7 +5,7 @@
 - [ ] Add voice billing with English, Urdu/Roman Urdu recognition, inventory matching, cart commands, and verified totals
 - [ ] Add grocery units and validated conversions for sale quantities and pricing
 - [ ] Make the app phone-first with bottom navigation, compact headers, full-screen checkout, and touch-friendly controls
-- [ ] Add secure username/email authentication and account settings (waiting for staff profile preference and admin account details)
+- [ ] Add secure username/email authentication and account settings (email supplied; initial password setup may still require the account owner)
 
 - [x] Remove duplicate sidebar on Employees and Inventory Alerts
 - [x] Convergence runs storage + Convergence Runs page with date/status filters
