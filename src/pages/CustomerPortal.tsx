@@ -110,8 +110,8 @@ export default function CustomerPortal() {
               <Award className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h1 className="font-bold text-white">{settings.businessName || 'Bazar Sahara'}</h1>
-              <p className="text-xs text-muted-foreground">Loyalty Portal</p>
+              <h1 className="font-bold text-white">{settings.businessName || 'MJ Traders'}</h1>
+              <p className="text-xs text-muted-foreground">Powered by Pioneer Digital Solutions</p>
             </div>
           </div>
         </div>

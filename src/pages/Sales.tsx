@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { CreateSaleForm } from "@/components/sales/CreateSaleForm";
 import { SalesHistory } from "@/components/sales/SalesHistory";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,29 @@ import { ShoppingCart, Plus } from "lucide-react";
 export default function Sales() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const startVoice = searchParams.get("voice") === "1";
+
+  useEffect(() => {
+    if (searchParams.get("new") === "1") setIsDialogOpen(true);
+  }, [searchParams]);
+
+  useEffect(() => {
+    if (location.hash === "#history") {
+      requestAnimationFrame(() => document.getElementById("sales-history")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
+  }, [location.hash]);
+
+  const handleSaleDialogChange = (open: boolean) => {
+    setIsDialogOpen(open);
+    if (!open && searchParams.has("new")) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("new");
+      next.delete("voice");
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   const handleSaleCreated = () => {
     setRefreshKey(prev => prev + 1);
@@ -15,7 +39,7 @@ export default function Sales() {
 
   return (
     <div className="space-y-6 bg-gradient-sales p-6 rounded-xl backdrop-blur-sm">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold">Sales</h1>
           <p className="text-muted-foreground">Track and manage your sales transactions</p>
@@ -26,7 +50,7 @@ export default function Sales() {
         </Button>
       </div>
 
-      <Card className="animate-fade-in bg-card/80 backdrop-blur-sm border-border/50 shadow-success">
+      <Card className="hidden animate-fade-in bg-card/80 backdrop-blur-sm border-border/50 shadow-success sm:block">
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <ShoppingCart className="h-5 w-5" />
@@ -44,12 +68,15 @@ export default function Sales() {
         </CardContent>
       </Card>
 
-      <SalesHistory key={refreshKey} />
+      <div id="sales-history" className="scroll-mt-20">
+        <SalesHistory key={refreshKey} />
+      </div>
 
       <CreateSaleForm 
         open={isDialogOpen}
-        onOpenChange={setIsDialogOpen}
+        onOpenChange={handleSaleDialogChange}
         onSaleCreated={handleSaleCreated}
+        startVoice={startVoice}
       />
     </div>
   );

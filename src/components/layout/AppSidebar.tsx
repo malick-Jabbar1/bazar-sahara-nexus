@@ -83,8 +83,8 @@ export function AppSidebar() {
             </div>
             {!isCollapsed && (
               <div>
-                <h2 className="font-bold text-lg text-white drop-shadow-md">Bazar Sahara</h2>
-                <p className="text-xs text-white/80 font-medium">Karyana POS</p>
+                <h2 className="font-bold text-lg text-white drop-shadow-md">MJ Traders</h2>
+                <p className="text-xs text-white/80 font-medium">Powered by Pioneer Digital Solutions</p>
               </div>
             )}
           </div>

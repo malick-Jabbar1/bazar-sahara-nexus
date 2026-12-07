@@ -32,9 +32,9 @@ const productSchema = z.object({
   cost: z.number().min(0, "Cost must be 0 or greater"),
   sku: z.string().min(1, "SKU is required").max(50),
   barcode: z.string().optional(),
-  stock: z.number().int().min(0, "Stock must be 0 or greater"),
-  minStock: z.number().int().min(0, "Minimum stock must be 0 or greater"),
-  unit: z.enum(['piece', 'kg', 'liter', 'meter', 'box', 'service']),
+  stock: z.number().min(0, "Stock must be 0 or greater"),
+  minStock: z.number().min(0, "Minimum stock must be 0 or greater"),
+  unit: z.enum(['piece', 'dozen', 'packet', 'box', 'carton', 'kg', 'gram', 'liter', 'meter', 'service']),
   supplierId: z.string().optional(),
   isActive: z.boolean(),
 });
@@ -50,9 +50,13 @@ interface AddProductFormProps {
 
 const KARYANA_UNITS: Array<{ value: Product["unit"]; label: string }> = [
   { value: 'piece', label: 'Piece' },
-  { value: 'kg', label: 'Kilogram' },
-  { value: 'liter', label: 'Liter' },
+  { value: 'dozen', label: 'Dozen' },
+  { value: 'packet', label: 'Packet' },
   { value: 'box', label: 'Box' },
+  { value: 'carton', label: 'Carton' },
+  { value: 'kg', label: 'Kilogram' },
+  { value: 'gram', label: 'Gram' },
+  { value: 'liter', label: 'Liter' },
 ];
 
 const CATEGORIES = [
@@ -64,10 +68,14 @@ const CATEGORIES = [
 
 const LEGACY_UNIT_LABELS: Record<Product["unit"], string> = {
   piece: 'Piece',
+  dozen: 'Dozen',
+  packet: 'Packet',
   kg: 'Kilogram',
+  gram: 'Gram',
   liter: 'Liter',
   meter: 'Meter',
   box: 'Box',
+  carton: 'Carton',
   service: 'Service',
 };
 
@@ -351,7 +359,8 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
                     {...field}
                     type="number"
                     min="0"
-                    onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                    step="0.001"
+                    onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                     placeholder="0"
                     className={errors.stock ? "border-destructive" : ""}
                   />
@@ -371,7 +380,8 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
                     {...field}
                     type="number"
                     min="0"
-                    onChange={(e) => field.onChange(parseInt(e.target.value) || 0)}
+                    step="0.001"
+                    onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)}
                     placeholder="5"
                     className={errors.minStock ? "border-destructive" : ""}
                   />

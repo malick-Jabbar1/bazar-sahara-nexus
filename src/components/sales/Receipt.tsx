@@ -22,7 +22,8 @@ export const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(({ order }, ref)
     <div ref={ref} className="receipt-print bg-white text-foreground p-8 max-w-[80mm] mx-auto font-mono text-sm">
       {/* Header */}
       <div className="text-center mb-6">
-        <h1 className="text-xl font-bold mb-2">{settings.businessName}</h1>
+        <h1 className="text-xl font-bold mb-1">{settings.businessName || "MJ Traders"}</h1>
+        <p className="text-xs text-muted-foreground">Powered by Pioneer Digital Solutions</p>
         {settings.businessAddress && (
           <p className="text-xs text-muted-foreground">{settings.businessAddress}</p>
         )}
@@ -137,7 +138,7 @@ export const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(({ order }, ref)
 
       {/* Footer */}
       <div className="text-center text-xs text-muted-foreground">
-        {settings.receiptFooter || 'Thank you for visiting us get well soon!'}
+        {settings.receiptFooter || 'Thank you for shopping at MJ Traders!'}
       </div>
     </div>
   );

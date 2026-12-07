@@ -11,6 +11,7 @@ import { AppSettings } from "@/types";
 import { Settings, Save } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { DEFAULT_UNIT_CONVERSIONS, type UnitConversionSettings } from "@/lib/unitConversions";
 
 export function SettingsForm() {
   const { toast } = useToast();
@@ -19,7 +20,7 @@ export function SettingsForm() {
     dateFormat: "dd/MM/yyyy",
     theme: "system",
     taxRate: 18,
-    businessName: "Bazar Sahara",
+    businessName: "MJ Traders",
     lowStockThreshold: 10,
   });
   const [isSaving, setIsSaving] = useState(false);
@@ -53,6 +54,17 @@ export function SettingsForm() {
 
   const handleChange = (field: keyof AppSettings, value: any) => {
     setSettings((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleUnitConversionChange = (field: keyof UnitConversionSettings, rawValue: string, optional = false) => {
+    const parsed = rawValue.trim() ? Number(rawValue) : undefined;
+    const value = parsed !== undefined && Number.isFinite(parsed) && parsed > 0
+      ? parsed
+      : optional ? undefined : DEFAULT_UNIT_CONVERSIONS[field as "dozenToPiece" | "gramsPerKg"];
+    setSettings((prev) => ({
+      ...prev,
+      unitConversions: { ...DEFAULT_UNIT_CONVERSIONS, ...prev.unitConversions, [field]: value },
+    }));
   };
 
   return (
@@ -165,6 +177,37 @@ export function SettingsForm() {
 
             <Separator />
 
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-medium">Unit conversions</h3>
+                <p className="text-sm text-muted-foreground">Unconfigured package sizes are never converted automatically.</p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="space-y-2">
+                  <Label htmlFor="dozenToPiece">Pieces in a dozen</Label>
+                  <Input id="dozenToPiece" type="number" min="0.001" step="0.001" value={settings.unitConversions?.dozenToPiece ?? 12} onChange={(e) => handleUnitConversionChange("dozenToPiece", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="gramsPerKg">Grams in 1 kilogram</Label>
+                  <Input id="gramsPerKg" type="number" min="0.001" step="0.001" value={settings.unitConversions?.gramsPerKg ?? 1000} onChange={(e) => handleUnitConversionChange("gramsPerKg", e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="piecesPerPacket">Pieces in a packet</Label>
+                  <Input id="piecesPerPacket" type="number" min="0.001" step="0.001" placeholder="Not set" value={settings.unitConversions?.piecesPerPacket ?? ""} onChange={(e) => handleUnitConversionChange("piecesPerPacket", e.target.value, true)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="piecesPerBox">Pieces in a box</Label>
+                  <Input id="piecesPerBox" type="number" min="0.001" step="0.001" placeholder="Not set" value={settings.unitConversions?.piecesPerBox ?? ""} onChange={(e) => handleUnitConversionChange("piecesPerBox", e.target.value, true)} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="piecesPerCarton">Pieces in a carton</Label>
+                  <Input id="piecesPerCarton" type="number" min="0.001" step="0.001" placeholder="Not set" value={settings.unitConversions?.piecesPerCarton ?? ""} onChange={(e) => handleUnitConversionChange("piecesPerCarton", e.target.value, true)} />
+                </div>
+              </div>
+            </div>
+
+            <Separator />
+
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="taxRate">Tax Rate (%)</Label>
@@ -229,7 +272,7 @@ export function SettingsForm() {
                 id="receiptFooter"
                 value={settings.receiptFooter || ""}
                 onChange={(e) => handleChange("receiptFooter", e.target.value)}
-                placeholder="Add a custom message for receipts (e.g., Thank you for your business!)"
+                placeholder="Thank you for shopping at MJ Traders!"
                 rows={3}
               />
               <p className="text-xs text-muted-foreground">

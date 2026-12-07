@@ -178,6 +178,24 @@ All colors MUST be HSL.
   }
 }
 
+@media (max-width: 767px) {
+  input,
+  textarea,
+  select,
+  [role="combobox"] {
+    font-size: 16px;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  .app-main-content > .container > .rounded-xl.p-6 {
+    padding: 0.75rem;
+  }
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;

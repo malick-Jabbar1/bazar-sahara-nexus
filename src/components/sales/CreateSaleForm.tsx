@@ -26,14 +26,16 @@ import { SplitPaymentDialog } from "./SplitPaymentDialog";
 import { BarcodeScanner } from "@/components/barcode/BarcodeScanner";
 import { syncManager } from "@/lib/syncManager";
 import { logAuditEvent } from "@/lib/auditLog";
+import { VoiceBillingPanel } from "./VoiceBillingPanel";
 
 interface CreateSaleFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaleCreated: () => void;
+  startVoice?: boolean;
 }
 
-export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSaleFormProps) {
+export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice = false }: CreateSaleFormProps) {
   const { toast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -86,38 +88,47 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
     }
   }, [open]);
 
-  const addProduct = (product: Product) => {
+  const addProductWithDetails = (product: Product, quantity: number, price: number): boolean => {
+    if (quantity <= 0 || price <= 0) return false;
     const existingItem = selectedProducts.find(item => item.productId === product.id);
-    
+    const nextQuantity = (existingItem?.quantity ?? 0) + quantity;
+    if (nextQuantity > product.stock) {
+      toast({
+        title: "Insufficient Stock",
+        description: `Only ${product.stock} ${product.unit} available`,
+        variant: "destructive",
+      });
+      return false;
+    }
+
     if (existingItem) {
-      if (existingItem.quantity < product.stock) {
-        updateQuantity(product.id, existingItem.quantity + 1);
-      } else {
-        toast({
-          title: "Insufficient Stock",
-          description: `Only ${product.stock} ${product.unit} available`,
-          variant: "destructive",
-        });
-      }
+      setSelectedProducts(prev => prev.map(item => item.productId === product.id
+        ? { ...item, quantity: nextQuantity, price, total: nextQuantity * price }
+        : item));
     } else {
       const newItem: OrderItem = {
         productId: product.id,
         productName: product.name,
-        quantity: 1,
-        price: product.price,
-        total: product.price,
+        quantity,
+        price,
+        total: quantity * price,
       };
       setSelectedProducts([...selectedProducts, newItem]);
     }
+    return true;
   };
 
-  const updateQuantity = (productId: string, newQuantity: number) => {
+  const addProduct = (product: Product) => {
+    addProductWithDetails(product, 1, product.price);
+  };
+
+  const updateQuantity = (productId: string, newQuantity: number): boolean => {
     const product = products.find(p => p.id === productId);
-    if (!product) return;
+    if (!product) return false;
 
     if (newQuantity <= 0) {
       removeProduct(productId);
-      return;
+      return true;
     }
 
     if (newQuantity > product.stock) {
@@ -126,7 +137,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
         description: `Only ${product.stock} ${product.unit} available`,
         variant: "destructive",
       });
-      return;
+      return false;
     }
 
     setSelectedProducts(prev =>
@@ -136,10 +147,21 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
           : item
       )
     );
+    return true;
   };
 
-  const removeProduct = (productId: string) => {
+  const removeProduct = (productId: string): boolean => {
+    const exists = selectedProducts.some(item => item.productId === productId);
     setSelectedProducts(prev => prev.filter(item => item.productId !== productId));
+    return exists;
+  };
+
+  const updateLinePrice = (productId: string, price: number): boolean => {
+    if (!selectedProducts.some(item => item.productId === productId) || !Number.isFinite(price) || price <= 0) return false;
+    setSelectedProducts(prev => prev.map(item => item.productId === productId
+      ? { ...item, price, total: item.quantity * price }
+      : item));
+    return true;
   };
 
   const onCustomerSelect = (customerId: string) => {
@@ -406,7 +428,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto animate-scale-in">
+      <DialogContent className="h-[100dvh] w-screen max-w-none max-h-[100dvh] overflow-y-auto rounded-none p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] animate-scale-in sm:h-auto sm:w-[calc(100vw-2rem)] sm:max-w-4xl sm:max-h-[90vh] sm:rounded-lg sm:p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ShoppingCart className="h-5 w-5" />
@@ -420,6 +442,16 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Product Selection */}
           <div className="space-y-4">
+            <VoiceBillingPanel
+              products={products}
+              items={selectedProducts}
+              settings={settings}
+              autoOpen={startVoice}
+              onAddProduct={addProductWithDetails}
+              onRemoveProduct={removeProduct}
+              onUpdateQuantity={updateQuantity}
+              onUpdatePrice={updateLinePrice}
+            />
             <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
@@ -802,17 +834,26 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated }: CreateSale
           </div>
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button 
-            onClick={handleCreateSale}
-            disabled={selectedProducts.length === 0}
-            className="bg-gradient-primary hover:opacity-90"
-          >
-            Create Sale
-          </Button>
+        <DialogFooter className="sticky bottom-[-1rem] z-10 -mx-4 -mb-4 border-t border-border/70 bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:mb-0 sm:border-0 sm:bg-transparent sm:p-0 sm:pb-0 sm:backdrop-blur-none">
+          <div className="flex w-full items-center justify-between gap-3 sm:hidden">
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">{selectedProducts.length} items</p>
+              <p className="truncate text-lg font-bold">{formatCurrency(total)}</p>
+            </div>
+            <Button onClick={handleCreateSale} disabled={selectedProducts.length === 0} className="min-h-12 shrink-0 gap-2">
+              <CreditCard className="h-4 w-4" />Charge / Pay
+            </Button>
+          </div>
+          <div className="hidden sm:flex sm:items-center sm:justify-end sm:gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button
+              onClick={handleCreateSale}
+              disabled={selectedProducts.length === 0}
+              className="bg-gradient-primary hover:opacity-90"
+            >
+              Create Sale
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
 

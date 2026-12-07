@@ -41,7 +41,7 @@ interface ParsedRow {
 }
 
 const REQUIRED = ["name", "category", "sku", "price", "cost", "stock"];
-const VALID_UNITS = ["piece", "kg", "liter", "meter", "box", "service"];
+const VALID_UNITS = ["piece", "dozen", "packet", "box", "carton", "kg", "gram", "liter", "meter", "service"];
 
 export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImportProductsProps) {
   const [parsed, setParsed] = useState<ParsedRow[]>([]);
@@ -97,13 +97,14 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
 
           const price = parseFloat(row.price);
           const cost = parseFloat(row.cost);
-          const stock = parseInt(row.stock);
-          const minStock = parseInt(row.minStock || "0");
+          const stock = Number(row.stock);
+          const minStock = Number(row.minStock || "0");
           const unit = (row.unit || "piece").toLowerCase().trim();
 
           if (row.price && isNaN(price)) errors.push("Invalid price");
           if (row.cost && isNaN(cost)) errors.push("Invalid cost");
-          if (row.stock && isNaN(stock)) errors.push("Invalid stock");
+          if (row.stock && (!Number.isFinite(stock) || stock < 0)) errors.push("Stock must be a non-negative number");
+          if (row.minStock && (!Number.isFinite(minStock) || minStock < 0)) errors.push("Minimum stock must be a non-negative number");
           if (!VALID_UNITS.includes(unit)) errors.push(`Invalid unit (use: ${VALID_UNITS.join(", ")})`);
 
           return {
@@ -112,8 +113,8 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
             sku: (row.sku || "").trim(),
             price: price || 0,
             cost: cost || 0,
-            stock: stock || 0,
-            minStock: minStock || 0,
+            stock: Number.isFinite(stock) ? stock : 0,
+            minStock: Number.isFinite(minStock) ? minStock : 0,
             unit,
             description: row.description?.trim() || undefined,
             barcode: row.barcode?.trim() || undefined,
@@ -319,7 +320,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
           <Alert>
             <AlertDescription className="text-xs">
               <strong>Required columns:</strong> name, category, sku, price, cost, stock.{" "}
-              <strong>Optional:</strong> minStock, unit (piece/kg/liter/meter/box/service), description, barcode, isActive.{" "}
+              <strong>Optional:</strong> minStock, unit (piece/dozen/packet/box/carton/kg/gram/liter/meter/service), description, barcode, isActive.{" "}
               {mode === "restore"
                 ? "Existing products with matching SKUs will be updated; new SKUs will be added."
                 : "Duplicate SKUs will be skipped."}

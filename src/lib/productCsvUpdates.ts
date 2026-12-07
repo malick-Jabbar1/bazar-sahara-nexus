@@ -17,7 +17,7 @@ export interface PlannedProductCsvUpdate extends ProductCsvUpdateRow {
   status: "update" | "not-found" | "invalid";
 }
 
-const validUnits = new Set<Product["unit"]>(["piece", "kg", "liter", "meter", "box", "service"]);
+const validUnits = new Set<Product["unit"]>(["piece", "kg", "liter", "meter", "box", "service", "dozen", "packet", "carton", "gram"]);
 
 const normalizeHeader = (header: string) => header.replace(/^\uFEFF/, "").toLowerCase().replace(/[\s_-]/g, "");
 
@@ -59,21 +59,21 @@ export function parseProductCsvUpdateRows(rows: Record<string, unknown>[]): Prod
       if (field === "barcode") updates.barcode = value;
     }
 
-    const numericFields: Array<["price" | "cost" | "stock" | "minStock", string[], boolean]> = [
-      ["price", ["price", "sellingprice"], false],
-      ["cost", ["cost", "purchasecost"], false],
-      ["stock", ["stock", "quantity", "qty", "onhand"], true],
-      ["minStock", ["minstock", "lowstockthreshold"], true],
+    const numericFields: Array<["price" | "cost" | "stock" | "minStock", string[]]> = [
+      ["price", ["price", "sellingprice"]],
+      ["cost", ["cost", "purchasecost"]],
+      ["stock", ["stock", "quantity", "qty", "onhand"]],
+      ["minStock", ["minstock", "lowstockthreshold"]],
     ];
 
-    for (const [field, aliases, wholeNumber] of numericFields) {
+    for (const [field, aliases] of numericFields) {
       const value = rowValue(row, aliases);
       if (!value) continue;
       const parsed = Number(value);
-      if (!Number.isFinite(parsed) || parsed < 0 || (field === "price" && parsed <= 0) || (wholeNumber && !Number.isInteger(parsed))) {
+      if (!Number.isFinite(parsed) || parsed < 0 || (field === "price" && parsed <= 0)) {
         errors.push(field === "price" && parsed <= 0
           ? "price must be greater than zero"
-          : `${field} must be a non-negative ${wholeNumber ? "whole number" : "number"}`);
+          : `${field} must be a non-negative number`);
       } else {
         updates[field] = parsed;
       }
@@ -83,7 +83,7 @@ export function parseProductCsvUpdateRows(rows: Record<string, unknown>[]): Prod
     if (unit) {
       const normalizedUnit = unit.toLowerCase() as Product["unit"];
       if (!validUnits.has(normalizedUnit)) {
-        errors.push("Unit must be piece, kg, liter, meter, box, or service");
+        errors.push("Unit must be piece, dozen, packet, box, carton, kg, gram, liter, meter, or service");
       } else {
         updates.unit = normalizedUnit;
       }

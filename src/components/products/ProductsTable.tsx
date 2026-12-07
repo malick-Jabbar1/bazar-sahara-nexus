@@ -75,8 +75,8 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
       toast({ title: "Check the price", description: "Enter a price greater than zero.", variant: "destructive" });
       return;
     }
-    if (!draftStock.trim() || !Number.isInteger(stock) || stock < 0) {
-      toast({ title: "Check the quantity", description: "Enter a whole-number quantity of zero or more.", variant: "destructive" });
+    if (!draftStock.trim() || !Number.isFinite(stock) || stock < 0) {
+      toast({ title: "Check the quantity", description: "Enter a quantity of zero or more.", variant: "destructive" });
       return;
     }
 
@@ -198,7 +198,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                   <TableCell>
                     <div className="flex items-center gap-2">
                       {isQuickEditing ? (
-                        <Input aria-label={`Quantity for ${product.name}`} type="number" min="0" step="1" value={draftStock} onChange={(event) => setDraftStock(event.target.value)} className="w-24" />
+                        <Input aria-label={`Quantity for ${product.name}`} type="number" min="0" step="0.001" value={draftStock} onChange={(event) => setDraftStock(event.target.value)} className="w-24" />
                       ) : <span>{product.stock} {product.unit}</span>}
                       {!isQuickEditing && stockStatus.icon}
                     </div>
@@ -327,7 +327,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                 <div>
                   <p className="text-muted-foreground">On hand</p>
                   {isQuickEditing ? (
-                    <Input aria-label={`Quantity for ${product.name}`} type="number" min="0" step="1" value={draftStock} onChange={(event) => setDraftStock(event.target.value)} />
+                    <Input aria-label={`Quantity for ${product.name}`} type="number" min="0" step="0.001" value={draftStock} onChange={(event) => setDraftStock(event.target.value)} />
                   ) : <p>{product.stock} {product.unit}</p>}
                 </div>
                 <div>

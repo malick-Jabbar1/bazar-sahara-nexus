@@ -32,8 +32,9 @@ export function DigitalReceipt({ order, settings, open, onOpenChange }: DigitalR
             </div>
           </div>
           <DialogTitle className="text-xl text-white">
-            {settings.businessName || 'Bazar Sahara'}
+            {settings.businessName || 'MJ Traders'}
           </DialogTitle>
+          <p className="text-xs text-muted-foreground">Powered by Pioneer Digital Solutions</p>
           {settings.businessAddress && (
             <p className="text-xs text-muted-foreground">{settings.businessAddress}</p>
           )}

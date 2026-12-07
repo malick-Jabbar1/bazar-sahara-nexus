@@ -526,14 +526,22 @@ export const customerStorage = {
 // Settings storage functions
 export const settingsStorage = {
   get: (): AppSettings => {
-    return storage.get(STORAGE_KEYS.SETTINGS, {
+    const defaults: AppSettings = {
       currency: 'PKR',
       dateFormat: 'dd/MM/yyyy',
       theme: 'system' as const,
       taxRate: 18,
-      businessName: 'Bazar Sahara',
+      businessName: 'MJ Traders',
       lowStockThreshold: 10,
-    });
+      unitConversions: { dozenToPiece: 12, gramsPerKg: 1000 },
+    };
+    const saved = storage.get<Partial<AppSettings>>(STORAGE_KEYS.SETTINGS, {});
+    return {
+      ...defaults,
+      ...saved,
+      unitConversions: { ...defaults.unitConversions, ...saved.unitConversions },
+      businessName: saved.businessName === 'Bazar Sahara' ? 'MJ Traders' : saved.businessName || defaults.businessName,
+    };
   },
 
   save: (settings: AppSettings): boolean => {

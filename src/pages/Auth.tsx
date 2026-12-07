@@ -121,8 +121,8 @@ export default function Auth() {
             <Store className="w-8 h-8 text-primary-foreground" />
           </div>
           <div>
-            <CardTitle className="text-2xl font-bold">Bazar Sahara</CardTitle>
-            <CardDescription>Karyana Store POS</CardDescription>
+            <CardTitle className="text-2xl font-bold">MJ Traders</CardTitle>
+            <CardDescription>Powered by Pioneer Digital Solutions</CardDescription>
           </div>
         </CardHeader>
         <CardContent>

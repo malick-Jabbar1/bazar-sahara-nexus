@@ -42,7 +42,7 @@ export interface Product {
   barcode?: string;
   stock: number;
   minStock: number;
-  unit: 'piece' | 'kg' | 'liter' | 'meter' | 'box' | 'service';
+  unit: 'piece' | 'kg' | 'liter' | 'meter' | 'box' | 'service' | 'dozen' | 'packet' | 'carton' | 'gram';
   supplierId?: string;
   isActive: boolean;
   images?: string[];
@@ -210,6 +210,13 @@ export interface AppSettings {
   businessEmail?: string;
   receiptFooter?: string;
   lowStockThreshold: number;
+  unitConversions?: {
+    dozenToPiece: number;
+    gramsPerKg: number;
+    piecesPerPacket?: number;
+    piecesPerBox?: number;
+    piecesPerCarton?: number;
+  };
 }
 
 export interface Coupon {

@@ -56,9 +56,10 @@ export function TopBar() {
     : (user?.email?.[0] || "U").toUpperCase();
 
   return (
-    <header className="h-16 border-b bg-card flex items-center justify-between px-4 lg:px-6">
+    <header className="h-14 sm:h-16 border-b bg-card flex items-center justify-between px-3 sm:px-4 lg:px-6">
       <div className="flex items-center gap-4">
-        <SidebarTrigger className="lg:hidden" />
+        <SidebarTrigger className="md:hidden" />
+        <span className="md:hidden truncate font-semibold">MJ Traders</span>
         <div className="hidden md:flex relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
           <Input placeholder="Search products, suppliers..." className="pl-10 w-64 lg:w-80" />
@@ -66,10 +67,13 @@ export function TopBar() {
       </div>
 
       <div className="flex items-center gap-3">
-        <OfflineIndicator />
-        <ConflictIndicator />
-        <PendingChangesIndicator />
+        <div className="hidden sm:flex items-center gap-2">
+          <OfflineIndicator />
+          <ConflictIndicator />
+          <PendingChangesIndicator />
+        </div>
 
+        <div className="hidden md:flex items-center gap-1">
         <Tooltip>
           <TooltipTrigger asChild>
             <span>
@@ -93,6 +97,7 @@ export function TopBar() {
           </TooltipTrigger>
           <TooltipContent><p>Sync Now</p></TooltipContent>
         </Tooltip>
+        </div>
 
         <Badge variant={isOnline ? "default" : "secondary"} className="hidden sm:flex items-center gap-1">
           {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}

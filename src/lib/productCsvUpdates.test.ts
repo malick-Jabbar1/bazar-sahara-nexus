@@ -30,9 +30,9 @@ describe("product CSV partial updates", () => {
     expect(planned.updates.isActive).toBeUndefined();
   });
 
-  it("rejects non-positive prices, fractional stock, and duplicate SKUs", () => {
+  it("rejects non-positive prices and duplicate SKUs", () => {
     const rows = parseProductCsvUpdateRows([
-      { sku: "KRY-RIC-001", price: "-2", stock: "4.5" },
+      { sku: "KRY-RIC-001", price: "-2" },
       { sku: "kry-ric-001", price: "0" },
     ]);
     const planned = planProductCsvUpdates(rows, [product]);
@@ -40,13 +40,20 @@ describe("product CSV partial updates", () => {
     expect(planned[0]?.status).toBe("invalid");
     expect(planned[0]?.errors).toEqual([
       "price must be greater than zero",
-      "stock must be a non-negative whole number",
     ]);
     expect(planned[1]?.status).toBe("invalid");
     expect(planned[1]?.errors).toEqual([
       "SKU appears more than once in this file",
       "price must be greater than zero",
     ]);
+  });
+
+  it("accepts fractional weighed stock and grocery units", () => {
+    const [row] = parseProductCsvUpdateRows([{ sku: "KRY-RIC-001", qty: "0.5", minStock: "0.25", unit: "gram" }]);
+    const [planned] = planProductCsvUpdates([row], [product]);
+
+    expect(planned.status).toBe("update");
+    expect(planned.updates).toEqual({ stock: 0.5, minStock: 0.25, unit: "gram" });
   });
 
   it("does not create products for SKUs that are not already in the catalog", () => {

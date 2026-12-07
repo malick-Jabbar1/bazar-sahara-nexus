@@ -253,9 +253,11 @@ export type Database = {
           display_name: string | null
           email: string | null
           id: string
+          must_change_password: boolean
           phone: string | null
           updated_at: string
           user_id: string
+          username: string | null
         }
         ComputedFields: never
         Insert: {
@@ -264,9 +266,11 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           id?: string
+          must_change_password?: boolean
           phone?: string | null
           updated_at?: string
           user_id: string
+          username?: string | null
         }
         Update: {
           avatar_url?: string | null
@@ -274,9 +278,11 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           id?: string
+          must_change_password?: boolean
           phone?: string | null
           updated_at?: string
           user_id?: string
+          username?: string | null
         }
         Relationships: []
       }
