@@ -1,4 +1,5 @@
 import { SettingsForm } from "@/components/settings/SettingsForm";
+import { AccountSecurityForm } from "@/components/settings/AccountSecurityForm";
 import { AutoResolveSettings } from "@/components/sync/AutoResolveSettings";
 
 export default function Settings() {
@@ -10,6 +11,8 @@ export default function Settings() {
       </div>
 
       <SettingsForm />
+
+      <AccountSecurityForm />
       
       <AutoResolveSettings />
     </div>

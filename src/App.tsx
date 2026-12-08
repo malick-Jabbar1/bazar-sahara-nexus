@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -32,6 +33,8 @@ import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
 import { canAccessRoute } from "./lib/roleAccess";
+import { supabase } from "./integrations/supabase/client";
+import { PasswordChangeForm } from "./components/auth/PasswordChangeForm";
 
 const queryClient = new QueryClient();
 
@@ -67,6 +70,7 @@ function AuthenticatedApp() {
   }
 
   return (
+    <FirstLoginPasswordGate>
     <AppLayout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
@@ -91,7 +95,48 @@ function AuthenticatedApp() {
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppLayout>
+    </FirstLoginPasswordGate>
   );
+}
+
+function FirstLoginPasswordGate({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const [checking, setChecking] = useState(true);
+  const [required, setRequired] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!user) {
+      setChecking(false);
+      setRequired(false);
+      return () => { active = false; };
+    }
+    setChecking(true);
+    supabase.from("profiles").select("must_change_password").eq("user_id", user.id).maybeSingle().then(({ data, error }) => {
+      if (!active) return;
+      setRequired(!error && data?.must_change_password === true);
+      setChecking(false);
+    });
+    return () => { active = false; };
+  }, [user]);
+
+  if (checking) {
+    return <div className="min-h-svh flex items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  }
+  if (required) {
+    return (
+      <div className="min-h-svh flex items-center justify-center bg-gradient-hero p-4">
+        <div className="w-full max-w-xl space-y-4">
+          <div className="text-center">
+            <h1 className="text-2xl font-bold">MJ Traders</h1>
+            <p className="text-sm text-muted-foreground">Powered by Pioneer Digital Solutions</p>
+          </div>
+          <PasswordChangeForm required />
+        </div>
+      </div>
+    );
+  }
+  return <>{children}</>;
 }
 
 function UnauthenticatedRoute() {

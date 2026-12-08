@@ -20,6 +20,7 @@ export default function Auth() {
   const [signupEmail, setSignupEmail] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [signupName, setSignupName] = useState("");
+  const [signupUsername, setSignupUsername] = useState("");
 
   // Forgot password state
   const [forgotEmail, setForgotEmail] = useState("");
@@ -28,13 +29,27 @@ export default function Auth() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: loginEmail,
-      password: loginPassword,
-    });
+    let loginError = false;
+    if (loginEmail.includes("@")) {
+      const { error } = await supabase.auth.signInWithPassword({ email: loginEmail.trim(), password: loginPassword });
+      loginError = Boolean(error);
+    } else {
+      const { data, error } = await supabase.functions.invoke("username-login", {
+        body: { username: loginEmail.trim(), password: loginPassword },
+      });
+      if (error || !data?.session?.access_token || !data?.session?.refresh_token) {
+        loginError = true;
+      } else {
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token: data.session.access_token,
+          refresh_token: data.session.refresh_token,
+        });
+        loginError = Boolean(sessionError);
+      }
+    }
     setLoading(false);
-    if (error) {
-      toast({ title: "Login Failed", description: error.message, variant: "destructive" });
+    if (loginError) {
+      toast({ title: "Login Failed", description: "Check your username or email and password.", variant: "destructive" });
     } else {
       // Log sign-in to audit log
       const { data: { user } } = await supabase.auth.getUser();
@@ -42,7 +57,7 @@ export default function Auth() {
         await supabase.from("audit_log").insert({
           performed_by: user.id,
           action: "sign_in",
-          details: { email: loginEmail },
+          details: { sign_in_method: loginEmail.includes("@") ? "email" : "username" },
         });
       }
     }
@@ -55,7 +70,7 @@ export default function Auth() {
       email: signupEmail,
       password: signupPassword,
       options: {
-        data: { display_name: signupName },
+        data: { display_name: signupName, username: signupUsername.trim() },
         emailRedirectTo: window.location.origin,
       },
     });
@@ -135,8 +150,8 @@ export default function Auth() {
             <TabsContent value="login">
               <form onSubmit={handleLogin} className="space-y-4 mt-4">
                 <div className="space-y-2">
-                  <Label htmlFor="login-email">Email</Label>
-                  <Input id="login-email" type="email" placeholder="you@example.com" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} required />
+                  <Label htmlFor="login-email">Email or username</Label>
+                  <Input id="login-email" type="text" autoComplete="username" placeholder="Email address or username" value={loginEmail} onChange={e => setLoginEmail(e.target.value)} required />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="login-password">Password</Label>
@@ -157,6 +172,10 @@ export default function Auth() {
                 <div className="space-y-2">
                   <Label htmlFor="signup-name">Full Name</Label>
                   <Input id="signup-name" placeholder="Your name" value={signupName} onChange={e => setSignupName(e.target.value)} required />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="signup-username">Username</Label>
+                  <Input id="signup-username" autoComplete="username" placeholder="Choose a username" value={signupUsername} onChange={e => setSignupUsername(e.target.value)} required minLength={3} maxLength={30} pattern="[A-Za-z0-9._-]{3,30}" />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-email">Email</Label>
