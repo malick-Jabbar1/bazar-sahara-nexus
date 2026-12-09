@@ -20,6 +20,7 @@ function ExpensePrintView({ expense }: { expense: Expense }) {
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "32px", borderBottom: "2px solid #e5e7eb", paddingBottom: "20px" }}>
         <div>
           <h1 style={{ fontSize: "26px", fontWeight: "bold", margin: 0 }}>{settings.businessName || "MJ Traders"}</h1>
+          <p style={{ fontStyle: "italic", fontSize: "13px", margin: "2px 0 0" }}>Quality Products, Better Life</p>
           <p>Powered by Pioneer Digital Solutions</p>
           {settings.businessAddress && <p style={{ margin: "4px 0", color: "#6b7280", fontSize: "13px" }}>{settings.businessAddress}</p>}
         </div>

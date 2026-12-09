@@ -17,21 +17,24 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Checkbox } from '@/components/ui/checkbox';
 import { productStorage } from '@/lib/storage';
 import { parseManualQuantity } from '@/lib/manualQuantityParser';
+import { formatQuantity, isDivisibleUnit } from '@/lib/unitConversions';
 import { localizedName, matchesProductSearch, useProductLanguage } from '@/lib/productLanguage';
 import { ProductLanguageSelect } from '@/components/products/ProductLanguageSelect';
 import type { Product } from '@/types';
 
-type FormLine = ManualSaleLine & { qtyText: string; qtyError?: string; qtyHint?: string; packSize?: number };
+type FormLine = ManualSaleLine & { qtyText: string; budgetText?: string; amountText?: string; qtyError?: string; qtyHint?: string; packSize?: number };
 const DIVISIBLE_CHIPS = ['50 g', '100 g', '1 pao', 'adha kilo', '1 kg'];
 const COUNT_CHIPS = ['1', '6 pcs', '1 dozen', '2 dozen'];
 
 /** Re-runs the smart quantity parser for a line whenever its text, unit or price changes. */
 function recalc(line: FormLine): FormLine {
-  if (!line.qtyText.trim()) return { ...line, quantity: 0, lockedTotal: undefined, soldAs: undefined, qtyError: undefined, qtyHint: undefined };
-  const result = parseManualQuantity(line.qtyText, { unit: line.unit, price: line.price, packSize: line.packSize }, settingsStorage.get().unitConversions);
+  const source = line.budgetText ?? line.qtyText;
+  if (!source.trim()) return { ...line, quantity: 0, lockedTotal: undefined, soldAs: undefined, qtyError: undefined, qtyHint: undefined };
+  const result = parseManualQuantity(source, { unit: line.unit, price: line.price, packSize: line.packSize }, settingsStorage.get().unitConversions);
   if (!result.ok) return { ...line, quantity: 0, lockedTotal: undefined, soldAs: undefined, qtyError: result.error, qtyHint: undefined };
   const v = result.value;
-  return { ...line, quantity: v.quantity, lockedTotal: v.mode === 'budget' ? v.total : undefined, soldAs: v.soldAs, qtyError: undefined, qtyHint: v.explanation };
+  const qtyText = line.budgetText ? `${formatQuantity(v.quantity)} ${line.unit}` : line.qtyText;
+  return { ...line, qtyText, quantity: v.quantity, lockedTotal: v.mode === 'budget' ? v.total : undefined, soldAs: v.soldAs, qtyError: undefined, qtyHint: v.explanation };
 }
 const fromProduct = (product: Product, base: FormLine): FormLine => recalc({
   ...base, productId: product.id, name: product.name, unit: product.unit === 'service' ? 'piece' : product.unit,
@@ -70,6 +73,14 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
   const patchLine = (id: string, patch: Partial<FormLine>) => setInput(prev => ({
     ...prev, lines: prev.lines.map(line => line.id === id ? recalc({ ...line, ...patch }) : line),
   }));
+  /** Typing a rupee amount recalculates the quantity: budget lock for weighed items, piece count otherwise. */
+  const setAmount = (line: FormLine, text: string) => {
+    const amount = Number(text);
+    if (!text.trim() || !Number.isFinite(amount) || amount <= 0) return patchLine(line.id, { amountText: text, budgetText: undefined });
+    if (isDivisibleUnit(line.unit)) return patchLine(line.id, { amountText: text, budgetText: `Rs ${amount}` });
+    const qty = line.price > 0 ? Math.round((amount / line.price) * 1000) / 1000 : 0;
+    patchLine(line.id, { amountText: text, budgetText: undefined, qtyText: String(qty) });
+  };
   const chooseProduct = (id: string, product: Product) => setInput(prev => ({
     ...prev, lines: prev.lines.map(line => line.id === id ? fromProduct(product, line) : line),
   }));
@@ -115,7 +126,7 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[100dvh] w-full max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[90dvh]">
+      <DialogContent className="flex max-h-[100dvh] w-full max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[90dvh]">
         <DialogHeader className="shrink-0 border-b p-5 text-left">
           <DialogTitle>Manual Sale</DialogTitle>
           <DialogDescription>Record a paper or uncataloged sale. Stock and loyalty balances are not changed.</DialogDescription>
@@ -135,64 +146,91 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
               <Button type="button" variant="secondary" className="gap-2" onClick={() => setPickerOpen(true)} disabled={!products.length}><ListChecks className="h-4 w-4" />Select from catalog</Button>
               <ProductLanguageSelect />
             </div>
-            <div className="space-y-4">
-              {input.lines.map((line, index) => (
-                <fieldset key={line.id} className="min-w-0 space-y-3 border-b pb-4">
-                  <legend className="mb-2 text-sm font-semibold">Item {index + 1}</legend>
-                  <div className="flex items-end gap-2">
-                    <div className="min-w-0 flex-1 space-y-1"><Label htmlFor={`name-${line.id}`}>Item</Label>
-                      <div className="flex gap-2">
-                        <Popover open={openCombo === line.id} onOpenChange={o => setOpenCombo(o ? line.id : null)}>
-                          <PopoverTrigger asChild>
-                            <Button type="button" variant="outline" className="shrink-0 gap-1" aria-label={`Search catalog for item ${index + 1}`}><ChevronsUpDown className="h-4 w-4" /><span className="hidden sm:inline">Catalog</span></Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-[min(22rem,90vw)] p-0" align="start">
-                            <Command filter={(value, search) => { const p = products.find(x => x.id === value); return p && matchesProductSearch(p, search) ? 1 : 0; }}>
-                              <CommandInput placeholder="Search name, Urdu, SKU…" />
-                              <CommandList><CommandEmpty>No product found. Type a custom name instead.</CommandEmpty>
-                                <CommandGroup>{products.map(p => (
-                                  <CommandItem key={p.id} value={p.id} onSelect={() => { chooseProduct(line.id, p); setOpenCombo(null); }}>
-                                    <Check className={`mr-2 h-4 w-4 ${line.productId === p.id ? 'opacity-100' : 'opacity-0'}`} />
-                                    <span className="flex-1 truncate">{localizedName(p, language)}</span>
-                                    <span className="ml-2 text-xs text-muted-foreground">{money(p.price)}/{p.unit}</span>
-                                  </CommandItem>))}
-                                </CommandGroup>
-                              </CommandList>
-                            </Command>
-                          </PopoverContent>
-                        </Popover>
-                        <Input id={`name-${line.id}`} required value={line.name} placeholder="Pick from catalog or type a name"
-                          onChange={e => patchLine(line.id, { name: e.target.value, productId: undefined, purchasePrice: undefined, nameTranslations: undefined, packSize: undefined })} />
-                      </div>
-                    </div>
-                    <Button type="button" variant="ghost" size="icon" className="shrink-0 text-destructive" title={`Remove item ${index + 1}`} aria-label={`Remove item ${index + 1}`}
-                      disabled={input.lines.length === 1} onClick={() => setInput(prev => ({ ...prev, lines: prev.lines.filter(item => item.id !== line.id) }))}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div className="col-span-2 space-y-1 sm:col-span-1"><Label htmlFor={`qty-${line.id}`}>Qty or Rs amount</Label>
-                      <Input id={`qty-${line.id}`} required value={line.qtyText} placeholder="130 gm, 2 dozen, Rs 100" aria-invalid={!!line.qtyError}
-                        onChange={e => patchLine(line.id, { qtyText: e.target.value })} />
-                    </div>
-                    <div className="space-y-1"><Label htmlFor={`unit-${line.id}`}>Sold per</Label>
-                      <Select value={line.unit} onValueChange={unit => patchLine(line.id, { unit: unit as ManualSaleLine['unit'] })}>
-                        <SelectTrigger id={`unit-${line.id}`}><SelectValue /></SelectTrigger><SelectContent>{units.map(unit => <SelectItem key={unit} value={unit}>{unit}</SelectItem>)}</SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1"><Label htmlFor={`price-${line.id}`}>Rate per {line.unit}</Label><Input id={`price-${line.id}`} type="number" min="0.01" step="0.01" required value={line.price || ''} onChange={e => patchLine(line.id, { price: e.target.valueAsNumber })} /></div>
-                    <div className="space-y-1"><span className="text-sm font-medium">Line total</span><p className="flex min-h-10 items-center break-all text-sm font-semibold" data-testid={`line-total-${index + 1}`}>{money(lineTotal(line))}</p></div>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {(['kg', 'gram', 'liter'].includes(line.unit) ? DIVISIBLE_CHIPS : COUNT_CHIPS).map(chip => (
-                      <button key={chip} type="button" className="rounded-full border px-2.5 py-0.5 text-xs hover:bg-accent" onClick={() => patchLine(line.id, { qtyText: chip })}>{chip}</button>
-                    ))}
-                  </div>
-                  {line.qtyError ? <p className="text-xs text-destructive">{line.qtyError}</p>
-                    : line.qtyHint && <p className="text-xs text-muted-foreground">{line.qtyHint} = <span className="font-semibold text-foreground">{money(lineTotal(line))}</span>{line.lockedTotal !== undefined && ' (amount locked)'}</p>}
-                </fieldset>
-              ))}
-              <Button type="button" variant="outline" className="gap-2" onClick={() => setInput(prev => ({ ...prev, lines: [...prev.lines, newLine()] }))}><Plus className="h-4 w-4" />Add item</Button>
+            <div className="overflow-x-auto rounded-md border">
+              <table className="w-full min-w-[680px] text-sm">
+                <thead className="bg-primary text-primary-foreground">
+                  <tr>
+                    <th className="w-10 p-2 text-center">Item</th><th className="p-2 text-left">Product</th>
+                    <th className="w-36 p-2 text-center">Qty/Unit</th><th className="w-28 p-2 text-center">Rate (Rs.)</th>
+                    <th className="w-32 p-2 text-center">Amount (Rs.)</th><th className="w-10 p-2"><span className="sr-only">Remove</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {input.lines.map((line, index) => (
+                    <tr key={line.id} className="border-t align-top">
+                      <td className="p-2 pt-4 text-center tabular-nums">{index + 1}</td>
+                      <td className="p-2">
+                        <div className="flex gap-1.5">
+                          <Popover open={openCombo === line.id} onOpenChange={o => setOpenCombo(o ? line.id : null)}>
+                            <PopoverTrigger asChild>
+                              <Button type="button" variant="outline" size="icon" className="shrink-0" aria-label={`Search catalog for item ${index + 1}`}><ChevronsUpDown className="h-4 w-4" /></Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[min(22rem,90vw)] p-0" align="start">
+                              <Command filter={(value, search) => { const p = products.find(x => x.id === value); return p && matchesProductSearch(p, search) ? 1 : 0; }}>
+                                <CommandInput placeholder="Search name, Urdu, SKU…" />
+                                <CommandList><CommandEmpty>No product found. Type a custom name instead.</CommandEmpty>
+                                  <CommandGroup>{products.map(p => (
+                                    <CommandItem key={p.id} value={p.id} onSelect={() => { chooseProduct(line.id, p); setOpenCombo(null); }}>
+                                      <Check className={`mr-2 h-4 w-4 ${line.productId === p.id ? 'opacity-100' : 'opacity-0'}`} />
+                                      <span className="flex-1 truncate">{localizedName(p, language)}</span>
+                                      <span className="ml-2 text-xs text-muted-foreground">{money(p.price)}/{p.unit}</span>
+                                    </CommandItem>))}
+                                  </CommandGroup>
+                                </CommandList>
+                              </Command>
+                            </PopoverContent>
+                          </Popover>
+                          <Input id={`name-${line.id}`} aria-label={`Product for item ${index + 1}`} required value={line.productId ? localizedName({ name: line.name, nameTranslations: line.nameTranslations }, language) : line.name} placeholder="Pick or type a name"
+                            onChange={e => patchLine(line.id, { name: e.target.value, productId: undefined, purchasePrice: undefined, nameTranslations: undefined, packSize: undefined })} />
+                        </div>
+                        {!line.productId && (
+                          <Select value={line.unit} onValueChange={unit => patchLine(line.id, { unit: unit as ManualSaleLine['unit'] })}>
+                            <SelectTrigger className="mt-1.5 h-8 w-32 text-xs" aria-label={`Sold per for item ${index + 1}`}><SelectValue /></SelectTrigger>
+                            <SelectContent>{units.map(unit => <SelectItem key={unit} value={unit}>per {unit}</SelectItem>)}</SelectContent>
+                          </Select>
+                        )}
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {(isDivisibleUnit(line.unit) ? DIVISIBLE_CHIPS : COUNT_CHIPS).map(chip => (
+                            <button key={chip} type="button" className="rounded-full border px-2 py-0.5 text-[11px] hover:bg-accent" onClick={() => patchLine(line.id, { qtyText: chip, budgetText: undefined, amountText: undefined })}>{chip}</button>
+                          ))}
+                        </div>
+                        {line.qtyError ? <p className="mt-1 text-xs text-destructive">{line.qtyError}</p>
+                          : line.qtyHint && <p className="mt-1 text-xs text-muted-foreground">{line.qtyHint}{line.lockedTotal !== undefined && ' (amount locked)'}</p>}
+                      </td>
+                      <td className="p-2">
+                        <Input id={`qty-${line.id}`} aria-label={`Qty/Unit for item ${index + 1}`} required className="text-center" value={line.qtyText} placeholder="2 kg, 130 gm" aria-invalid={!!line.qtyError}
+                          onChange={e => patchLine(line.id, { qtyText: e.target.value, budgetText: undefined, amountText: undefined })} />
+                      </td>
+                      <td className="p-2">
+                        <Input id={`price-${line.id}`} aria-label={`Rate for item ${index + 1}`} type="number" min="0.01" step="0.01" required className="text-center" value={line.price || ''}
+                          onChange={e => patchLine(line.id, { price: e.target.valueAsNumber, amountText: undefined })} />
+                        <p className="mt-1 text-center text-[11px] text-muted-foreground">per {line.unit}</p>
+                      </td>
+                      <td className="p-2">
+                        <Input aria-label={`Amount for item ${index + 1}`} data-testid={`line-total-${index + 1}`} inputMode="decimal" className="text-right font-semibold"
+                          value={line.amountText ?? (lineTotal(line) ? String(lineTotal(line)) : '')}
+                          onChange={e => setAmount(line, e.target.value)} onBlur={() => patchLine(line.id, { amountText: undefined })} />
+                      </td>
+                      <td className="p-2">
+                        <Button type="button" variant="ghost" size="icon" className="text-destructive" title={`Remove item ${index + 1}`} aria-label={`Remove item ${index + 1}`}
+                          disabled={input.lines.length === 1} onClick={() => setInput(prev => ({ ...prev, lines: prev.lines.filter(item => item.id !== line.id) }))}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="border-t bg-muted/50 font-bold">
+                    <td colSpan={4} className="p-2 text-right">GRAND TOTAL</td>
+                    <td className="p-2 text-right" data-testid="grand-total">{preview ? money(preview.total) : '—'}</td><td />
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" className="gap-2" onClick={() => setInput(prev => ({ ...prev, lines: [...prev.lines, newLine()] }))}><Plus className="h-4 w-4" />Add more item</Button>
+              <Button type="button" variant="secondary" className="gap-2" onClick={() => setPickerOpen(true)} disabled={!products.length}><ListChecks className="h-4 w-4" />Select from catalog</Button>
             </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-2"><Label htmlFor="manual-payment">Payment method</Label>
