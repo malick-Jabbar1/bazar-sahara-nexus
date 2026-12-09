@@ -1,11 +1,13 @@
 # Roadmap
 
 ## MJ Traders upgrade
-- [ ] Update app, sign-in, dashboard, and receipt branding to MJ Traders / Powered by Pioneer Digital Solutions
-- [ ] Add voice billing with English, Urdu/Roman Urdu recognition, inventory matching, cart commands, and verified totals
-- [ ] Add grocery units and validated conversions for sale quantities and pricing
-- [ ] Make the app phone-first with bottom navigation, compact headers, full-screen checkout, and touch-friendly controls
-- [ ] Add secure username/email authentication and account settings (email supplied; initial password setup may still require the account owner)
+- [x] Update app, sign-in, dashboard, and receipts to MJ Traders / Powered by Pioneer Digital Solutions
+- [x] Add voice billing with English, Urdu/Roman Urdu recognition, inventory matching, cart commands, and tested totals
+- [x] Add grocery units, fractional quantities, and configurable package conversions
+- [x] Make the app phone-first with bottom navigation, compact headers, full-screen checkout, and touch-friendly controls
+- [x] Add secure username/email sign-in, staff profile fields, password recovery, account settings, and a first-login password change
+- [ ] Set the Admin account’s initial password through verified password recovery; a shared starter password was intentionally not embedded or assigned
+- [ ] Review older service-style products in existing store records; keep them unchanged until the owner approves reclassification
 
 - [x] Remove duplicate sidebar on Employees and Inventory Alerts
 - [x] Convergence runs storage + Convergence Runs page with date/status filters
@@ -36,7 +38,7 @@
 - [ ] Move sales, products, customers, and inventory to a durable store-scoped system of record; local browser storage currently remains the main business-data store (`src/lib/storage.ts`, `src/lib/realtimeSync.ts`).
 - [ ] Make checkout and returns atomic and server-validated; stock is not rechecked at checkout, related records are written separately, credit orders are marked paid, and return limits/refund allocations can be inaccurate (`src/components/sales/CreateSaleForm.tsx`, `src/components/returns/CreateReturnForm.tsx`).
 - [ ] Enforce store/user isolation on every read, write, and realtime channel; shared sync and browser-local records are not a secure tenant boundary (`src/lib/realtimeSync.ts`, `src/lib/storage.ts`, `src/hooks/useAuth.ts`).
-- [ ] Support fractional stock and sale quantities for goods sold by weight or volume; current product and sale controls use whole numbers (`src/components/products/AddProductForm.tsx`, `src/components/sales/CreateSaleForm.tsx`).
+- [x] Support fractional stock and sale quantities for goods sold by weight or volume, with store-configured package conversions (`src/lib/unitConversions.ts`, `src/components/sales/VoiceBillingPanel.tsx`).
 
 ### P1 — required for dependable operations
 - [ ] Add durable sync acknowledgements, retry visibility, and conflict resolution that cannot leave devices divergent (`src/lib/realtimeSync.ts`, `src/lib/storage.ts`).
