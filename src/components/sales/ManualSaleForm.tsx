@@ -18,7 +18,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { productStorage } from '@/lib/storage';
 import { parseManualQuantity } from '@/lib/manualQuantityParser';
 import { formatQuantity, isDivisibleUnit } from '@/lib/unitConversions';
-import { localizedName, matchesProductSearch, useProductLanguage } from '@/lib/productLanguage';
+import { localizedName, matchesProductSearch, speechLanguage, useProductLanguage } from '@/lib/productLanguage';
+import { VoiceSearchButton } from '@/components/sales/VoiceSearchButton';
+import { splitVoiceSegments } from '@/lib/voiceBilling';
 import { ProductLanguageSelect } from '@/components/products/ProductLanguageSelect';
 import type { Product } from '@/types';
 
@@ -93,6 +95,21 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
     setPicked([]); setPickSearch(''); setPickerOpen(false);
   };
   const pickList = products.filter(p => matchesProductSearch(p, pickSearch));
+  const [voiceNote, setVoiceNote] = useState('');
+  /** Spoken phrases ("cheeni aur anday") tick every item that has exactly one match. */
+  const handleVoice = (text: string) => {
+    const segments = splitVoiceSegments(text).map(s => s.trim()).filter(Boolean);
+    const ticked: string[] = []; const unclear: string[] = [];
+    for (const seg of segments) {
+      const hits = products.filter(p => matchesProductSearch(p, seg));
+      const exact = hits.filter(p => [p.name, ...Object.values(p.translations ?? {})].some(n => n?.trim().toLowerCase() === seg.toLowerCase()));
+      const pick = exact.length === 1 ? exact[0] : hits.length === 1 ? hits[0] : undefined;
+      if (pick) ticked.push(pick.id); else unclear.push(seg);
+    }
+    if (ticked.length) setPicked(prev => [...new Set([...prev, ...ticked])]);
+    setPickSearch(unclear.length ? unclear[unclear.length - 1] : '');
+    setVoiceNote(`Heard “${text}”.${ticked.length ? ` Ticked ${ticked.length} item${ticked.length > 1 ? 's' : ''}.` : ''}${unclear.length ? ' Pick the right one from the list.' : ''}`);
+  };
   const lineTotal = (line: FormLine) => line.lockedTotal ?? (Number.isFinite(line.quantity * line.price) ? Math.round(line.quantity * line.price * 100) / 100 : 0);
   let preview: ReturnType<typeof buildManualSale> | undefined;
   let previewError = '';
@@ -257,7 +274,9 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
       <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
         <DialogContent className="flex max-h-[90dvh] max-w-lg flex-col">
           <DialogHeader><DialogTitle>Select from catalog</DialogTitle><DialogDescription>Tick every item the customer bought, then enter quantities.</DialogDescription></DialogHeader>
-          <Input placeholder="Search name, Urdu, SKU, category…" value={pickSearch} onChange={e => setPickSearch(e.target.value)} aria-label="Search catalog" />
+          <div className="flex gap-2"><Input placeholder="Search or tap the mic and say a name…" value={pickSearch} onChange={e => setPickSearch(e.target.value)} aria-label="Search catalog" />
+            <VoiceSearchButton lang={speechLanguage(language)} onInterim={setPickSearch} onFinal={handleVoice} onError={setVoiceNote} /></div>
+          {voiceNote && <p role="status" className="text-xs text-muted-foreground">{voiceNote}</p>}
           <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
             {pickList.map(p => (
               <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent">
