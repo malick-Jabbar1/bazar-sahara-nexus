@@ -1,5 +1,6 @@
 import { SettingsForm } from "@/components/settings/SettingsForm";
 import { AccountSecurityForm } from "@/components/settings/AccountSecurityForm";
+import { StoreDataReset } from "@/components/settings/StoreDataReset";
 import { AutoResolveSettings } from "@/components/sync/AutoResolveSettings";
 
 export default function Settings() {
@@ -15,6 +16,8 @@ export default function Settings() {
       <AccountSecurityForm />
       
       <AutoResolveSettings />
+
+      <StoreDataReset />
     </div>
   );
 }
