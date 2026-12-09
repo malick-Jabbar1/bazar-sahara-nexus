@@ -83,6 +83,7 @@ export interface Order {
 export interface OrderItem {
   productId: string;
   productName: string;
+  unit?: Product['unit'];
   quantity: number;
   price: number;
   total: number;

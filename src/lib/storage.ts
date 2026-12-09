@@ -225,10 +225,10 @@ export const tombstones = {
     return fresh;
   },
 
-  add: (id: string): void => {
+  add: (id: string): boolean => {
     const current = tombstones.all();
     current[id] = Date.now();
-    storage.set(TOMBSTONES_KEY, current);
+    return storage.set(TOMBSTONES_KEY, current);
   },
 
   has: (id: string): boolean => Object.prototype.hasOwnProperty.call(tombstones.all(), id),
@@ -462,8 +462,11 @@ export const orderStorage = {
     
     if (filtered.length === orders.length) return false;
     
-    tombstones.add(id);
-    orderStorage.save(filtered);
+    if (!orderStorage.save(filtered)) return false;
+    if (!tombstones.add(id)) {
+      orderStorage.save(orders);
+      return false;
+    }
     return true;
   }
 };

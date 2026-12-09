@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { CreateSaleForm } from "@/components/sales/CreateSaleForm";
+import { ManualSaleForm } from "@/components/sales/ManualSaleForm";
 import { SalesHistory } from "@/components/sales/SalesHistory";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ShoppingCart, Plus } from "lucide-react";
+import { ShoppingCart, Plus, FilePenLine } from "lucide-react";
 
 export default function Sales() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isManualOpen, setIsManualOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -44,10 +46,14 @@ export default function Sales() {
           <h1 className="text-3xl font-bold">Sales</h1>
           <p className="text-muted-foreground">Track and manage your sales transactions</p>
         </div>
-        <Button onClick={() => setIsDialogOpen(true)} className="gap-2 bg-gradient-success shadow-success">
-          <Plus className="h-4 w-4" />
-          New Sale
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => setIsManualOpen(true)} className="gap-2">
+            <FilePenLine className="h-4 w-4" />Manual Sale
+          </Button>
+          <Button onClick={() => setIsDialogOpen(true)} className="gap-2 bg-gradient-success shadow-success">
+            <Plus className="h-4 w-4" />New Sale
+          </Button>
+        </div>
       </div>
 
       <Card className="hidden animate-fade-in bg-card/80 backdrop-blur-sm border-border/50 shadow-success sm:block">
@@ -78,6 +84,7 @@ export default function Sales() {
         onSaleCreated={handleSaleCreated}
         startVoice={startVoice}
       />
+      <ManualSaleForm open={isManualOpen} onOpenChange={setIsManualOpen} onSaleCreated={handleSaleCreated} />
     </div>
   );
 }

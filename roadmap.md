@@ -1,5 +1,10 @@
 # Roadmap
 
+## Manual sales and history actions
+- [x] Add manual sale entry with editable items, quantities, prices, date and payment method
+- [x] Add confirmed deletion under desktop and mobile sales history actions
+- [x] Test manual totals, persistence, and history deletion end-to-end
+
 ## MJ Traders upgrade
 - [x] Update app, sign-in, dashboard, and receipts to MJ Traders / Powered by Pioneer Digital Solutions
 - [x] Add voice billing with English, Urdu/Roman Urdu recognition, inventory matching, cart commands, and tested totals

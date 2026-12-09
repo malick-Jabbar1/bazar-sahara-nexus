@@ -22,6 +22,11 @@ import { PrintReceipt } from "./PrintReceipt";
 import { exportOrders } from "@/lib/export";
 import { useToast } from "@/hooks/use-toast";
 import { SyncStatusBadge } from "@/components/sync/SyncStatusBadge";
+import { Trash2 } from "lucide-react";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { logAuditEvent } from "@/lib/auditLog";
+import { realtimeSyncManager } from "@/lib/realtimeSync";
 
 export function SalesHistory() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -33,6 +38,8 @@ export function SalesHistory() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isPrintDialogOpen, setIsPrintDialogOpen] = useState(false);
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
+  const [orderToDelete, setOrderToDelete] = useState<Order | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const { toast } = useToast();
   const settings = settingsStorage.get();
 
@@ -145,6 +152,30 @@ export function SalesHistory() {
   const handleViewDetails = (order: Order) => {
     setSelectedOrder(order);
     setIsDetailsDialogOpen(true);
+  };
+
+  const handleDelete = () => {
+    if (!orderToDelete || deleting) return;
+    setDeleting(true);
+    try {
+      if (!orderStorage.delete(orderToDelete.id)) {
+        toast({ title: "Sale was not deleted", description: "The record may already be removed or device storage is unavailable.", variant: "destructive" });
+        loadOrders();
+        return;
+      }
+      void logAuditEvent("sale_deleted", {
+        order_id: orderToDelete.id, order_number: orderToDelete.orderNumber,
+        total: orderToDelete.total, items_count: orderToDelete.items.length,
+        stock_restored: false, refund_issued: false,
+      });
+      realtimeSyncManager.syncOrders();
+      loadOrders();
+      setSelectedOrder(null);
+      setIsDetailsDialogOpen(false);
+      setIsPrintDialogOpen(false);
+      setOrderToDelete(null);
+      toast({ title: "Sale deleted from history" });
+    } finally { setDeleting(false); }
   };
 
   const formatCurrency = (amount: number) => {
@@ -301,32 +332,32 @@ export function SalesHistory() {
             <>
               {/* Desktop Table View */}
               <div className="hidden lg:block rounded-md border">
-                <Table>
+                <Table className="table-fixed [&_td]:px-2 [&_th]:px-2">
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Order #</TableHead>
-                      <TableHead>Date</TableHead>
-                      <TableHead>Customer</TableHead>
-                      <TableHead>Items</TableHead>
-                      <TableHead className="text-right">Total</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead>Payment</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead className="w-[16%]">Order #</TableHead>
+                      <TableHead className="w-[11%]">Date</TableHead>
+                      <TableHead className="w-[11%]">Customer</TableHead>
+                      <TableHead className="w-[14%]">Items</TableHead>
+                      <TableHead className="w-[12%] text-right">Total</TableHead>
+                      <TableHead className="w-[11%]">Status</TableHead>
+                      <TableHead className="w-[10%]">Payment</TableHead>
+                      <TableHead className="w-[15%] text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {filteredOrders.map((order) => (
                       <TableRow key={order.id}>
                         <TableCell className="font-medium">
-                          <div className="flex items-center gap-2">
-                            {order.orderNumber}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="break-all">{order.orderNumber}</span>
                             <SyncStatusBadge recordId={order.id} dataType="orders" />
                           </div>
                         </TableCell>
                         <TableCell>
                           {format(new Date(order.createdAt), "MMM dd, yyyy")}
                         </TableCell>
-                        <TableCell>{order.customerName || "Walk-in"}</TableCell>
+                        <TableCell className="break-words">{order.customerName || "Walk-in"}</TableCell>
                         <TableCell>
                           <div className="text-sm">
                             {order.items.length} item{order.items.length > 1 ? 's' : ''}
@@ -349,21 +380,33 @@ export function SalesHistory() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex items-center justify-end gap-1">
                             <Button
                               variant="ghost"
-                              size="sm"
+                              size="icon"
+                              className="h-8 w-8 shrink-0"
+                              aria-label={`View sale ${order.orderNumber}`}
                               onClick={() => handleViewDetails(order)}
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
                             <Button
                               variant="ghost"
-                              size="sm"
+                              size="icon"
+                              className="h-8 w-8 shrink-0"
+                              aria-label={`Print sale ${order.orderNumber}`}
                               onClick={() => handlePrintReceipt(order)}
                             >
                               <Printer className="h-4 w-4" />
                             </Button>
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-destructive" aria-label={`Delete sale ${order.orderNumber}`} onClick={() => setOrderToDelete(order)}>
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </TooltipTrigger>
+                              <TooltipContent>Delete sale</TooltipContent>
+                            </Tooltip>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -379,8 +422,8 @@ export function SalesHistory() {
                     <CardContent className="pt-6">
                       <div className="flex items-start justify-between mb-4">
                         <div>
-                          <div className="flex items-center gap-2">
-                            <p className="font-semibold">{order.orderNumber}</p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="break-all font-semibold">{order.orderNumber}</p>
                             <SyncStatusBadge recordId={order.id} dataType="orders" />
                           </div>
                           <p className="text-sm text-muted-foreground">
@@ -435,6 +478,9 @@ export function SalesHistory() {
                         >
                           <Printer className="h-4 w-4" />
                           Print
+                        </Button>
+                        <Button variant="outline" size="sm" className="gap-2 text-destructive" aria-label={`Delete sale ${order.orderNumber}`} onClick={() => setOrderToDelete(order)}>
+                          <Trash2 className="h-4 w-4" />Delete
                         </Button>
                       </div>
                     </CardContent>
@@ -509,7 +555,7 @@ export function SalesHistory() {
                             <div className="flex-1">
                               <p className="font-medium">{item.productName}</p>
                               <p className="text-sm text-muted-foreground">
-                                {formatCurrency(item.price)} × {item.quantity}
+                                {formatCurrency(item.price)} × {item.quantity} {item.unit || ""}
                               </p>
                             </div>
                             <p className="font-semibold">{formatCurrency(item.total)}</p>
@@ -620,6 +666,21 @@ export function SalesHistory() {
           </Dialog>
         </>
       )}
+      <AlertDialog open={!!orderToDelete} onOpenChange={open => { if (!open && !deleting) setOrderToDelete(null); }}>
+        <AlertDialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete sale from history?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {orderToDelete?.orderNumber} · {orderToDelete ? formatCurrency(orderToDelete.total) : ""} · {orderToDelete?.items.length} items.
+              This permanently removes this sale from history and sales reports. No payment is refunded and stock, customer balances, and loyalty points stay unchanged.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <Button variant="destructive" disabled={deleting} onClick={handleDelete} className="gap-2"><Trash2 className="h-4 w-4" />{deleting ? "Deleting…" : "Delete Sale"}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

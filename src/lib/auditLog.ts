@@ -5,6 +5,7 @@ export type AuditAction =
   | "sign_in"
   | "profile_update"
   | "sale_created"
+  | "sale_deleted"
   | "product_created"
   | "product_updated"
   | "product_deleted"
