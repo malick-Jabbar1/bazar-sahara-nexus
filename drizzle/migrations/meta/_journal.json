@@ -29,6 +29,13 @@
       "when": 1796614943436,
       "tag": "0003_add_staff_usernames_and_password_setup",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796800652539,
+      "tag": "0004_lock_notification_history",
+      "breakpoints": true
     }
   ]
 }
