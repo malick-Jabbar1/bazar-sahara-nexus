@@ -6,6 +6,13 @@ export interface ManualSaleLine {
   quantity: number;
   unit: Product['unit'];
   price: number;
+  /** Catalog product this line came from, if any. */
+  productId?: string;
+  /** Fixed line total for "Rs 100 worth" budget lines. */
+  lockedTotal?: number;
+  soldAs?: string;
+  purchasePrice?: number;
+  nameTranslations?: Product['translations'];
 }
 
 export interface ManualSaleInput {
@@ -33,12 +40,16 @@ export function buildManualSale(input: ManualSaleInput, id: string, now = new Da
       throw new Error('Each item needs a name, positive quantity, and positive unit price.');
     }
     return {
-      productId: `manual-${id}-${line.id}`,
+      productId: line.productId || `manual-${id}-${line.id}`,
       productName: line.name.trim(),
       unit: line.unit,
       quantity: line.quantity,
       price: line.price,
-      total: roundMoney(line.quantity * line.price),
+      total: line.lockedTotal !== undefined && Number.isFinite(line.lockedTotal) && line.lockedTotal > 0
+        ? roundMoney(line.lockedTotal) : roundMoney(line.quantity * line.price),
+      ...(line.soldAs ? { soldAs: line.soldAs } : {}),
+      ...(line.purchasePrice !== undefined ? { purchasePrice: line.purchasePrice } : {}),
+      ...(line.nameTranslations ? { nameTranslations: line.nameTranslations } : {}),
     };
   });
   const subtotal = roundMoney(items.reduce((sum, item) => sum + item.total, 0));

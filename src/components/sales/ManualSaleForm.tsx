@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
-import { Plus, Save, Trash2 } from 'lucide-react';
+import { Check, ChevronsUpDown, ListChecks, Plus, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,10 +12,36 @@ import { generateId, orderStorage, settingsStorage } from '@/lib/storage';
 import { realtimeSyncManager } from '@/lib/realtimeSync';
 import { logAuditEvent } from '@/lib/auditLog';
 import { useToast } from '@/hooks/use-toast';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Checkbox } from '@/components/ui/checkbox';
+import { productStorage } from '@/lib/storage';
+import { parseManualQuantity } from '@/lib/manualQuantityParser';
+import { localizedName, matchesProductSearch, useProductLanguage } from '@/lib/productLanguage';
+import { ProductLanguageSelect } from '@/components/products/ProductLanguageSelect';
+import type { Product } from '@/types';
+
+type FormLine = ManualSaleLine & { qtyText: string; qtyError?: string; qtyHint?: string; packSize?: number };
+const DIVISIBLE_CHIPS = ['50 g', '100 g', '1 pao', 'adha kilo', '1 kg'];
+const COUNT_CHIPS = ['1', '6 pcs', '1 dozen', '2 dozen'];
+
+/** Re-runs the smart quantity parser for a line whenever its text, unit or price changes. */
+function recalc(line: FormLine): FormLine {
+  if (!line.qtyText.trim()) return { ...line, quantity: 0, lockedTotal: undefined, soldAs: undefined, qtyError: undefined, qtyHint: undefined };
+  const result = parseManualQuantity(line.qtyText, { unit: line.unit, price: line.price, packSize: line.packSize }, settingsStorage.get().unitConversions);
+  if (!result.ok) return { ...line, quantity: 0, lockedTotal: undefined, soldAs: undefined, qtyError: result.error, qtyHint: undefined };
+  const v = result.value;
+  return { ...line, quantity: v.quantity, lockedTotal: v.mode === 'budget' ? v.total : undefined, soldAs: v.soldAs, qtyError: undefined, qtyHint: v.explanation };
+}
+const fromProduct = (product: Product, base: FormLine): FormLine => recalc({
+  ...base, productId: product.id, name: product.name, unit: product.unit === 'service' ? 'piece' : product.unit,
+  price: product.price, purchasePrice: product.cost, nameTranslations: product.translations, packSize: product.packSize,
+});
 
 const units: ManualSaleLine['unit'][] = ['piece', 'kg', 'gram', 'liter', 'dozen', 'packet', 'box', 'carton', 'meter'];
-const newLine = (): ManualSaleLine => ({ id: generateId(), name: '', quantity: 1, unit: 'piece', price: 0 });
-const initialInput = (): ManualSaleInput => ({
+const newLine = (): FormLine => ({ id: generateId(), name: '', quantity: 1, unit: 'piece', price: 0, qtyText: '1' });
+type FormInput = Omit<ManualSaleInput, 'lines'> & { lines: FormLine[] };
+const initialInput = (): FormInput => ({
   lines: [newLine()], date: format(new Date(), "yyyy-MM-dd'T'HH:mm"),
   customerName: '', paymentMethod: 'cash', discount: 0,
   taxRate: settingsStorage.get().taxRate, notes: '',
@@ -24,7 +50,13 @@ const initialInput = (): ManualSaleInput => ({
 export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
   open: boolean; onOpenChange: (open: boolean) => void; onSaleCreated: () => void;
 }) {
-  const [input, setInput] = useState<ManualSaleInput>(initialInput);
+  const [input, setInput] = useState<FormInput>(initialInput);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [openCombo, setOpenCombo] = useState<string | null>(null);
+  const [pickSearch, setPickSearch] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [language] = useProductLanguage();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const { toast } = useToast();
@@ -32,14 +64,28 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
   const money = (amount: number) => new Intl.NumberFormat('en-PK', { style: 'currency', currency: settings.currency }).format(amount);
 
   useEffect(() => {
-    if (open) { setInput(initialInput()); setError(''); setSaving(false); }
+    if (open) { setInput(initialInput()); setError(''); setSaving(false); setProducts(productStorage.getAll().filter(p => p.isActive !== false && p.unit !== 'service')); }
   }, [open]);
 
-  const patchLine = (id: string, patch: Partial<ManualSaleLine>) => setInput(prev => ({
-    ...prev, lines: prev.lines.map(line => line.id === id ? { ...line, ...patch } : line),
+  const patchLine = (id: string, patch: Partial<FormLine>) => setInput(prev => ({
+    ...prev, lines: prev.lines.map(line => line.id === id ? recalc({ ...line, ...patch }) : line),
   }));
+  const chooseProduct = (id: string, product: Product) => setInput(prev => ({
+    ...prev, lines: prev.lines.map(line => line.id === id ? fromProduct(product, line) : line),
+  }));
+  const addPicked = () => {
+    const chosen = products.filter(p => picked.includes(p.id));
+    setInput(prev => {
+      const kept = prev.lines.filter(l => l.name.trim() || l.productId);
+      return { ...prev, lines: [...kept, ...chosen.map(p => fromProduct(p, newLine()))].length ? [...kept, ...chosen.map(p => fromProduct(p, newLine()))] : [newLine()] };
+    });
+    setPicked([]); setPickSearch(''); setPickerOpen(false);
+  };
+  const pickList = products.filter(p => matchesProductSearch(p, pickSearch));
+  const lineTotal = (line: FormLine) => line.lockedTotal ?? (Number.isFinite(line.quantity * line.price) ? Math.round(line.quantity * line.price * 100) / 100 : 0);
   let preview: ReturnType<typeof buildManualSale> | undefined;
-  try { preview = buildManualSale(input, 'preview'); } catch { /* incomplete fields */ }
+  let previewError = '';
+  try { preview = buildManualSale(input, 'preview'); } catch (err) { previewError = err instanceof Error ? err.message : ''; }
 
   const save = (event: React.FormEvent) => {
     event.preventDefault();
@@ -47,6 +93,8 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
     setSaving(true);
     setError('');
     try {
+      const bad = input.lines.find(l => l.qtyError);
+      if (bad) throw new Error(`${bad.name || 'Item'}: ${bad.qtyError}`);
       const order = buildManualSale(input, generateId());
       if (!orderStorage.save([...orderStorage.getAll(), order])) {
         throw new Error('Could not save this sale on this device. Free some storage and try again.');
@@ -83,29 +131,65 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
                 <Input id="manual-customer" placeholder="Walk-in" value={input.customerName} onChange={e => setInput({ ...input, customerName: e.target.value })} />
               </div>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button type="button" variant="secondary" className="gap-2" onClick={() => setPickerOpen(true)} disabled={!products.length}><ListChecks className="h-4 w-4" />Select from catalog</Button>
+              <ProductLanguageSelect />
+            </div>
             <div className="space-y-4">
               {input.lines.map((line, index) => (
                 <fieldset key={line.id} className="min-w-0 space-y-3 border-b pb-4">
                   <legend className="mb-2 text-sm font-semibold">Item {index + 1}</legend>
-                  <div className="flex items-center gap-2">
-                    <div className="flex-1 space-y-1"><Label htmlFor={`name-${line.id}`}>Item name</Label>
-                      <Input id={`name-${line.id}`} required value={line.name} onChange={e => patchLine(line.id, { name: e.target.value })} />
+                  <div className="flex items-end gap-2">
+                    <div className="min-w-0 flex-1 space-y-1"><Label htmlFor={`name-${line.id}`}>Item</Label>
+                      <div className="flex gap-2">
+                        <Popover open={openCombo === line.id} onOpenChange={o => setOpenCombo(o ? line.id : null)}>
+                          <PopoverTrigger asChild>
+                            <Button type="button" variant="outline" className="shrink-0 gap-1" aria-label={`Search catalog for item ${index + 1}`}><ChevronsUpDown className="h-4 w-4" /><span className="hidden sm:inline">Catalog</span></Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[min(22rem,90vw)] p-0" align="start">
+                            <Command filter={(value, search) => { const p = products.find(x => x.id === value); return p && matchesProductSearch(p, search) ? 1 : 0; }}>
+                              <CommandInput placeholder="Search name, Urdu, SKU…" />
+                              <CommandList><CommandEmpty>No product found. Type a custom name instead.</CommandEmpty>
+                                <CommandGroup>{products.map(p => (
+                                  <CommandItem key={p.id} value={p.id} onSelect={() => { chooseProduct(line.id, p); setOpenCombo(null); }}>
+                                    <Check className={`mr-2 h-4 w-4 ${line.productId === p.id ? 'opacity-100' : 'opacity-0'}`} />
+                                    <span className="flex-1 truncate">{localizedName(p, language)}</span>
+                                    <span className="ml-2 text-xs text-muted-foreground">{money(p.price)}/{p.unit}</span>
+                                  </CommandItem>))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <Input id={`name-${line.id}`} required value={line.name} placeholder="Pick from catalog or type a name"
+                          onChange={e => patchLine(line.id, { name: e.target.value, productId: undefined, purchasePrice: undefined, nameTranslations: undefined, packSize: undefined })} />
+                      </div>
                     </div>
-                    <Button type="button" variant="ghost" size="icon" className="mt-5 shrink-0 text-destructive" title={`Remove item ${index + 1}`} aria-label={`Remove item ${index + 1}`}
+                    <Button type="button" variant="ghost" size="icon" className="shrink-0 text-destructive" title={`Remove item ${index + 1}`} aria-label={`Remove item ${index + 1}`}
                       disabled={input.lines.length === 1} onClick={() => setInput(prev => ({ ...prev, lines: prev.lines.filter(item => item.id !== line.id) }))}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <div className="space-y-1"><Label htmlFor={`qty-${line.id}`}>Quantity</Label><Input id={`qty-${line.id}`} type="number" min="0.001" step="0.001" required value={line.quantity || ''} onChange={e => patchLine(line.id, { quantity: e.target.valueAsNumber })} /></div>
-                    <div className="space-y-1"><Label htmlFor={`unit-${line.id}`}>Unit</Label>
+                    <div className="col-span-2 space-y-1 sm:col-span-1"><Label htmlFor={`qty-${line.id}`}>Qty or Rs amount</Label>
+                      <Input id={`qty-${line.id}`} required value={line.qtyText} placeholder="130 gm, 2 dozen, Rs 100" aria-invalid={!!line.qtyError}
+                        onChange={e => patchLine(line.id, { qtyText: e.target.value })} />
+                    </div>
+                    <div className="space-y-1"><Label htmlFor={`unit-${line.id}`}>Sold per</Label>
                       <Select value={line.unit} onValueChange={unit => patchLine(line.id, { unit: unit as ManualSaleLine['unit'] })}>
                         <SelectTrigger id={`unit-${line.id}`}><SelectValue /></SelectTrigger><SelectContent>{units.map(unit => <SelectItem key={unit} value={unit}>{unit}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
-                    <div className="space-y-1"><Label htmlFor={`price-${line.id}`}>Unit price</Label><Input id={`price-${line.id}`} type="number" min="0.01" step="0.01" required value={line.price || ''} onChange={e => patchLine(line.id, { price: e.target.valueAsNumber })} /></div>
-                    <div className="space-y-1"><span className="text-sm font-medium">Line total</span><p className="flex min-h-10 items-center break-all text-sm font-semibold">{money(Number.isFinite(line.quantity * line.price) ? line.quantity * line.price : 0)}</p></div>
+                    <div className="space-y-1"><Label htmlFor={`price-${line.id}`}>Rate per {line.unit}</Label><Input id={`price-${line.id}`} type="number" min="0.01" step="0.01" required value={line.price || ''} onChange={e => patchLine(line.id, { price: e.target.valueAsNumber })} /></div>
+                    <div className="space-y-1"><span className="text-sm font-medium">Line total</span><p className="flex min-h-10 items-center break-all text-sm font-semibold" data-testid={`line-total-${index + 1}`}>{money(lineTotal(line))}</p></div>
                   </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {(['kg', 'gram', 'liter'].includes(line.unit) ? DIVISIBLE_CHIPS : COUNT_CHIPS).map(chip => (
+                      <button key={chip} type="button" className="rounded-full border px-2.5 py-0.5 text-xs hover:bg-accent" onClick={() => patchLine(line.id, { qtyText: chip })}>{chip}</button>
+                    ))}
+                  </div>
+                  {line.qtyError ? <p className="text-xs text-destructive">{line.qtyError}</p>
+                    : line.qtyHint && <p className="text-xs text-muted-foreground">{line.qtyHint} = <span className="font-semibold text-foreground">{money(lineTotal(line))}</span>{line.lockedTotal !== undefined && ' (amount locked)'}</p>}
                 </fieldset>
               ))}
               <Button type="button" variant="outline" className="gap-2" onClick={() => setInput(prev => ({ ...prev, lines: [...prev.lines, newLine()] }))}><Plus className="h-4 w-4" />Add item</Button>
@@ -122,7 +206,8 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
               <div className="space-y-2"><Label htmlFor="manual-tax">Tax (%)</Label><Input id="manual-tax" type="number" min="0" max="100" step="0.01" required value={Number.isFinite(input.taxRate) ? input.taxRate : ''} onChange={e => setInput({ ...input, taxRate: e.target.valueAsNumber })} /></div>
             </div>
             <div className="space-y-2"><Label htmlFor="manual-notes">Notes (optional)</Label><Textarea id="manual-notes" value={input.notes} onChange={e => setInput({ ...input, notes: e.target.value })} /></div>
-            {preview && <div className="space-y-1 text-sm"><div className="flex justify-between"><span>Subtotal</span><span>{money(preview.subtotal)}</span></div><div className="flex justify-between"><span>Tax</span><span>{money(preview.tax)}</span></div></div>}
+            {preview ? <div className="space-y-1 rounded-md border p-3 text-sm"><div className="flex justify-between"><span>Subtotal ({preview.items.length} items)</span><span>{money(preview.subtotal)}</span></div>{preview.discount > 0 && <div className="flex justify-between"><span>Discount</span><span>−{money(preview.discount)}</span></div>}<div className="flex justify-between"><span>Tax</span><span>{money(preview.tax)}</span></div><div className="flex justify-between border-t pt-1 font-bold"><span>Grand total</span><span>{money(preview.total)}</span></div></div>
+              : previewError && <p className="text-xs text-muted-foreground">{previewError}</p>}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </div>
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t bg-background p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -131,6 +216,23 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
           </div>
         </form>
       </DialogContent>
+      <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
+        <DialogContent className="flex max-h-[90dvh] max-w-lg flex-col">
+          <DialogHeader><DialogTitle>Select from catalog</DialogTitle><DialogDescription>Tick every item the customer bought, then enter quantities.</DialogDescription></DialogHeader>
+          <Input placeholder="Search name, Urdu, SKU, category…" value={pickSearch} onChange={e => setPickSearch(e.target.value)} aria-label="Search catalog" />
+          <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+            {pickList.map(p => (
+              <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent">
+                <Checkbox checked={picked.includes(p.id)} onCheckedChange={c => setPicked(prev => c ? [...prev, p.id] : prev.filter(x => x !== p.id))} />
+                <span className="min-w-0 flex-1 truncate">{localizedName(p, language)}</span>
+                <span className="text-xs text-muted-foreground">{money(p.price)}/{p.unit} · Stock {p.stock}</span>
+              </label>
+            ))}
+            {!pickList.length && <p className="p-4 text-center text-sm text-muted-foreground">No products match.</p>}
+          </div>
+          <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setPickerOpen(false)}>Cancel</Button><Button type="button" disabled={!picked.length} onClick={addPicked}>Add selected ({picked.length})</Button></div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }

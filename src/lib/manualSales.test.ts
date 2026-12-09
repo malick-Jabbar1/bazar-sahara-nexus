@@ -36,3 +36,14 @@ describe('manual sale entry', () => {
     expect(() => buildManualSale({ ...input(), discount: 151 }, 'sale', now)).toThrow('Discount');
   });
 });
+describe('buildManualSale catalog lines', () => {
+  it('keeps the catalog product and a locked budget total', () => {
+    const order = buildManualSale({
+      lines: [{ id: 'a', name: 'Sugar', quantity: 0.079365, unit: 'kg', price: 1260, productId: 'p1', lockedTotal: 100, soldAs: 'Rs 100' }],
+      date: '2024-01-01T10:00', customerName: '', paymentMethod: 'cash', discount: 0, taxRate: 0, notes: '',
+    }, 'x', new Date('2024-02-01'));
+    expect(order.items[0].productId).toBe('p1');
+    expect(order.items[0].total).toBe(100);
+    expect(order.total).toBe(100);
+  });
+});
