@@ -183,7 +183,7 @@ export default function Auth() {
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="signup-password">Password</Label>
-                  <Input id="signup-password" type="password" placeholder="Min 6 characters" value={signupPassword} onChange={e => setSignupPassword(e.target.value)} required minLength={6} />
+                  <Input id="signup-password" type="password" placeholder="At least 8 characters" value={signupPassword} onChange={e => setSignupPassword(e.target.value)} required minLength={8} />
                 </div>
                 <Button type="submit" className="w-full bg-gradient-to-r from-primary to-accent" disabled={loading}>
                   {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

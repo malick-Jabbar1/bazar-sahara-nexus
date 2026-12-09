@@ -1,4 +1,4 @@
-// Core TypeScript interfaces for Bazar Sahara App
+// Core TypeScript interfaces for MJ Traders Karyana POS
 
 export interface Supplier {
   id: string;

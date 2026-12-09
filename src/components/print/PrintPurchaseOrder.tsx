@@ -20,7 +20,7 @@ function POPrintView({ po }: { po: PurchaseOrder }) {
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "32px", borderBottom: "2px solid #e5e7eb", paddingBottom: "20px" }}>
         <div>
           <h1 style={{ fontSize: "28px", fontWeight: "bold", margin: 0 }}>{settings.businessName || "MJ Traders"}</h1>
-          <p style={{ margin: "4px 0", color: "#6b7280", fontSize: "12px" }}>Powered by Pioneer Digital Solutions</p>
+          <p>Powered by Pioneer Digital Solutions</p>
           {settings.businessAddress && <p style={{ margin: "4px 0", color: "#6b7280", fontSize: "13px" }}>{settings.businessAddress}</p>}
           {settings.businessPhone && <p style={{ margin: "4px 0", color: "#6b7280", fontSize: "13px" }}>{settings.businessPhone}</p>}
           {settings.businessEmail && <p style={{ margin: "4px 0", color: "#6b7280", fontSize: "13px" }}>{settings.businessEmail}</p>}

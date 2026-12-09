@@ -50,6 +50,29 @@ describe("voice billing transcript parser", () => {
     expect(parsed.lineTotal).toBe(500);
   });
 
+  it("understands an Urdu-script milk request", () => {
+    const parsed = parseVoiceTranscript("دودھ ۲ لیٹر ۲۵۰ روپے", products, DEFAULT_UNIT_CONVERSIONS);
+    expect(parsed.status).toBe("ready");
+    expect(parsed.quantity).toBe(2);
+    expect(parsed.lineTotal).toBe(500);
+  });
+
+  it("changes the quantity and price of an item already in the cart", () => {
+    const quantity = parseVoiceTranscript("change sugar quantity to 10 kg", products, DEFAULT_UNIT_CONVERSIONS);
+    const price = parseVoiceTranscript("change price of sugar to 180 per kg", products, DEFAULT_UNIT_CONVERSIONS);
+    expect(quantity.kind).toBe("quantity");
+    expect(quantity.quantity).toBe(10);
+    expect(price.kind).toBe("price");
+    expect(price.price).toBe(180);
+  });
+
+  it("recognizes a voice removal command", () => {
+    const parsed = parseVoiceTranscript("remove eggs", products, DEFAULT_UNIT_CONVERSIONS);
+    expect(parsed.kind).toBe("remove");
+    expect(parsed.status).toBe("ready");
+    expect(parsed.product?.id).toBe("eggs");
+  });
+
   it("asks for confirmation when a package size has not been configured", () => {
     const parsed = parseVoiceTranscript("Eggs 1 carton", products, DEFAULT_UNIT_CONVERSIONS);
     expect(parsed.status).toBe("needs-confirmation");

@@ -1,12 +1,16 @@
-# Bazar Sahara Karyana POS
+# MJ Traders Karyana POS
 
-A grocery-store point-of-sale app for managing inventory, sales, customers, suppliers, and store operations.
+A grocery-store point-of-sale app for MJ Traders, powered by Pioneer Digital Solutions.
 
 ## Current capabilities
 
 - Product CRUD, stock adjustments, inventory alerts, purchase orders, and supplier management.
 - Sales, customers, returns, coupons, loyalty, expenses, and operational reports.
 - Quick product price and on-hand quantity edits, plus full CSV import and a SKU-matched CSV update workflow.
+- Email or username sign-in, staff usernames and display names, secure password recovery, and account settings.
+- Voice billing in supported browsers, with English, Urdu, and Roman Urdu phrases, inventory matching, and confirmation when details are unclear.
+- Grocery units including pieces, dozens, packets, boxes, cartons, kilograms, grams, and liters; store-configured package conversions and fractional quantities.
+- Phone-first navigation, touch-friendly billing, a full-screen mobile checkout, and a pinned total and charge action.
 - A 241-item Pakistani grocery starter catalog that is added only when requested. Starter items have no guessed prices, costs, or quantities and remain inactive until configured.
 - Audit history with CSV/PDF export and role-based access to protected areas.
 - Convergence-run QA tools with cycle history, mismatch comparisons, AI explanations, and configurable scheduled reports.
@@ -18,7 +22,7 @@ Product import and update files use CSV, which can be created or edited in sprea
 
 ## Data and operating limits
 
-Core store records are currently persisted in the browser and synchronized between connected devices. Authentication, audit records, and convergence reporting use the Cloud backend, but core sales and inventory are not yet a durable, store-scoped server-side system of record. Do not treat the current sync model as a substitute for transactional inventory or accounting controls.
+Core store records are currently persisted in the browser and synchronized between connected devices. Authentication, audit records, and convergence reporting use the Cloud backend, but core sales and inventory are not yet a durable, store-scoped server-side system of record. Do not treat the current sync model as a substitute for transactional inventory or accounting controls. The administrator must use the existing password or secure email recovery to set their own password; no shared starter password is embedded in the app.
 
 ## Development
 
@@ -40,7 +44,7 @@ The E2E suite lives under `e2e/` and its workflow is in `.github/workflows/e2e.y
 1. Make sales, products, customers, and inventory durable and store-scoped on the server.
 2. Make checkout, payments, stock deductions, and returns one validated transaction; current client workflows can write related records separately, do not recheck stock at commit, and have known credit/return accounting gaps.
 3. Enforce store isolation and authorization on database reads/writes and realtime channels; browser-local storage and a shared sync channel are not security boundaries.
-4. Support fractional quantities for weighed goods; product stock and sale quantity controls currently use whole numbers, limiting items sold by a fraction of a kilogram or liter.
+4. Verify fractional weighed-goods checkout against an isolated test store; fractional stock and voice-driven sale quantities are now supported, but live business records cannot be safely mutated during QA.
 
 ### P1 — dependable daily operations
 

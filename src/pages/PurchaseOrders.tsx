@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus, FileText, Clock, CheckCircle, XCircle } from "lucide-react";
@@ -29,8 +28,7 @@ export default function PurchaseOrders() {
     .reduce((sum, po) => sum + po.total, 0);
 
   return (
-    <AppLayout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
           <div>
@@ -117,7 +115,6 @@ export default function PurchaseOrders() {
             />
           </CardContent>
         </Card>
-      </div>
-    </AppLayout>
+    </div>
   );
 }

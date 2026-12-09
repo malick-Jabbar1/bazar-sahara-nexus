@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, Pause, Play, RotateCcw, Send, Square } from "lucide-react";
 import type { AppSettings, OrderItem, Product } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -74,6 +73,14 @@ export function VoiceBillingPanel({
     if (parsed.status !== "ready" || !parsed.product) return;
 
     let applied = false;
+    if (parsed.kind !== "add" && !items.some((item) => item.productId === parsed.product?.id)) {
+      setLatestResult({
+        ...parsed,
+        status: "needs-confirmation",
+        message: `Add ${parsed.product.name} to this sale before changing or removing it.`,
+      });
+      return;
+    }
     if (parsed.kind === "add" && parsed.quantity !== undefined && parsed.price !== undefined) {
       applied = onAddProduct(parsed.product, parsed.quantity, parsed.price);
     } else if (parsed.kind === "remove") {
@@ -93,7 +100,7 @@ export function VoiceBillingPanel({
           : `Add ${parsed.product.name} to this sale before changing or removing it.`,
       });
     }
-  }, [products, settings, onAddProduct, onRemoveProduct, onUpdateQuantity, onUpdatePrice]);
+  }, [products, items, settings, onAddProduct, onRemoveProduct, onUpdateQuantity, onUpdatePrice]);
 
   const startListening = () => {
     if (!SpeechRecognitionConstructor) {
