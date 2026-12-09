@@ -79,6 +79,13 @@ export interface Order {
   paymentStatus: 'pending' | 'paid' | 'partial' | 'refunded';
   paymentMethod: 'cash' | 'card' | 'bank' | 'mobile' | 'credit';
   paymentSplits?: PaymentSplit[];
+  /** Money received so far; missing on older orders. */
+  paidAmount?: number;
+  /** Receivable amount still owed by the customer. */
+  dueAmount?: number;
+  /** Detailed method such as jazzcash or easypaisa when paymentMethod is broad. */
+  paymentChannel?: string;
+  paymentReference?: string;
   notes?: string;
   createdAt: string;
   updatedAt: string;

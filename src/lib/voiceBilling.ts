@@ -247,7 +247,13 @@ export function parseVoiceTranscript(
     });
   }
 
-  if (!parsedQuantity) return result(kind, "needs-confirmation", "Please confirm the quantity for this item.", { product });
+  if (!parsedQuantity) {
+    // Item-by-item billing: a spoken product name alone adds one base unit.
+    if (!(product.price > 0)) return result(kind, "needs-confirmation", `Confirm a selling price for ${product.name} before adding it.`, { product, quantity: 1 });
+    return result(kind, "ready", `${product.name} added (1 ${product.unit}). Edit the quantity or amount in the table.`, {
+      product, quantity: 1, price: product.price, lineTotal: roundMoney(product.price),
+    });
+  }
   const spokenUnit: SpokenUnit = parsedQuantity.unit ?? product.unit;
   const factor = spokenFactor(spokenUnit, product, conversions);
   if (factor === undefined || factor <= 0) {

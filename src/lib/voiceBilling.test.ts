@@ -73,6 +73,13 @@ describe("voice billing transcript parser", () => {
     expect(parsed.product?.id).toBe("eggs");
   });
 
+  it("adds one base unit when only a product name is spoken", () => {
+    const parsed = parseVoiceTranscript("eggs", products, DEFAULT_UNIT_CONVERSIONS);
+    expect(parsed.status).toBe("ready");
+    expect(parsed.quantity).toBe(1);
+    expect(parsed.lineTotal).toBe(parsed.price);
+  });
+
   it("asks for confirmation when a package size has not been configured", () => {
     const parsed = parseVoiceTranscript("Eggs 1 carton", products, DEFAULT_UNIT_CONVERSIONS);
     expect(parsed.status).toBe("needs-confirmation");
