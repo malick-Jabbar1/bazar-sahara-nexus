@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Plus, Minus, X, ShoppingCart, User, Printer, CreditCard, ScanLine } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Product, Order, OrderItem, Customer, PaymentSplit } from "@/types";
 import { productStorage, orderStorage, customerStorage, settingsStorage } from "@/lib/storage";
 import { couponStorage } from "@/lib/couponStorage";
@@ -27,6 +27,9 @@ import { BarcodeScanner } from "@/components/barcode/BarcodeScanner";
 import { syncManager } from "@/lib/syncManager";
 import { logAuditEvent } from "@/lib/auditLog";
 import { VoiceBillingPanel } from "./VoiceBillingPanel";
+import { ProductLanguageSelect } from "@/components/products/ProductLanguageSelect";
+import { isRtl, localizedName, matchesProductSearch, useProductLanguage } from "@/lib/productLanguage";
+import { formatQuantity, roundMoney } from "@/lib/unitConversions";
 
 interface CreateSaleFormProps {
   open: boolean;
@@ -39,7 +42,17 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
   const { toast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [selectedProducts, setSelectedProducts] = useState<OrderItem[]>([]);
+  const [selectedProducts, setSelectedProductsState] = useState<OrderItem[]>([]);
+  // A ref mirrors the cart so several voice items applied in one go all land.
+  const itemsRef = useRef<OrderItem[]>([]);
+  itemsRef.current = selectedProducts;
+  const setSelectedProducts = (next: OrderItem[] | ((prev: OrderItem[]) => OrderItem[])) => {
+    const value = typeof next === "function" ? next(itemsRef.current) : next;
+    itemsRef.current = value;
+    setSelectedProductsState(value);
+  };
+  const [productLanguage] = useProductLanguage();
+  const [productSearch, setProductSearch] = useState("");
   const [customerInfo, setCustomerInfo] = useState({
     customerId: '',
     customerName: '',
@@ -88,10 +101,10 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
     }
   }, [open]);
 
-  const addProductWithDetails = (product: Product, quantity: number, price: number): boolean => {
+  const addProductWithDetails = (product: Product, quantity: number, price: number, soldAs?: string): boolean => {
     if (quantity <= 0 || price <= 0) return false;
-    const existingItem = selectedProducts.find(item => item.productId === product.id);
-    const nextQuantity = (existingItem?.quantity ?? 0) + quantity;
+    const existingItem = itemsRef.current.find(item => item.productId === product.id);
+    const nextQuantity = Math.round(((existingItem?.quantity ?? 0) + quantity) * 1e6) / 1e6;
     if (nextQuantity > product.stock) {
       toast({
         title: "Insufficient Stock",
@@ -103,17 +116,20 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
 
     if (existingItem) {
       setSelectedProducts(prev => prev.map(item => item.productId === product.id
-        ? { ...item, quantity: nextQuantity, price, total: nextQuantity * price }
+        ? { ...item, quantity: nextQuantity, price, total: roundMoney(nextQuantity * price), soldAs: undefined }
         : item));
     } else {
       const newItem: OrderItem = {
         productId: product.id,
         productName: product.name,
+        nameTranslations: product.translations,
+        unit: product.unit,
+        soldAs,
         quantity,
         price,
-        total: quantity * price,
+        total: roundMoney(quantity * price),
       };
-      setSelectedProducts([...selectedProducts, newItem]);
+      setSelectedProducts(prev => [...prev, newItem]);
     }
     return true;
   };
@@ -143,7 +159,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
     setSelectedProducts(prev =>
       prev.map(item =>
         item.productId === productId
-          ? { ...item, quantity: newQuantity, total: newQuantity * item.price }
+          ? { ...item, quantity: newQuantity, total: roundMoney(newQuantity * item.price), soldAs: undefined }
           : item
       )
     );
@@ -151,15 +167,15 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
   };
 
   const removeProduct = (productId: string): boolean => {
-    const exists = selectedProducts.some(item => item.productId === productId);
+    const exists = itemsRef.current.some(item => item.productId === productId);
     setSelectedProducts(prev => prev.filter(item => item.productId !== productId));
     return exists;
   };
 
   const updateLinePrice = (productId: string, price: number): boolean => {
-    if (!selectedProducts.some(item => item.productId === productId) || !Number.isFinite(price) || price <= 0) return false;
+    if (!itemsRef.current.some(item => item.productId === productId) || !Number.isFinite(price) || price <= 0) return false;
     setSelectedProducts(prev => prev.map(item => item.productId === productId
-      ? { ...item, price, total: item.quantity * price }
+      ? { ...item, price, total: roundMoney(item.quantity * price) }
       : item));
     return true;
   };
@@ -316,7 +332,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
         customerPhone: customerInfo.customerPhone || undefined,
         items: selectedProducts.map(item => {
           const product = productStorage.getById(item.productId);
-          return { ...item, purchasePrice: product?.cost, unit: product?.unit ?? item.unit };
+          return { ...item, purchasePrice: product?.cost, unit: product?.unit ?? item.unit, nameTranslations: product?.translations ?? item.nameTranslations };
         }),
         subtotal,
         tax,
@@ -470,18 +486,28 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
                   </Button>
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-3">
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    value={productSearch}
+                    onChange={(e) => setProductSearch(e.target.value)}
+                    placeholder="Search in any language…"
+                    aria-label="Search products"
+                    className="min-h-10"
+                  />
+                  <ProductLanguageSelect className="min-h-10 sm:w-[170px]" />
+                </div>
                 <div className="max-h-60 overflow-y-auto space-y-2">
-                  {products.map((product) => (
+                  {products.filter((product) => matchesProductSearch(product, productSearch)).map((product) => (
                     <div
                       key={product.id}
                       className="flex items-center justify-between p-3 border rounded-lg hover:bg-muted/50 cursor-pointer transition-colors"
                       onClick={() => addProduct(product)}
                     >
                       <div className="flex-1">
-                        <div className="font-medium">{product.name}</div>
+                        <div className="font-medium" dir={isRtl(productLanguage) ? "rtl" : undefined}>{localizedName(product, productLanguage)}</div>
                         <div className="text-sm text-muted-foreground">
-                          {formatCurrency(product.price)} • Stock: {product.stock} {product.unit}
+                          {formatCurrency(product.price)}/{product.unit}{product.packSize ? ` • Pack ${product.packSize} ${product.unit}` : ""} • Stock: {formatQuantity(product.stock)} {product.unit}
                         </div>
                       </div>
                       <Button size="sm" variant="outline">
@@ -645,9 +671,9 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
                     {selectedProducts.map((item) => (
                       <div key={item.productId} className="flex items-center gap-3 p-2 border rounded">
                         <div className="flex-1">
-                          <div className="font-medium text-sm">{item.productName}</div>
+                          <div className="font-medium text-sm" dir={isRtl(productLanguage) ? "rtl" : undefined}>{localizedName(item, productLanguage)}</div>
                           <div className="text-xs text-muted-foreground">
-                            {formatCurrency(item.price)} each
+                            {formatCurrency(item.price)}/{item.unit ?? "each"}{item.soldAs ? ` · ${item.soldAs}` : ""} · {formatCurrency(item.total)}
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
@@ -659,7 +685,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
                           >
                             <Minus className="h-3 w-3" />
                           </Button>
-                          <span className="text-sm font-medium w-8 text-center">{item.quantity}</span>
+                          <span className="text-sm font-medium min-w-8 text-center tabular-nums">{formatQuantity(item.quantity)}</span>
                           <Button
                             size="sm"
                             variant="outline"

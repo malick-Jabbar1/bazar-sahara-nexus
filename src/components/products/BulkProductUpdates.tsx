@@ -45,7 +45,7 @@ export function BulkProductUpdates({ open, onOpenChange, products, onUpdated }: 
   };
 
   const downloadTemplate = () => {
-    const csv = "sku,name,category,price,cost,stock,minStock,unit,description,barcode,isActive\n";
+    const csv = "sku,name,category,price,cost,stock,minStock,unit,description,barcode,isActive,name_ur,name_ar,name_fa,pack_size\n";
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

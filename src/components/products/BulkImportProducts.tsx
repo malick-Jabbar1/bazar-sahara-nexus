@@ -37,6 +37,8 @@ interface ParsedRow {
   description?: string;
   barcode?: string;
   isActive: boolean;
+  translations?: Product["translations"];
+  packSize?: number;
   _errors: string[];
 }
 
@@ -68,7 +70,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
 
   const downloadTemplate = () => {
     const csv = Papa.unparse({
-      fields: ["name", "category", "sku", "price", "cost", "stock", "minStock", "unit", "description", "barcode", "isActive"],
+      fields: ["name", "category", "sku", "price", "cost", "stock", "minStock", "unit", "description", "barcode", "isActive", "name_ur", "name_ar", "name_fa", "pack_size"],
       data: [],
     });
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
@@ -105,6 +107,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
           if (row.cost && isNaN(cost)) errors.push("Invalid cost");
           if (row.stock && (!Number.isFinite(stock) || stock < 0)) errors.push("Stock must be a non-negative number");
           if (row.minStock && (!Number.isFinite(minStock) || minStock < 0)) errors.push("Minimum stock must be a non-negative number");
+          if (row.pack_size && !(Number(row.pack_size) >= 0)) errors.push("Pack size must be a non-negative number");
           if (!VALID_UNITS.includes(unit)) errors.push(`Invalid unit (use: ${VALID_UNITS.join(", ")})`);
 
           return {
@@ -119,6 +122,12 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
             description: row.description?.trim() || undefined,
             barcode: row.barcode?.trim() || undefined,
             isActive: row.isActive ? String(row.isActive).toLowerCase() !== "false" : true,
+            translations: (row.name_ur || row.name_ar || row.name_fa) ? {
+              ...(row.name_ur?.trim() ? { ur: row.name_ur.trim() } : {}),
+              ...(row.name_ar?.trim() ? { ar: row.name_ar.trim() } : {}),
+              ...(row.name_fa?.trim() ? { fa: row.name_fa.trim() } : {}),
+            } : undefined,
+            packSize: Number(row.pack_size) > 0 ? Number(row.pack_size) : undefined,
             _errors: errors,
           };
         });
@@ -183,6 +192,8 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
           description: row.description,
           barcode: row.barcode,
           isActive: row.isActive,
+          ...(row.translations ? { translations: row.translations } : {}),
+          ...(row.packSize ? { packSize: row.packSize } : {}),
         };
 
         if (existingProduct) {
@@ -320,7 +331,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
           <Alert>
             <AlertDescription className="text-xs">
               <strong>Required columns:</strong> name, category, sku, price, cost, stock.{" "}
-              <strong>Optional:</strong> minStock, unit (piece/dozen/packet/box/carton/kg/gram/liter/meter/service), description, barcode, isActive.{" "}
+              <strong>Optional:</strong> minStock, unit (piece/dozen/packet/box/carton/kg/gram/liter/meter/service), description, barcode, isActive, name_ur, name_ar, name_fa, pack_size.{" "}
               {mode === "restore"
                 ? "Existing products with matching SKUs will be updated; new SKUs will be added."
                 : "Duplicate SKUs will be skipped."}

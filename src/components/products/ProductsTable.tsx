@@ -27,6 +27,7 @@ import { SyncStatusBadge } from "@/components/sync/SyncStatusBadge";
 import { syncManager } from "@/lib/syncManager";
 import { logAuditEvent } from "@/lib/auditLog";
 import { useToast } from "@/hooks/use-toast";
+import { isRtl, localizedName, useProductLanguage } from "@/lib/productLanguage";
 
 interface ProductsTableProps {
   products: Product[];
@@ -35,6 +36,7 @@ interface ProductsTableProps {
 }
 
 export function ProductsTable({ products, suppliers, onProductUpdate }: ProductsTableProps) {
+  const [productLanguage] = useProductLanguage();
   const [editingProduct, setEditingProduct] = useState<Product | undefined>();
   const [deletingProduct, setDeletingProduct] = useState<Product | undefined>();
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -185,7 +187,8 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                   <TableCell>
                     <div className="flex items-start gap-2">
                       <div>
-                        <div className="font-medium">{product.name}</div>
+                        <div className="font-medium" dir={isRtl(productLanguage) ? "rtl" : undefined}>{localizedName(product, productLanguage)}</div>
+                        {productLanguage !== "en" && localizedName(product, productLanguage) !== product.name && <div className="text-xs text-muted-foreground">{product.name}</div>}
                         {product.description && (
                           <div className="text-sm text-muted-foreground truncate max-w-[200px]">
                             {product.description}
@@ -282,7 +285,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
               <div className="flex justify-between items-start mb-3">
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-lg">{product.name}</h3>
+                    <h3 className="font-semibold text-lg" dir={isRtl(productLanguage) ? "rtl" : undefined}>{localizedName(product, productLanguage)}</h3>
                     <SyncStatusBadge recordId={product.id} dataType="products" />
                   </div>
                   <div className="flex items-center gap-2 mt-1">

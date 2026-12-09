@@ -1,5 +1,8 @@
 import type { Product } from "@/types";
-import { convertQuantity, convertUnitPrice, normalizeProductUnit, type UnitConversionSettings } from "./unitConversions";
+import {
+  calculateBudgetQuantity, convertQuantity, convertUnitPrice, formatQuantity, isDivisibleUnit, normalizeSpokenUnit, roundMoney,
+  type SpokenUnit, type UnitConversionSettings,
+} from "./unitConversions";
 
 export type VoiceCommandKind = "add" | "remove" | "quantity" | "price";
 export type VoiceCommandStatus = "ready" | "needs-confirmation" | "not-found" | "ambiguous" | "unrecognized";
@@ -12,6 +15,10 @@ export interface VoiceCommandResult {
   quantity?: number;
   price?: number;
   lineTotal?: number;
+  /** How the customer asked, e.g. "3 maund" or "Rs 100". */
+  soldAs?: string;
+  /** The spoken words this result came from. */
+  segment?: string;
   message: string;
 }
 
@@ -19,24 +26,29 @@ const NUMBER_WORDS: Record<string, string> = {
   zero: "0", one: "1", a: "1", an: "1", ek: "1", aik: "1", do: "2", two: "2",
   teen: "3", three: "3", chaar: "4", char: "4", four: "4", paanch: "5", panch: "5", five: "5",
   chhay: "6", chhe: "6", six: "6", saat: "7", seven: "7", aath: "8", eight: "8", nau: "9", nine: "9",
-  das: "10", ten: "10",
+  das: "10", ten: "10", half: "0.5", adha: "0.5", aadha: "0.5", aadhi: "0.5", adhi: "0.5",
 };
 
 const WORD_ALIASES: Array<[string, string]> = [
   ["انڈے", "eggs"], ["انڈا", "eggs"], ["دودھ", "milk"], ["چینی", "sugar"], ["شکر", "sugar"],
   ["چاول", "rice"], ["آٹا", "flour"], ["گندم", "wheat"], ["تیل", "oil"], ["نمک", "salt"],
-  ["پانی", "water"], ["صابن", "soap"], ["دہی", "yogurt"], ["روپے", "rupees"], ["کلو", "kg"], ["لیٹر", "liter"],
+  ["پانی", "water"], ["صابن", "soap"], ["دہی", "yogurt"], ["روپے", "rupees"], ["روپیہ", "rupees"], ["کلو", "kg"], ["لیٹر", "liter"],
+  ["گرام", "gram"], ["درجن", "dozen"], ["پیکٹ", "packet"], ["پیٹی", "peti"], ["کارٹن", "carton"], ["من", "maund"],
+  ["پاؤ", "pao"], ["پاو", "pao"], ["چھٹانک", "chhatak"], ["آدھا", "0.5"], ["آدھی", "0.5"], ["کی", "ki"], ["کا", "ka"], ["کے", "ke"],
+  ["دال", "pulses"], ["بادام", "almond"], ["گھی", "ghee"],
   ["anda", "eggs"], ["anday", "eggs"], ["andey", "eggs"], ["doodh", "milk"], ["cheeni", "sugar"],
   ["shakkar", "sugar"], ["chawal", "rice"], ["atta", "flour"], ["aata", "flour"], ["daal", "pulses"],
   ["dal", "pulses"], ["chai", "tea"], ["namak", "salt"], ["tel", "oil"], ["pani", "water"],
-  ["sabun", "soap"], ["dahi", "yogurt"], ["rupay", "rupees"], ["rupaye", "rupees"],
+  ["sabun", "soap"], ["dahi", "yogurt"], ["rupay", "rupees"], ["rupaye", "rupees"], ["rupe", "rupees"],
+  ["badam", "almond"], ["badaam", "almond"], ["ghee", "ghee"], ["darjan", "dozen"],
 ];
 
-const UNIT_PATTERN = "(?:dozens?|packets?|packs?|cartons?|boxes?|kilograms?|kilos?|kg|grams?|gm|g|litres?|liters?|l|pieces?|pcs|each)";
+const UNIT_PATTERN = "(?:dozens?|packets?|packs?|petis?|tins?|cartons?|boxes?|maunds?|mann?|mun|paao|pao|pau|chhataks?|chatak|kilograms?|kilos?|kg|grams?|gm|g|litres?|liters?|l|pieces?|pcs|each)";
 const STOP_WORDS = new Set([
   "add", "remove", "delete", "take", "out", "please", "change", "set", "update", "correct", "price", "rate",
   "quantity", "qty", "to", "the", "of", "for", "at", "is", "per", "each", "rupee", "rupees", "rs", "pkr",
-  "and", "with", "item", "product", "my", "cart", "do", "not", "found",
+  "and", "with", "item", "product", "my", "cart", "do", "not", "found", "ki", "ka", "ke", "worth", "wala", "wali",
+  "aur", "kar", "dein", "dena", "chahiye", "de",
 ]);
 
 function canonicalize(input: string): string {
@@ -80,16 +92,20 @@ function findProducts(text: string, products: Product[]): { matched?: Product; c
   const query = meaningfulTokens(text);
   if (!query.length) return { candidates: [], ambiguous: false };
 
-  const ranked = products.map((product) => {
-    const normalizedName = canonicalize(product.name);
-    const nameTokens = meaningfulTokens(product.name);
+  const scoreName = (name: string) => {
+    const normalizedName = canonicalize(name);
+    const nameTokens = meaningfulTokens(name);
     const fullPhrase = normalizedName && text.includes(normalizedName);
     let matches = 0;
     for (const nameToken of nameTokens) {
       if (query.includes(nameToken)) matches++;
       else if (query.some((queryToken) => queryToken.length > 3 && levenshtein(queryToken, nameToken) === 1)) matches += 0.75;
     }
-    const score = fullPhrase ? 2 + nameTokens.length : nameTokens.length ? matches / nameTokens.length : 0;
+    return fullPhrase ? 2 + nameTokens.length : nameTokens.length ? matches / nameTokens.length : 0;
+  };
+  const ranked = products.map((product) => {
+    const names = [product.name, ...Object.values(product.translations ?? {}).filter((value): value is string => Boolean(value?.trim()))];
+    const score = Math.max(...names.map(scoreName));
     return { product, score };
   }).filter((entry) => entry.score >= 0.5).sort((a, b) => b.score - a.score);
 
@@ -103,15 +119,22 @@ function findProducts(text: string, products: Product[]): { matched?: Product; c
   };
 }
 
-function parseQuantity(text: string): { value: number; unit?: ReturnType<typeof normalizeProductUnit> } | undefined {
+function parseQuantity(text: string): { value: number; unit?: SpokenUnit } | undefined {
+  text = text.replace(/\d+(?:\.\d+)?\s*\/\s*\d+(?:\.\d+)?/g, " ");
   const match = text.match(new RegExp(`(?:\\b(?:quantity|qty)\\s*(?:is|to)?\\s*)?(\\d+(?:\\.\\d+)?)\\s*(${UNIT_PATTERN})?`, "i"));
   if (!match?.[1]) return undefined;
   const value = Number(match[1]);
   if (!Number.isFinite(value) || value <= 0) return undefined;
-  return { value, unit: normalizeProductUnit(match[2]) };
+  return { value, unit: normalizeSpokenUnit(match[2]) };
 }
 
-function parseRate(text: string, productUnit: Product["unit"]): { value: number; unit: Product["unit"] } | undefined {
+function parseRate(text: string, productUnit: SpokenUnit): { value: number; unit: SpokenUnit; explicit: boolean; perCount?: number } | undefined {
+  const slashCount = text.match(/(?:rate|price)?\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)(?![\d.]|\s*[a-z])/i);
+  if (slashCount?.[1] && slashCount[2]) {
+    const value = Number(slashCount[1]);
+    const perCount = Number(slashCount[2]);
+    if (Number.isFinite(value) && perCount > 0) return { value, unit: productUnit, explicit: true, perCount };
+  }
   const rateLabeled = text.match(/(?:rate|price)\s+(?:is\s+|of\s+|to\s+)?(\d+(?:\.\d+)?)/i);
   const perUnit = text.match(new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:rupees?|rupee|rupay|rupaye|rs\\.?|pkr)?\\s*(?:per|/)\\s*(${UNIT_PATTERN})`, "i"));
   const currencyAmount = text.match(/(\d+(?:\.\d+)?)\s*(?:rupees?|rupee|rupay|rupaye|rs\.?|pkr)\s*(each)?/i);
@@ -126,8 +149,40 @@ function parseRate(text: string, productUnit: Product["unit"]): { value: number;
     ?? match[2]
     ?? (match === currencyAmount && match[2] === "each" ? "each" : undefined)
     ?? (match === eachAmount ? "each" : undefined);
-  return { value, unit: normalizeProductUnit(rateUnit) ?? productUnit };
+  const spoken = normalizeSpokenUnit(rateUnit);
+  return { value, unit: spoken ?? productUnit, explicit: Boolean(spoken) };
 }
+
+const BUDGET_PATTERNS = [
+  /(?:rs\.?|pkr)\s*(\d+(?:\.\d+)?)\s*(?:ki|ka|ke|of|worth)\b/i,
+  /(\d+(?:\.\d+)?)\s*(?:rupees|rs\.?|pkr)\s*(?:ki|ka|ke|of|worth)\b/i,
+  /\bworth\s*(?:of\s*)?(?:rs\.?|rupees|pkr)?\s*(\d+(?:\.\d+)?)/i,
+  /\b(?:rs\.?|pkr)\s*(\d+(?:\.\d+)?)\s*(?:budget)\b/i,
+];
+
+function parseBudget(text: string): { amount: number; rest: string } | undefined {
+  for (const pattern of BUDGET_PATTERNS) {
+    const match = text.match(pattern);
+    if (match?.[1]) {
+      const amount = Number(match[1]);
+      if (Number.isFinite(amount) && amount > 0) return { amount, rest: text.replace(match[0], " ") };
+    }
+  }
+  return undefined;
+}
+
+const PACK_UNITS: SpokenUnit[] = ["packet", "carton", "box"];
+
+/** Base-unit count of one spoken unit, using the product's own pack size for packs. */
+function spokenFactor(spoken: SpokenUnit, product: Product, conversions: UnitConversionSettings): number | undefined {
+  if (spoken === product.unit) return 1;
+  if (PACK_UNITS.includes(spoken) && product.packSize && product.packSize > 0 && !PACK_UNITS.includes(product.unit)) {
+    return product.packSize;
+  }
+  return convertQuantity(1, spoken, product.unit, conversions);
+}
+
+const UNIT_WORDS: Partial<Record<SpokenUnit, string>> = { maund: "maund", pao: "pao", chhatak: "chhatak", packet: "pack", carton: "carton", box: "box", dozen: "dozen", gram: "g" };
 
 function result(kind: VoiceCommandKind, status: VoiceCommandStatus, message: string, fields: Partial<VoiceCommandResult> = {}): VoiceCommandResult {
   return { kind, status, message, ...fields };
@@ -177,18 +232,76 @@ export function parseVoiceTranscript(
     return result(kind, "ready", `${product.name} price is ready to update for this sale.`, { product, price });
   }
 
-  if (!parsedQuantity) return result(kind, "needs-confirmation", "Please confirm the quantity for this item.", { product });
-  const spokenUnit = parsedQuantity.unit ?? product.unit;
-  const quantity = convertQuantity(parsedQuantity.value, spokenUnit, product.unit, conversions);
-  if (quantity === undefined) {
-    return result(kind, "needs-confirmation", `I can’t convert ${spokenUnit} to ${product.unit} without a store setting.`, { product });
+  const budget = parseBudget(text);
+  if (budget) {
+    const labeled = budget.rest.match(/(?:rate|price)\s+(?:is\s+|of\s+|to\s+)?(\d+(?:\.\d+)?)/i);
+    const price = labeled?.[1] ? Number(labeled[1]) : product.price;
+    if (!isDivisibleUnit(product.unit)) {
+      return result(kind, "needs-confirmation", `${product.name} is sold per ${product.unit}, so it can’t be sold by amount. Say a quantity instead.`, { product });
+    }
+    if (!(price > 0)) return result(kind, "needs-confirmation", `Confirm a selling price for ${product.name} before adding it.`, { product });
+    const quantity = calculateBudgetQuantity(budget.amount, price, product.unit);
+    if (quantity === undefined || quantity <= 0) return result(kind, "needs-confirmation", "That amount is too small to bill.", { product });
+    return result(kind, "ready", `${product.name}: ${formatQuantity(quantity)} ${product.unit} for Rs ${budget.amount}.`, {
+      product, quantity, price, lineTotal: roundMoney(budget.amount), soldAs: `Rs ${budget.amount}`,
+    });
   }
 
+  if (!parsedQuantity) return result(kind, "needs-confirmation", "Please confirm the quantity for this item.", { product });
+  const spokenUnit: SpokenUnit = parsedQuantity.unit ?? product.unit;
+  const factor = spokenFactor(spokenUnit, product, conversions);
+  if (factor === undefined || factor <= 0) {
+    const hint = PACK_UNITS.includes(spokenUnit) ? " Set the pack size on this product first." : "";
+    return result(kind, "needs-confirmation", `I can’t convert ${spokenUnit} to ${product.unit} without a store setting.${hint}`, { product });
+  }
+  const quantity = Math.round(parsedQuantity.value * factor * 1e6) / 1e6;
+
   const parsedRate = parseRate(text, product.unit);
-  const price = parsedRate
-    ? convertUnitPrice(parsedRate.value, parsedRate.unit, product.unit, conversions)
-    : product.price;
+  let price: number | undefined = product.price;
+  if (parsedRate) {
+    if (parsedRate.perCount) price = parsedRate.value / parsedRate.perCount;
+    else if (parsedRate.explicit) {
+      const rateFactor = spokenFactor(parsedRate.unit, product, conversions);
+      price = rateFactor ? parsedRate.value / rateFactor : undefined;
+    } else if (spokenUnit !== product.unit && factor !== 1 && (spokenUnit === "maund" || PACK_UNITS.includes(spokenUnit))) {
+      // "3 man daal rate 47500" means 47,500 per man; "2 pack oil rate 8960" means per pack.
+      price = parsedRate.value / factor;
+    } else price = parsedRate.value;
+  }
   if (price === undefined) return result(kind, "needs-confirmation", "That rate unit needs a store conversion before it can be applied.", { product });
   if (price <= 0) return result(kind, "needs-confirmation", `Confirm a selling price for ${product.name} before adding it.`, { product, quantity });
-  return result(kind, "ready", `${product.name} is ready to add.`, { product, quantity, price, lineTotal: quantity * price });
+  const soldAs = spokenUnit !== product.unit ? `${formatQuantity(parsedQuantity.value)} ${UNIT_WORDS[spokenUnit] ?? spokenUnit}` : undefined;
+  return result(kind, "ready", `${product.name} is ready to add.`, { product, quantity, price, lineTotal: roundMoney(quantity * price), soldAs });
+}
+
+const SEGMENT_SPLIT = /\s*(?:,|،|\n|;|\band\b|\baur\b|\bphir\b|\bplus\b|(?:^|\s)اور(?=\s|$)|(?:^|\s)پھر(?=\s|$))\s*/iu;
+
+/** Splits a spoken list ("2 kilo cheeni, 1 darjan anday aur 100 rupay ka doodh") into item phrases. */
+export function splitVoiceSegments(transcript: string): string[] {
+  const parts = transcript.split(SEGMENT_SPLIT).map((part) => part.trim()).filter(Boolean);
+  const segments: string[] = [];
+  for (const part of parts) {
+    const hasName = meaningfulTokens(part).length > 0;
+    if (!hasName && segments.length) segments[segments.length - 1] = `${segments[segments.length - 1]} ${part}`;
+    else segments.push(part);
+  }
+  // A leading fragment without a product ("rate 300") attaches to the next phrase.
+  if (segments.length > 1 && meaningfulTokens(segments[0] ?? "").length === 0) {
+    segments[1] = `${segments[0]} ${segments[1]}`;
+    segments.shift();
+  }
+  return segments;
+}
+
+/** Parses every item in a transcript; a single item behaves exactly like parseVoiceTranscript. */
+export function parseVoiceBill(
+  transcript: string,
+  products: Product[],
+  conversions: UnitConversionSettings,
+  selectedProductId?: string,
+): VoiceCommandResult[] {
+  if (selectedProductId) return [{ ...parseVoiceTranscript(transcript, products, conversions, selectedProductId), segment: transcript }];
+  const segments = splitVoiceSegments(transcript);
+  if (segments.length <= 1) return [{ ...parseVoiceTranscript(transcript, products, conversions), segment: transcript }];
+  return segments.map((segment) => ({ ...parseVoiceTranscript(segment, products, conversions), segment }));
 }

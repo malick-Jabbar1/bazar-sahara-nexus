@@ -17,6 +17,8 @@ import { logAuditEvent } from "@/lib/auditLog";
 import { PricingMargins } from "@/components/products/PricingMargins";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
+import { matchesProductSearch } from "@/lib/productLanguage";
+import { ProductLanguageSelect } from "@/components/products/ProductLanguageSelect";
 
 export default function Products() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -37,9 +39,7 @@ export default function Products() {
   }, []);
 
   const filteredProducts = products.filter(product =>
-    product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    product.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    product.sku.toLowerCase().includes(searchTerm.toLowerCase())
+    matchesProductSearch(product, searchTerm)
   );
 
   const handleExport = () => {
@@ -177,10 +177,11 @@ export default function Products() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <ProductLanguageSelect className="min-h-10 sm:w-[180px]" />
             <div className="flex-1">
               <Input
-                placeholder="Search products..."
+                placeholder="Search in any language..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="max-w-md bg-background/50"

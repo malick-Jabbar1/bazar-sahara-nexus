@@ -1,6 +1,21 @@
 import type { AppSettings, Product } from "@/types";
 
 export type ProductUnit = Product["unit"];
+/** Units a cashier may say or type; traditional weights convert to kg. */
+export type SpokenUnit = ProductUnit | "maund" | "pao" | "chhatak";
+
+/** Pakistani traditional weights in kg: 1 man = 40 kg, 1 pao = 250 g, 1 chhatak = 62.5 g. */
+export const TRADITIONAL_WEIGHTS_KG: Record<"maund" | "pao" | "chhatak", number> = {
+  maund: 40,
+  pao: 0.25,
+  chhatak: 0.0625,
+};
+
+/** Units that can be sold in any fraction (weighed or measured). */
+export const DIVISIBLE_UNITS: ProductUnit[] = ["kg", "gram", "liter", "meter"];
+export function isDivisibleUnit(unit: ProductUnit): boolean {
+  return DIVISIBLE_UNITS.includes(unit);
+}
 
 export interface UnitConversionSettings {
   dozenToPiece: number;
@@ -31,12 +46,25 @@ const UNIT_ALIASES: Record<string, ProductUnit> = {
   service: "service",
 };
 
+const SPOKEN_ALIASES: Record<string, SpokenUnit> = {
+  maund: "maund", maunds: "maund", man: "maund", mann: "maund", mun: "maund", "من": "maund",
+  pao: "pao", pau: "pao", paao: "pao", paav: "pao", "پاؤ": "pao", "پاو": "pao",
+  chhatak: "chhatak", chhataks: "chhatak", chatak: "chhatak", chhattak: "chhatak", "چھٹانک": "chhatak",
+  peti: "packet", petis: "packet", tin: "packet", tins: "packet",
+};
+
+export function normalizeSpokenUnit(value: string | undefined | null): SpokenUnit | undefined {
+  if (!value) return undefined;
+  const key = value.trim().toLowerCase();
+  return SPOKEN_ALIASES[key] ?? UNIT_ALIASES[key];
+}
+
 export function normalizeProductUnit(value: string | undefined | null): ProductUnit | undefined {
   if (!value) return undefined;
   return UNIT_ALIASES[value.trim().toLowerCase()];
 }
 
-function factorToPiece(unit: ProductUnit, settings: UnitConversionSettings): number | undefined {
+function factorToPiece(unit: SpokenUnit, settings: UnitConversionSettings): number | undefined {
   if (unit === "piece") return 1;
   if (unit === "dozen") return settings.dozenToPiece;
   if (unit === "packet") return settings.piecesPerPacket;
@@ -45,8 +73,9 @@ function factorToPiece(unit: ProductUnit, settings: UnitConversionSettings): num
   return undefined;
 }
 
-function factorToKg(unit: ProductUnit, settings: UnitConversionSettings): number | undefined {
+function factorToKg(unit: SpokenUnit, settings: UnitConversionSettings): number | undefined {
   if (unit === "kg") return 1;
+  if (unit === "maund" || unit === "pao" || unit === "chhatak") return TRADITIONAL_WEIGHTS_KG[unit];
   if (unit === "gram") return 1 / settings.gramsPerKg;
   return undefined;
 }
@@ -54,8 +83,8 @@ function factorToKg(unit: ProductUnit, settings: UnitConversionSettings): number
 /** Converts quantities without guessing package sizes the store has not configured. */
 export function convertQuantity(
   quantity: number,
-  fromUnit: ProductUnit,
-  toUnit: ProductUnit,
+  fromUnit: SpokenUnit,
+  toUnit: SpokenUnit,
   settings: UnitConversionSettings = DEFAULT_UNIT_CONVERSIONS,
 ): number | undefined {
   if (!Number.isFinite(quantity) || quantity < 0) return undefined;
@@ -79,8 +108,8 @@ export function convertQuantity(
 /** Converts a price stated per spoken unit into the product's stored base unit. */
 export function convertUnitPrice(
   pricePerUnit: number,
-  fromUnit: ProductUnit,
-  toUnit: ProductUnit,
+  fromUnit: SpokenUnit,
+  toUnit: SpokenUnit,
   settings: UnitConversionSettings = DEFAULT_UNIT_CONVERSIONS,
 ): number | undefined {
   if (!Number.isFinite(pricePerUnit) || pricePerUnit < 0) return undefined;
@@ -88,4 +117,20 @@ export function convertUnitPrice(
   const convertedOne = convertQuantity(1, fromUnit, toUnit, settings);
   if (convertedOne === undefined || convertedOne <= 0) return undefined;
   return pricePerUnit / convertedOne;
+}
+
+/** Quantity of a divisible item a fixed amount of money buys, kept precise so the line totals the budget. */
+export function calculateBudgetQuantity(budget: number, unitPrice: number, unit: ProductUnit): number | undefined {
+  if (!Number.isFinite(budget) || budget <= 0 || !Number.isFinite(unitPrice) || unitPrice <= 0) return undefined;
+  if (!isDivisibleUnit(unit)) return undefined;
+  return Math.round((budget / unitPrice) * 1e6) / 1e6;
+}
+
+export function roundMoney(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+/** Display a quantity with up to 3 decimals, trimming trailing zeros. */
+export function formatQuantity(value: number): string {
+  return Number(value.toFixed(3)).toString();
 }

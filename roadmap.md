@@ -63,3 +63,9 @@
 - [x] Rename product prices and add purchase-price quick editing plus live margin
 - [x] Add Products pricing/margins and Reports profit/loss views with honest cost coverage
 - [x] Verify calculations and signed-in desktop/mobile flows
+
+## Multilingual & wholesale billing (done)
+- [x] Product language dropdown (English/Urdu/Arabic/Persian) on Products, POS and receipt
+- [x] Single-language compact thermal receipt (58/80 mm)
+- [x] Man/Pao/Chhatak and pack-size units, wholesale rate helper
+- [x] Budget (Rs amount) and gram voice billing; multi-item voice sentences

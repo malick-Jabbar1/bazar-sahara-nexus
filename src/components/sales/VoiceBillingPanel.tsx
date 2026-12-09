@@ -7,7 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { getUnitConversions } from "@/lib/unitConversions";
-import { parseVoiceTranscript, type VoiceCommandResult } from "@/lib/voiceBilling";
+import { parseVoiceBill, type VoiceCommandResult } from "@/lib/voiceBilling";
+import { localizedName, speechLanguage, useProductLanguage } from "@/lib/productLanguage";
+import { formatQuantity } from "@/lib/unitConversions";
 
 interface SpeechAlternativeLike { transcript: string }
 interface SpeechResultLike extends ArrayLike<SpeechAlternativeLike> { isFinal: boolean }
@@ -32,7 +34,7 @@ interface VoiceBillingPanelProps {
   items: OrderItem[];
   settings: AppSettings;
   autoOpen?: boolean;
-  onAddProduct: (product: Product, quantity: number, price: number) => boolean;
+  onAddProduct: (product: Product, quantity: number, price: number, soldAs?: string) => boolean;
   onRemoveProduct: (productId: string) => boolean;
   onUpdateQuantity: (productId: string, quantity: number) => boolean;
   onUpdatePrice: (productId: string, price: number) => boolean;
@@ -49,7 +51,10 @@ export function VoiceBillingPanel({
   onUpdatePrice,
 }: VoiceBillingPanelProps) {
   const [expanded, setExpanded] = useState(autoOpen);
-  const [language, setLanguage] = useState("en-PK");
+  const [productLanguage] = useProductLanguage();
+  const [language, setLanguage] = useState(() => speechLanguage(productLanguage));
+  const [batchResults, setBatchResults] = useState<VoiceCommandResult[]>([]);
+  useEffect(() => setLanguage(speechLanguage(productLanguage)), [productLanguage]);
   const [status, setStatus] = useState<"idle" | "listening" | "paused">("idle");
   const [transcript, setTranscript] = useState("");
   const [interim, setInterim] = useState("");
@@ -65,42 +70,43 @@ export function VoiceBillingPanel({
 
   useEffect(() => setExpanded(autoOpen), [autoOpen]);
 
-  const processUtterance = useCallback((utterance: string, forcedProductId?: string) => {
-    const parsed = parseVoiceTranscript(utterance, products, getUnitConversions(settings), forcedProductId);
-    setSelectedProductId("");
-    setLatestResult(parsed);
-    setNotice("");
-    if (parsed.status !== "ready" || !parsed.product) return;
-
+  const applyOne = useCallback((parsed: VoiceCommandResult): VoiceCommandResult => {
+    if (parsed.status !== "ready" || !parsed.product) return parsed;
+    const product = parsed.product;
+    if (parsed.kind !== "add" && !items.some((item) => item.productId === product.id)) {
+      return { ...parsed, status: "needs-confirmation", message: `Add ${product.name} to this sale before changing or removing it.` };
+    }
     let applied = false;
-    if (parsed.kind !== "add" && !items.some((item) => item.productId === parsed.product?.id)) {
-      setLatestResult({
-        ...parsed,
-        status: "needs-confirmation",
-        message: `Add ${parsed.product.name} to this sale before changing or removing it.`,
-      });
-      return;
-    }
     if (parsed.kind === "add" && parsed.quantity !== undefined && parsed.price !== undefined) {
-      applied = onAddProduct(parsed.product, parsed.quantity, parsed.price);
+      applied = onAddProduct(product, parsed.quantity, parsed.price, parsed.soldAs);
     } else if (parsed.kind === "remove") {
-      applied = onRemoveProduct(parsed.product.id);
+      applied = onRemoveProduct(product.id);
     } else if (parsed.kind === "quantity" && parsed.quantity !== undefined) {
-      applied = onUpdateQuantity(parsed.product.id, parsed.quantity);
+      applied = onUpdateQuantity(product.id, parsed.quantity);
     } else if (parsed.kind === "price" && parsed.price !== undefined) {
-      applied = onUpdatePrice(parsed.product.id, parsed.price);
+      applied = onUpdatePrice(product.id, parsed.price);
     }
+    if (applied) return parsed;
+    return {
+      ...parsed,
+      status: "needs-confirmation",
+      message: parsed.kind === "add"
+        ? `There isn’t enough stock to add ${product.name}.`
+        : `Add ${product.name} to this sale before changing or removing it.`,
+    };
+  }, [items, onAddProduct, onRemoveProduct, onUpdateQuantity, onUpdatePrice]);
 
-    if (!applied) {
-      setLatestResult({
-        ...parsed,
-        status: "needs-confirmation",
-        message: parsed.kind === "add"
-          ? `There isn’t enough stock to add ${parsed.product.name}.`
-          : `Add ${parsed.product.name} to this sale before changing or removing it.`,
-      });
-    }
-  }, [products, items, settings, onAddProduct, onRemoveProduct, onUpdateQuantity, onUpdatePrice]);
+  const processUtterance = useCallback((utterance: string, forcedProductId?: string) => {
+    const parsed = parseVoiceBill(utterance, products, getUnitConversions(settings), forcedProductId);
+    setSelectedProductId("");
+    setNotice("");
+    const applied = parsed.map(applyOne);
+    setBatchResults(applied);
+    // Keep the first item that still needs attention in focus so the cashier can fix it.
+    const pending = applied.find((entry) => entry.status !== "ready");
+    setLatestResult(pending ?? applied[applied.length - 1] ?? null);
+    if (pending?.segment && applied.length > 1) setManualText(pending.segment);
+  }, [products, settings, applyOne]);
 
   const startListening = () => {
     if (!SpeechRecognitionConstructor) {
@@ -169,6 +175,7 @@ export function VoiceBillingPanel({
     setTranscript("");
     setManualText("");
     setLatestResult(null);
+    setBatchResults([]);
     setSelectedProductId("");
     setNotice("");
   };
@@ -209,6 +216,8 @@ export function VoiceBillingPanel({
                 <SelectContent>
                   <SelectItem value="en-PK">English / Roman Urdu</SelectItem>
                   <SelectItem value="ur-PK">Urdu</SelectItem>
+                  <SelectItem value="ar-SA">Arabic</SelectItem>
+                  <SelectItem value="fa-IR">Persian</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -238,12 +247,28 @@ export function VoiceBillingPanel({
           <div className="space-y-2">
             <Label htmlFor="voice-manual-text">Billing command</Label>
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Textarea id="voice-manual-text" value={manualText} onChange={(event) => setManualText(event.target.value)} placeholder="Eggs 3 dozen, rate 330 per dozen" rows={2} className="min-h-11 text-base" />
+              <Textarea id="voice-manual-text" value={manualText} onChange={(event) => setManualText(event.target.value)} placeholder="2 kg cheeni, 1 darjan anday aur 100 rupay ka doodh" rows={2} className="min-h-11 text-base" />
               <Button type="button" variant="secondary" className="min-h-11 gap-2 sm:self-end" onClick={() => processUtterance(manualText, selectedProductId || undefined)} disabled={!manualText.trim()}>
                 <Send className="h-4 w-4" />Apply
               </Button>
             </div>
           </div>
+
+          {batchResults.length > 1 && (
+            <ul className="space-y-1 rounded-md border border-border/70 p-3 text-sm" aria-label="Voice items">
+              {batchResults.map((entry, index) => (
+                <li key={index} className="flex items-start justify-between gap-3">
+                  <span className={cn("min-w-0", entry.status === "ready" ? "text-success" : "text-warning")}>
+                    {entry.status === "ready" ? "✓" : "!"} {entry.product ? localizedName(entry.product, productLanguage) : entry.segment}
+                    {entry.status === "ready" && entry.quantity !== undefined && entry.product ? ` · ${formatQuantity(entry.quantity)} ${entry.product.unit}${entry.soldAs ? ` (${entry.soldAs})` : ""}` : ` · ${entry.message}`}
+                  </span>
+                  {entry.status === "ready" && entry.lineTotal !== undefined && (
+                    <span className="shrink-0 tabular-nums">{entry.lineTotal.toLocaleString("en-PK", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
 
           {latestResult && (
             <div className="space-y-3 rounded-md border border-border/70 p-3">
@@ -254,7 +279,7 @@ export function VoiceBillingPanel({
                     <SelectTrigger className="min-h-11"><SelectValue placeholder="Choose an inventory item" /></SelectTrigger>
                     <SelectContent>
                       {products.filter((product) => product.isActive && product.stock > 0).map((product) => (
-                        <SelectItem key={product.id} value={product.id}>{product.name} · {product.unit}</SelectItem>
+                        <SelectItem key={product.id} value={product.id}>{localizedName(product, productLanguage)} · {product.unit}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
@@ -268,7 +293,7 @@ export function VoiceBillingPanel({
               )}
               {selectedItem && (
                 <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
-                  <span>Current quantity: {selectedItem.quantity} {latestResult.product?.unit}</span>
+                  <span>Current quantity: {formatQuantity(selectedItem.quantity)} {latestResult.product?.unit}</span>
                   <span>Current line total: {new Intl.NumberFormat("en-PK", { style: "currency", currency: settings.currency }).format(selectedItem.total)}</span>
                 </div>
               )}

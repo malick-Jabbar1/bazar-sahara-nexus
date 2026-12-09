@@ -113,6 +113,10 @@ export const exportProductsBackup = (products: any[]) => {
     description: p.description ?? '',
     barcode: p.barcode ?? '',
     isActive: p.isActive !== false,
+    name_ur: p.translations?.ur ?? '',
+    name_ar: p.translations?.ar ?? '',
+    name_fa: p.translations?.fa ?? '',
+    pack_size: p.packSize ?? '',
   }));
   return exportToCSV(data, 'products_backup');
 };

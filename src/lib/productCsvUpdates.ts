@@ -3,6 +3,7 @@ import type { Product } from "@/types";
 type EditableProductField = Pick<
   Product,
   "name" | "description" | "category" | "price" | "cost" | "stock" | "minStock" | "unit" | "barcode" | "isActive"
+  | "translations" | "packSize"
 >;
 
 export interface ProductCsvUpdateRow {
@@ -59,11 +60,21 @@ export function parseProductCsvUpdateRows(rows: Record<string, unknown>[]): Prod
       if (field === "barcode") updates.barcode = value;
     }
 
-    const numericFields: Array<["price" | "cost" | "stock" | "minStock", string[]]> = [
+    const translations: NonNullable<Product["translations"]> = {};
+    const nameUr = rowValue(row, ["nameur", "urdu", "urduname"]);
+    const nameAr = rowValue(row, ["namear", "arabic", "arabicname"]);
+    const nameFa = rowValue(row, ["namefa", "persian", "farsi", "persianname"]);
+    if (nameUr) translations.ur = nameUr;
+    if (nameAr) translations.ar = nameAr;
+    if (nameFa) translations.fa = nameFa;
+    if (Object.keys(translations).length) updates.translations = translations;
+
+    const numericFields: Array<["price" | "cost" | "stock" | "minStock" | "packSize", string[]]> = [
       ["price", ["price", "sellingprice"]],
       ["cost", ["cost", "purchasecost"]],
       ["stock", ["stock", "quantity", "qty", "onhand"]],
       ["minStock", ["minstock", "lowstockthreshold"]],
+      ["packSize", ["packsize", "pack", "cartonsize"]],
     ];
 
     for (const [field, aliases] of numericFields) {
@@ -118,6 +129,9 @@ export function planProductCsvUpdates(
     if (row.errors.length > 0) return { ...row, status: "invalid" };
     const product = bySku.get(row.sku.trim().toLowerCase());
     if (!product) return { ...row, status: "not-found" };
-    return { ...row, product, status: "update" };
+    const updates = row.updates.translations
+      ? { ...row.updates, translations: { ...product.translations, ...row.updates.translations } }
+      : row.updates;
+    return { ...row, updates, product, status: "update" };
   });
 }

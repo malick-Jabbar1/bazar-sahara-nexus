@@ -39,6 +39,10 @@ const productSchema = z.object({
   unit: z.enum(['piece', 'dozen', 'packet', 'box', 'carton', 'kg', 'gram', 'liter', 'meter', 'service']),
   supplierId: z.string().optional(),
   isActive: z.boolean(),
+  nameUr: z.string().max(100).optional(),
+  nameAr: z.string().max(100).optional(),
+  nameFa: z.string().max(100).optional(),
+  packSize: z.number().min(0, "Pack size must be 0 or greater").optional(),
 });
 
 type ProductFormData = z.infer<typeof productSchema>;
@@ -108,6 +112,10 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
       unit: 'piece',
       supplierId: 'none',
       isActive: true,
+      nameUr: '',
+      nameAr: '',
+      nameFa: '',
+      packSize: 0,
     },
   });
 
@@ -131,6 +139,10 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
         setValue('unit', product.unit);
         setValue('supplierId', product.supplierId || 'none');
         setValue('isActive', product.isActive);
+        setValue('nameUr', product.translations?.ur || '');
+        setValue('nameAr', product.translations?.ar || '');
+        setValue('nameFa', product.translations?.fa || '');
+        setValue('packSize', product.packSize || 0);
         setTags(product.tags || []);
       } else {
         // Add mode
@@ -143,12 +155,42 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
 
   const margin = productMargin(watch('price'), watch('cost'));
   const currency = settingsStorage.get().currency;
+  const [wholesaleRate, setWholesaleRate] = useState("");
+  const [wholesaleBasis, setWholesaleBasis] = useState<"maund" | "pack">("maund");
+  const watchedUnit = watch('unit');
+  const watchedPack = watch('packSize') || 0;
+  const watchedPrice = watch('price') || 0;
+  const wholesaleHint = watchedPrice > 0
+    ? [watchedUnit === 'kg' ? `1 man (40 kg) = ${currency} ${(watchedPrice * 40).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '',
+       watchedPack > 0 ? `1 pack (${watchedPack} ${watchedUnit}) = ${currency} ${(watchedPrice * watchedPack).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '']
+      .filter(Boolean).join(' · ')
+    : '';
+  const applyWholesaleRate = () => {
+    const rate = parseFloat(wholesaleRate);
+    if (!(rate > 0)) return;
+    let divisor = 0;
+    if (wholesaleBasis === 'maund') divisor = watchedUnit === 'kg' ? 40 : watchedUnit === 'gram' ? 40000 : 0;
+    else divisor = watchedPack;
+    if (!divisor) {
+      toast({ title: "Can’t convert this rate", description: wholesaleBasis === 'maund' ? "A man rate needs the unit set to kg or gram." : "Enter the pack size first.", variant: "destructive" });
+      return;
+    }
+    setValue('price', Math.round((rate / divisor) * 10000) / 10000, { shouldValidate: true });
+  };
 
   const onSubmit = async (data: ProductFormData) => {
     try {
+      const { nameUr, nameAr, nameFa, packSize, ...rest } = data;
+      const translations = {
+        ...(nameUr?.trim() ? { ur: nameUr.trim() } : {}),
+        ...(nameAr?.trim() ? { ar: nameAr.trim() } : {}),
+        ...(nameFa?.trim() ? { fa: nameFa.trim() } : {}),
+      };
       const productData = {
-        ...data,
+        ...rest,
         supplierId: data.supplierId === 'none' ? undefined : data.supplierId,
+        translations: Object.keys(translations).length ? translations : undefined,
+        packSize: packSize && packSize > 0 ? packSize : undefined,
         tags,
       };
 
@@ -360,6 +402,46 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
                 Unit Profit: {currency} {margin.profit.toFixed(2)} · {margin.margin === null ? '—' : `${margin.margin.toFixed(1)}%`} margin
               </Badge>
               {margin.profit < 0 && <p className="text-sm text-destructive mt-2">Sale Price is below Purchase Price.</p>}
+            </div>
+
+            {/* Translations */}
+            <div className="md:col-span-2 grid gap-3 rounded-md border border-border/60 p-3 sm:grid-cols-3">
+              <p className="sm:col-span-3 text-sm font-medium">Names in other languages <span className="font-normal text-muted-foreground">(optional — the main name is used when empty)</span></p>
+              {([["nameUr", "اردو (Urdu)"], ["nameAr", "العربية (Arabic)"], ["nameFa", "فارسی (Persian)"]] as const).map(([key, label]) => (
+                <div key={key}>
+                  <Label htmlFor={key}>{label}</Label>
+                  <Controller name={key} control={control} render={({ field }) => (
+                    <Input {...field} id={key} dir="rtl" value={field.value ?? ""} />
+                  )} />
+                </div>
+              ))}
+            </div>
+
+            {/* Wholesale pack */}
+            <div className="md:col-span-2 grid gap-3 rounded-md border border-border/60 p-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="packSize">Pack / carton size (in {watch('unit')})</Label>
+                <Controller name="packSize" control={control} render={({ field }) => (
+                  <Input {...field} id="packSize" type="number" min="0" step="0.001" value={field.value || ""}
+                    onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} placeholder="e.g. 16" />
+                )} />
+                <p className="mt-1 text-xs text-muted-foreground">Lets you sell “2 pack” or “2 peti”; stock is still counted in {watch('unit')}.</p>
+              </div>
+              <div>
+                <Label htmlFor="wholesaleRate">Set sale price from a wholesale rate</Label>
+                <div className="flex gap-2">
+                  <Input id="wholesaleRate" type="number" min="0" step="0.01" value={wholesaleRate} onChange={(e) => setWholesaleRate(e.target.value)} placeholder="e.g. 47500" />
+                  <Select value={wholesaleBasis} onValueChange={(value) => setWholesaleBasis(value as "maund" | "pack")}>
+                    <SelectTrigger className="w-[130px]" aria-label="Wholesale rate basis"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="maund">per man (40 kg)</SelectItem>
+                      <SelectItem value="pack">per pack</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button type="button" variant="outline" onClick={applyWholesaleRate}>Apply</Button>
+                </div>
+                {wholesaleHint && <p className="mt-1 text-xs text-muted-foreground">{wholesaleHint}</p>}
+              </div>
             </div>
 
             {/* Stock */}
