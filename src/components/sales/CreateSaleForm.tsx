@@ -314,7 +314,10 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
         customerName: customerInfo.customerName || undefined,
         customerEmail: customerInfo.customerEmail || undefined,
         customerPhone: customerInfo.customerPhone || undefined,
-        items: selectedProducts,
+        items: selectedProducts.map(item => {
+          const product = productStorage.getById(item.productId);
+          return { ...item, purchasePrice: product?.cost, unit: product?.unit ?? item.unit };
+        }),
         subtotal,
         tax,
         discount: totalDiscount,

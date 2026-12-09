@@ -6,3 +6,5 @@
 - Phone navigation derives available destinations from the existing role-access menu; why: mobile shortcuts must not create a second permissions system.
 - Username sign-in resolves a profile to an auth session only inside an Edge Function; why: staff email addresses and account credentials must never be exposed to anonymous browser queries.
 - Manual sales use a pure validated order builder and do not mutate inventory; history deletion removes only the order with a sync tombstone, not payments, stock, or loyalty, because historical record edits are not refunds or physical stock movements.
+
+- Purchase tax and both profit views share pure tested calculations; historical sales retain checkout-time purchase prices, and missing costs stay explicitly unavailable rather than being replaced by current catalog prices, because price edits must not rewrite past profit.

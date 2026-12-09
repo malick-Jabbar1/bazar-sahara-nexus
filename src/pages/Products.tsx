@@ -14,6 +14,8 @@ import { exportProducts, exportInventoryReport, exportProductsBackup } from "@/l
 import { seedKaryanaProducts } from "@/lib/seedProducts";
 import { syncManager } from "@/lib/syncManager";
 import { logAuditEvent } from "@/lib/auditLog";
+import { PricingMargins } from "@/components/products/PricingMargins";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 
 export default function Products() {
@@ -190,7 +192,14 @@ export default function Products() {
 
       <QuickBarcodeLookup />
 
-      <ProductsTable products={filteredProducts} suppliers={suppliers} onProductUpdate={loadData} />
+      <Tabs defaultValue="catalog" className="space-y-5">
+        <TabsList className="w-full sm:w-auto h-auto flex-wrap">
+          <TabsTrigger value="catalog">Products</TabsTrigger>
+          <TabsTrigger value="margins">Pricing & Margins</TabsTrigger>
+        </TabsList>
+        <TabsContent value="catalog"><ProductsTable products={filteredProducts} suppliers={suppliers} onProductUpdate={loadData} /></TabsContent>
+        <TabsContent value="margins"><PricingMargins products={filteredProducts} /></TabsContent>
+      </Tabs>
 
       <AddProductForm
         open={isFormOpen}

@@ -57,3 +57,9 @@
 - [ ] Enable QA-team scheduled email delivery after a verified sender domain is configured.
 - [x] Confirm signed-in access to Products and visibility of catalog, import, and update actions without changing store records.
 - [ ] Verify a product import/edit against an isolated test store; the current shared sync model makes mutating a live store during QA unsafe.
+
+## Purchase tax and dual profit views
+- [x] Add optional purchase-order tax defaulting to zero with validated totals
+- [x] Rename product prices and add purchase-price quick editing plus live margin
+- [x] Add Products pricing/margins and Reports profit/loss views with honest cost coverage
+- [x] Verify calculations and signed-in desktop/mobile flows

@@ -84,6 +84,7 @@ export interface OrderItem {
   productId: string;
   productName: string;
   unit?: Product['unit'];
+  purchasePrice?: number;
   quantity: number;
   price: number;
   total: number;

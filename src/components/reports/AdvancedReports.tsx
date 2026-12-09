@@ -6,6 +6,7 @@ import { InventoryReport } from "./InventoryReport";
 import { CustomerReport } from "./CustomerReport";
 import { LoyaltyReport } from "./LoyaltyReport";
 import { ExpenseReport } from "./ExpenseReport";
+import { ProfitLossReport } from "./ProfitLossReport";
 import { LocationReport } from "./LocationReport";
 
 export function AdvancedReports() {
@@ -13,7 +14,7 @@ export function AdvancedReports() {
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-      <TabsList className="grid w-full grid-cols-2 lg:grid-cols-6 h-auto gap-2">
+      <TabsList className="grid w-full grid-cols-2 lg:grid-cols-7 h-auto gap-2">
         <TabsTrigger value="sales" className="gap-2 py-3">
           <BarChart3 className="h-4 w-4" />
           <span className="hidden sm:inline">Sales</span>
@@ -38,7 +39,13 @@ export function AdvancedReports() {
           <MapPin className="h-4 w-4" />
           <span className="hidden sm:inline">Locations</span>
         </TabsTrigger>
+        <TabsTrigger value="profit" className="gap-2 py-3">
+          <TrendingUp className="h-4 w-4 shrink-0" />
+          <span>Profit & Loss</span>
+        </TabsTrigger>
       </TabsList>
+
+      <TabsContent value="profit"><ProfitLossReport /></TabsContent>
 
       <TabsContent value="sales" className="space-y-4">
         <SalesReports />

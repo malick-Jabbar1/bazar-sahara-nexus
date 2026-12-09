@@ -22,6 +22,8 @@ import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
 import { syncManager } from "@/lib/syncManager";
+import { productMargin } from "@/lib/profitAnalysis";
+import { settingsStorage } from "@/lib/storage";
 import { logAuditEvent } from "@/lib/auditLog";
 
 const productSchema = z.object({
@@ -91,7 +93,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
   const [tags, setTags] = useState<string[]>(product?.tags || []);
   const [newTag, setNewTag] = useState('');
 
-  const { control, handleSubmit, reset, setValue, formState: { errors, isSubmitting } } = useForm<ProductFormData>({
+  const { control, handleSubmit, reset, setValue, watch, formState: { errors, isSubmitting } } = useForm<ProductFormData>({
     resolver: zodResolver(productSchema),
     defaultValues: {
       name: '',
@@ -138,6 +140,9 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
       }
     }
   }, [open, product, reset, setValue]);
+
+  const margin = productMargin(watch('price'), watch('cost'));
+  const currency = settingsStorage.get().currency;
 
   const onSubmit = async (data: ProductFormData) => {
     try {
@@ -308,13 +313,14 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
 
             {/* Price */}
             <div>
-              <Label htmlFor="price">Price *</Label>
+              <Label htmlFor="price">Sale Price *</Label>
               <Controller
                 name="price"
                 control={control}
                 render={({ field }) => (
                   <Input
                     {...field}
+                    id={field.name}
                     type="number"
                     step="0.01"
                     min="0"
@@ -329,13 +335,14 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
 
             {/* Cost */}
             <div>
-              <Label htmlFor="cost">Cost</Label>
+              <Label htmlFor="cost">Purchase Price</Label>
               <Controller
                 name="cost"
                 control={control}
                 render={({ field }) => (
                   <Input
                     {...field}
+                    id={field.name}
                     type="number"
                     step="0.01"
                     min="0"
@@ -346,6 +353,13 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
                 )}
               />
               {errors.cost && <p className="text-sm text-destructive mt-1">{errors.cost.message}</p>}
+            </div>
+
+            <div className="md:col-span-2">
+              <Badge variant={margin.profit < 0 ? "destructive" : "secondary"}>
+                Unit Profit: {currency} {margin.profit.toFixed(2)} · {margin.margin === null ? '—' : `${margin.margin.toFixed(1)}%`} margin
+              </Badge>
+              {margin.profit < 0 && <p className="text-sm text-destructive mt-2">Sale Price is below Purchase Price.</p>}
             </div>
 
             {/* Stock */}

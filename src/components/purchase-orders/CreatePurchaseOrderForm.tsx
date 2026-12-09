@@ -12,6 +12,7 @@ import { purchaseOrderStorage, supplierStorage, productStorage } from "@/lib/sto
 import { syncManager } from "@/lib/syncManager";
 import { PurchaseOrderItem } from "@/types";
 import { Plus, Trash2 } from "lucide-react";
+import { purchaseTotals } from "@/lib/profitAnalysis";
 import { Card } from "@/components/ui/card";
 
 const formSchema = z.object({
@@ -19,6 +20,7 @@ const formSchema = z.object({
   status: z.enum(["draft", "sent", "confirmed", "received", "cancelled"]),
   expectedDate: z.string().optional(),
   notes: z.string().optional(),
+  taxRate: z.number().finite().min(0, "Tax rate must be zero or greater"),
 });
 
 interface CreatePurchaseOrderFormProps {
@@ -39,6 +41,7 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
     resolver: zodResolver(formSchema),
     defaultValues: {
       status: "draft",
+      taxRate: 0,
       notes: "",
     },
   });
@@ -98,9 +101,8 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
 
   const calculateTotals = () => {
     const subtotal = items.reduce((sum, item) => sum + item.total, 0);
-    const tax = subtotal * 0.18; // 18% tax
-    const total = subtotal + tax;
-    return { subtotal, tax, total };
+    const rate = form.watch("taxRate");
+    return purchaseTotals(subtotal, Number.isFinite(rate) && rate >= 0 ? rate : 0);
   };
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
@@ -125,7 +127,7 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
         return;
       }
 
-      const { subtotal, tax, total } = calculateTotals();
+      const { subtotal, tax, total } = purchaseTotals(items.reduce((sum, item) => sum + item.total, 0), values.taxRate);
 
       const purchaseOrder = purchaseOrderStorage.add({
         supplierId: values.supplierId,
@@ -231,6 +233,14 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
           )}
         />
 
+        <FormField control={form.control} name="taxRate" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Tax Rate (%) — Optional</FormLabel>
+            <FormControl><Input type="number" min="0" step="any" {...field} onChange={e => field.onChange(e.target.value === "" ? 0 : Number(e.target.value))} /></FormControl>
+            <FormMessage />
+          </FormItem>
+        )} />
+
         {/* Add Items Section */}
         <div className="space-y-2">
           <FormLabel>Add Products</FormLabel>
@@ -242,7 +252,7 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
               <SelectContent>
                 {products.map((product) => (
                   <SelectItem key={product.id} value={product.id}>
-                    {product.name} (Cost: PKR {product.cost.toFixed(2)})
+                    {product.name} (Purchase Price: PKR {product.cost.toFixed(2)})
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -304,7 +314,7 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
                   <span>PKR {subtotal.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-sm">
-                  <span>Tax (18%):</span>
+                  <span>Tax:</span>
                   <span>PKR {tax.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between font-bold text-lg pt-2 border-t">

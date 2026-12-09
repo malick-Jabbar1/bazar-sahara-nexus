@@ -41,6 +41,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [quickEditId, setQuickEditId] = useState<string | null>(null);
   const [draftPrice, setDraftPrice] = useState("");
+  const [draftCost, setDraftCost] = useState("");
   const [draftStock, setDraftStock] = useState("");
   const { toast } = useToast();
   
@@ -59,18 +60,25 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
   const startQuickEdit = (product: Product) => {
     setQuickEditId(product.id);
     setDraftPrice(String(product.price));
+    setDraftCost(String(product.cost));
     setDraftStock(String(product.stock));
   };
 
   const cancelQuickEdit = () => {
     setQuickEditId(null);
     setDraftPrice("");
+    setDraftCost("");
     setDraftStock("");
   };
 
   const saveQuickEdit = (product: Product) => {
     const price = Number(draftPrice);
     const stock = Number(draftStock);
+    const cost = Number(draftCost);
+    if (!draftCost.trim() || !Number.isFinite(cost) || cost < 0) {
+      toast({ title: "Check the Purchase Price", description: "Enter a purchase price of zero or more.", variant: "destructive" });
+      return;
+    }
     if (!draftPrice.trim() || !Number.isFinite(price) || price <= 0) {
       toast({ title: "Check the price", description: "Enter a price greater than zero.", variant: "destructive" });
       return;
@@ -80,7 +88,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
       return;
     }
 
-    const updated = productStorage.update(product.id, { price, stock });
+    const updated = productStorage.update(product.id, { price, cost, stock });
     if (!updated) {
       toast({ title: "Update failed", description: "This product could not be updated.", variant: "destructive" });
       return;
@@ -90,8 +98,8 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
       product_name: updated.name,
       sku: updated.sku,
       source: "quick_price_quantity_edit",
-      before: { price: product.price, stock: product.stock },
-      after: { price, stock },
+      before: { price: product.price, cost: product.cost, stock: product.stock },
+      after: { price, cost, stock },
     });
     syncManager.syncProducts();
     onProductUpdate();
@@ -160,7 +168,8 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
               <TableHead>Product</TableHead>
               <TableHead>Category</TableHead>
               <TableHead>SKU</TableHead>
-              <TableHead>Price</TableHead>
+              <TableHead>Sale Price</TableHead>
+              <TableHead>Purchase Price</TableHead>
               <TableHead>On hand</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Supplier</TableHead>
@@ -192,8 +201,11 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                   <TableCell className="font-mono text-sm">{product.sku}</TableCell>
                   <TableCell className="font-medium">
                     {isQuickEditing ? (
-                      <Input aria-label={`Price for ${product.name}`} type="number" min="0.01" step="0.01" value={draftPrice} onChange={(event) => setDraftPrice(event.target.value)} className="w-28" />
+                      <Input aria-label={`Sale Price for ${product.name}`} type="number" min="0.01" step="0.01" value={draftPrice} onChange={(event) => setDraftPrice(event.target.value)} className="w-28" />
                     ) : formatCurrency(product.price)}
+                  </TableCell>
+                  <TableCell className="font-medium">
+                    {isQuickEditing ? <Input aria-label={`Purchase Price for ${product.name}`} type="number" min="0" step="0.01" value={draftCost} onChange={e => setDraftCost(e.target.value)} className="w-28" /> : formatCurrency(product.cost)}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
@@ -225,7 +237,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                     ) : (
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover-scale">
+                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover-scale" aria-label={`Actions for ${product.name}`}>
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -288,7 +300,7 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                   </div>
                 ) : <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover-scale">
+                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover-scale" aria-label={`Actions for ${product.name}`}>
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -319,10 +331,14 @@ export function ProductsTable({ products, suppliers, onProductUpdate }: Products
                   <p className="font-mono">{product.sku}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">Price</p>
+                  <p className="text-muted-foreground">Sale Price</p>
                   {isQuickEditing ? (
-                    <Input aria-label={`Price for ${product.name}`} type="number" min="0.01" step="0.01" value={draftPrice} onChange={(event) => setDraftPrice(event.target.value)} />
+                    <Input aria-label={`Sale Price for ${product.name}`} type="number" min="0.01" step="0.01" value={draftPrice} onChange={(event) => setDraftPrice(event.target.value)} />
                   ) : <p className="font-medium">{formatCurrency(product.price)}</p>}
+                </div>
+                <div>
+                  <p className="text-muted-foreground">Purchase Price</p>
+                  {isQuickEditing ? <Input aria-label={`Purchase Price for ${product.name}`} type="number" min="0" step="0.01" value={draftCost} onChange={e => setDraftCost(e.target.value)} /> : <p className="font-medium">{formatCurrency(product.cost)}</p>}
                 </div>
                 <div>
                   <p className="text-muted-foreground">On hand</p>
