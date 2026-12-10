@@ -1,3 +1,4 @@
+import { settlePayment } from "./receivables";
 import type { Order, Product } from '@/types';
 
 export interface ManualSaleLine {
@@ -19,6 +20,11 @@ export interface ManualSaleInput {
   lines: ManualSaleLine[];
   date: string;
   customerName: string;
+  customerId?: string;
+  customerPhone?: string;
+  receivedAmount?: number;
+  paymentChannel?: string;
+  paymentReference?: string;
   paymentMethod: Order['paymentMethod'];
   discount: number;
   taxRate: number;
@@ -62,17 +68,23 @@ export function buildManualSale(input: ManualSaleInput, id: string, now = new Da
   const tax = roundMoney((subtotal - input.discount) * input.taxRate / 100);
   const total = roundMoney(subtotal - input.discount + tax);
   if (!Number.isFinite(total)) throw new Error('Sale total is too large.');
+  const settlement = settlePayment(total, input.receivedAmount ?? (input.paymentMethod === 'credit' ? 0 : total));
+  if (settlement.dueAmount > 0 && !input.customerId && !input.customerName.trim()) throw new Error('Enter a customer name for the Receivable Amount.');
   return {
     id,
     orderNumber: `MAN-${id}`,
     customerName: input.customerName.trim() || undefined,
+    customerId: input.customerId,
+    customerPhone: input.customerPhone,
+    paymentChannel: input.paymentChannel,
+    paymentReference: input.paymentReference,
     items,
     subtotal,
     tax,
     discount: input.discount,
     total,
     status: 'confirmed',
-    paymentStatus: input.paymentMethod === 'credit' ? 'pending' : 'paid',
+    ...settlement,
     paymentMethod: input.paymentMethod,
     notes: input.notes.trim() || undefined,
     createdAt: date.toISOString(),

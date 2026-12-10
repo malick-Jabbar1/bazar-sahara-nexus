@@ -21,6 +21,7 @@ import { syncHistoryManager } from './syncHistory';
 import { pushNotificationManager } from './pushNotifications';
 import { offlineManager } from './offlineManager';
 import { conflictManager } from './conflictManager';
+import { receivableStorage } from './receivableStorage';
 
 type SyncCallback = () => void;
 type SyncStatusCallback = (status: SyncStatus) => void;
@@ -37,6 +38,7 @@ export type SyncEventType =
   | 'SUPPLIER_UPDATE'
   | 'PRODUCT_UPDATE'
   | 'ORDER_UPDATE'
+  | 'RECEIVABLE_PAYMENT_UPDATE'
   | 'CUSTOMER_UPDATE'
   | 'RETURN_UPDATE'
   | 'STOCK_ADJUSTMENT_UPDATE'
@@ -381,6 +383,9 @@ class RealtimeSyncManager {
           this.trackReceivedSync('orders', message.data, message.senderId);
         }
         break;
+      case 'RECEIVABLE_PAYMENT_UPDATE':
+        if (Array.isArray(message.data)) { receivableStorage.merge(message.data); this.trackReceivedSync('receivable payments', message.data, message.senderId); }
+        break;
       case 'CUSTOMER_UPDATE':
         if (Array.isArray(message.data)) {
           const merged = mergeRecordsWithConflictDetection(
@@ -561,6 +566,7 @@ class RealtimeSyncManager {
       suppliers: supplierStorage.getAll(),
       products: productStorage.getAll(),
       orders: orderStorage.getAll(),
+      receivablePayments: receivableStorage.getAll(),
       customers: customerStorage.getAll(),
       returns: returnStorage.getAll(),
       adjustments: adjustmentStorage.getAll(),
@@ -609,6 +615,7 @@ class RealtimeSyncManager {
       orderStorage.save(mergeRecords(orderStorage.getAll(), data.orders));
       totalRecords += data.orders.length;
     }
+    if (data.receivablePayments?.length) { receivableStorage.merge(data.receivablePayments); totalRecords += data.receivablePayments.length; }
     if (data.customers?.length) {
       customerStorage.save(mergeRecords(customerStorage.getAll(), data.customers));
       totalRecords += data.customers.length;
@@ -690,6 +697,8 @@ class RealtimeSyncManager {
     this.broadcast('PRODUCT_UPDATE', data);
     this.trackSentSync('products', data);
   }
+
+  public syncReceivablePayments() { this.broadcast('RECEIVABLE_PAYMENT_UPDATE', receivableStorage.getAll()); }
 
   public syncOrders() {
     const data = orderStorage.getAll();

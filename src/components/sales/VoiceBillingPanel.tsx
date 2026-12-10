@@ -34,7 +34,7 @@ interface VoiceBillingPanelProps {
   items: OrderItem[];
   settings: AppSettings;
   autoOpen?: boolean;
-  onAddProduct: (product: Product, quantity: number, price: number, soldAs?: string) => boolean;
+  onAddProduct: (product: Product, quantity: number, price: number, soldAs?: string, lineTotal?: number) => boolean;
   onRemoveProduct: (productId: string) => boolean;
   onUpdateQuantity: (productId: string, quantity: number) => boolean;
   onUpdatePrice: (productId: string, price: number) => boolean;
@@ -78,7 +78,7 @@ export function VoiceBillingPanel({
     }
     let applied = false;
     if (parsed.kind === "add" && parsed.quantity !== undefined && parsed.price !== undefined) {
-      applied = onAddProduct(product, parsed.quantity, parsed.price, parsed.soldAs);
+      applied = onAddProduct(product, parsed.quantity, parsed.price, parsed.soldAs, parsed.lineTotal);
     } else if (parsed.kind === "remove") {
       applied = onRemoveProduct(product.id);
     } else if (parsed.kind === "quantity" && parsed.quantity !== undefined) {
@@ -108,6 +108,9 @@ export function VoiceBillingPanel({
     if (pending?.segment && applied.length > 1) setManualText(pending.segment);
   }, [products, settings, applyOne]);
 
+  const processRef = useRef(processUtterance);
+  processRef.current = processUtterance;
+
   const startListening = () => {
     if (!SpeechRecognitionConstructor) {
       setNotice("Speech recognition isn’t available in this browser. Type a billing command below instead.");
@@ -133,7 +136,7 @@ export function VoiceBillingPanel({
           const utterance = finalText.trim();
           setTranscript((previous) => [previous, utterance].filter(Boolean).join("\n"));
           setManualText(utterance);
-          processUtterance(utterance);
+          processRef.current(utterance);
         }
       };
       recognition.onerror = (event) => {

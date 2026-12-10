@@ -69,3 +69,11 @@
 - [x] Single-language compact thermal receipt (58/80 mm)
 - [x] Man/Pao/Chhatak and pack-size units, wholesale rate helper
 - [x] Budget (Rs amount) and gram voice billing; multi-item voice sentences
+
+## Voice invoice and Receivable Amount
+- [ ] Accept product names one by one in voice billing and preserve all selected items
+- [ ] POS invoice table with editable Qty/Unit and Amount, two-way calculations and mobile scrolling
+- [ ] Partial payments in POS and Manual Sale with customer-linked receivables
+- [ ] Receivable Amount sidebar/page, ledger, multi-method collections, voucher/WhatsApp and filters
+- [ ] Show paid/due amounts in receipts, sales history and collection reports
+- [ ] Test calculations and authenticated complete flows

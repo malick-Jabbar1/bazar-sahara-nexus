@@ -31,6 +31,10 @@ import { ProductLanguageSelect } from "@/components/products/ProductLanguageSele
 import { isRtl, localizedName, matchesProductSearch, useProductLanguage } from "@/lib/productLanguage";
 import { formatQuantity, roundMoney } from "@/lib/unitConversions";
 
+import { PosInvoiceTable } from "./PosInvoiceTable";
+import { PaymentMethodSelect } from "./PaymentMethodSelect";
+import { broadMethod, settlePayment } from "@/lib/receivables";
+
 interface CreateSaleFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -52,6 +56,9 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
     setSelectedProductsState(value);
   };
   const [productLanguage] = useProductLanguage();
+  const [receivedText, setReceivedText] = useState("");
+  const [channel, setChannel] = useState("cash");
+  const [reference, setReference] = useState("");
   const [productSearch, setProductSearch] = useState("");
   const [customerInfo, setCustomerInfo] = useState({
     customerId: '',
@@ -95,13 +102,14 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
       setAppliedCoupon(null);
       setNotes('');
       setPaymentMethod('cash');
+      setReceivedText(''); setChannel('cash'); setReference('');
       setUseSplitPayment(false);
       setPaymentSplits([]);
       setPointsToRedeem(0);
     }
   }, [open]);
 
-  const addProductWithDetails = (product: Product, quantity: number, price: number, soldAs?: string): boolean => {
+  const addProductWithDetails = (product: Product, quantity: number, price: number, soldAs?: string, lineTotal?: number): boolean => {
     if (quantity <= 0 || price <= 0) return false;
     const existingItem = itemsRef.current.find(item => item.productId === product.id);
     const nextQuantity = Math.round(((existingItem?.quantity ?? 0) + quantity) * 1e6) / 1e6;
@@ -127,7 +135,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
         soldAs,
         quantity,
         price,
-        total: roundMoney(quantity * price),
+        total: lineTotal ?? roundMoney(quantity * price),
       };
       setSelectedProducts(prev => [...prev, newItem]);
     }
@@ -323,6 +331,17 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
       return;
     }
 
+    let settlement;
+    try {
+      const received = useSplitPayment ? paymentSplits.filter(p => p.method !== "credit").reduce((sum, p) => sum + p.amount, 0)
+        : receivedText === "" ? (paymentMethod === "credit" ? 0 : total) : Number(receivedText);
+      settlement = settlePayment(total, received);
+      if (settlement.dueAmount > 0 && !customerInfo.customerId && !customerInfo.customerName.trim()) throw new Error("Select or enter a customer name to record the Receivable Amount.");
+    } catch (error) { toast({ title: "Check payment", description: error instanceof Error ? error.message : "Invalid payment", variant: "destructive" }); return; }
+    for (const item of selectedProducts) {
+      const product = productStorage.getById(item.productId);
+      if (!product || product.stock < item.quantity) { toast({ title: "Insufficient stock", description: item.productName, variant: "destructive" }); return; }
+    }
     try {
       // Create the order
       const orderData = {
@@ -340,7 +359,9 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
         couponCode: appliedCoupon?.code,
         total,
         status: 'confirmed' as const,
-        paymentStatus: 'paid' as const,
+        ...settlement,
+        paymentChannel: useSplitPayment ? undefined : channel,
+        paymentReference: reference || undefined,
         paymentMethod: useSplitPayment ? 'cash' : paymentMethod,
         paymentSplits: useSplitPayment ? paymentSplits : undefined,
         notes: notes || undefined,
@@ -458,7 +479,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 gap-6">
           {/* Product Selection */}
           <div className="space-y-4">
             <VoiceBillingPanel
@@ -667,48 +688,13 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
                     <p>No products selected</p>
                   </div>
                 ) : (
-                  <div className="space-y-3 max-h-48 overflow-y-auto">
-                    {selectedProducts.map((item) => (
-                      <div key={item.productId} className="flex items-center gap-3 p-2 border rounded">
-                        <div className="flex-1">
-                          <div className="font-medium text-sm" dir={isRtl(productLanguage) ? "rtl" : undefined}>{localizedName(item, productLanguage)}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {formatCurrency(item.price)}/{item.unit ?? "each"}{item.soldAs ? ` · ${item.soldAs}` : ""} · {formatCurrency(item.total)}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => updateQuantity(item.productId, item.quantity - 1)}
-                            className="h-6 w-6 p-0"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </Button>
-                          <span className="text-sm font-medium min-w-8 text-center tabular-nums">{formatQuantity(item.quantity)}</span>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => updateQuantity(item.productId, item.quantity + 1)}
-                            className="h-6 w-6 p-0"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </Button>
-                          <div className="text-sm font-medium min-w-[60px] text-right">
-                            {formatCurrency(item.total)}
-                          </div>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => removeProduct(item.productId)}
-                            className="h-6 w-6 p-0 text-destructive hover:text-destructive"
-                          >
-                            <X className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <PosInvoiceTable items={selectedProducts} products={products} settings={settings} language={productLanguage}
+                    onRemove={removeProduct} onChange={(id, changes) => {
+                      const product = products.find(p => p.id === id);
+                      if (!product || changes.quantity <= 0 || changes.quantity > product.stock) return false;
+                      setSelectedProducts(prev => prev.map(i => i.productId === id ? { ...i, ...changes } : i));
+                      return true;
+                    }} />
                 )}
               </CardContent>
             </Card>
@@ -770,18 +756,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
                     <div>
                       <Label>Payment Method</Label>
                       {!useSplitPayment ? (
-                        <Select value={paymentMethod} onValueChange={(value) => setPaymentMethod(value as typeof paymentMethod)} disabled={useSplitPayment}>
-                          <SelectTrigger>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="cash">Cash</SelectItem>
-                            <SelectItem value="card">Card</SelectItem>
-                            <SelectItem value="bank">Bank Transfer</SelectItem>
-                            <SelectItem value="mobile">Mobile Payment</SelectItem>
-                            <SelectItem value="credit">Credit</SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <PaymentMethodSelect value={channel} allowCredit onChange={value => { setChannel(value); setPaymentMethod(value === "credit" ? "credit" : broadMethod(value)); }} />
                       ) : (
                         <Button
                           variant="outline"
@@ -809,6 +784,11 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
                     {useSplitPayment ? 'Use Single Payment' : 'Use Split Payment'}
                   </Button>
 
+                  {!useSplitPayment && <div className="grid gap-3 sm:grid-cols-2">
+                    <div><Label htmlFor="pos-received">Amount Received</Label><Input id="pos-received" type="number" min="0" step="0.01" value={receivedText} onChange={e => setReceivedText(e.target.value)} placeholder={paymentMethod === "credit" ? "0.00" : total.toFixed(2)} /></div>
+                    <div><Label htmlFor="pos-reference">Transaction reference / TID</Label><Input id="pos-reference" value={reference} onChange={e => setReference(e.target.value)} /></div>
+                    <div className="sm:col-span-2 flex justify-between font-semibold"><span>Receivable Amount</span><span>{formatCurrency(Math.max(0, total - (receivedText === "" ? (paymentMethod === "credit" ? 0 : total) : Number(receivedText))))}</span></div>
+                  </div>}
                   <div>
                     <Label>Notes</Label>
                     <Textarea

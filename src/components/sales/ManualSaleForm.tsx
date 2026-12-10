@@ -23,6 +23,9 @@ import { VoiceSearchButton } from '@/components/sales/VoiceSearchButton';
 import { splitVoiceSegments } from '@/lib/voiceBilling';
 import { ProductLanguageSelect } from '@/components/products/ProductLanguageSelect';
 import type { Product } from '@/types';
+import { customerStorage } from '@/lib/storage';
+import { PaymentMethodSelect } from './PaymentMethodSelect';
+import { broadMethod } from '@/lib/receivables';
 
 type FormLine = ManualSaleLine & { qtyText: string; budgetText?: string; amountText?: string; qtyError?: string; qtyHint?: string; packSize?: number };
 const DIVISIBLE_CHIPS = ['50 g', '100 g', '1 pao', 'adha kilo', '1 kg'];
@@ -249,13 +252,19 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
               <Button type="button" variant="outline" className="gap-2" onClick={() => setInput(prev => ({ ...prev, lines: [...prev.lines, newLine()] }))}><Plus className="h-4 w-4" />Add more item</Button>
               <Button type="button" variant="secondary" className="gap-2" onClick={() => setPickerOpen(true)} disabled={!products.length}><ListChecks className="h-4 w-4" />Select from catalog</Button>
             </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><Label>Existing customer</Label><Select value={input.customerId ?? 'new'} onValueChange={id => {
+                const customer = customerStorage.getAll().find(c => c.id === id);
+                setInput(prev => ({ ...prev, customerId: customer?.id, customerName: customer?.name ?? '', customerPhone: customer?.phone ?? '' }));
+              }}><SelectTrigger aria-label="Existing customer"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="new">New / named customer</SelectItem>{customerStorage.getAll().map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select></div>
+              <div><Label htmlFor="manual-phone">Customer phone</Label><Input id="manual-phone" value={input.customerPhone ?? ''} onChange={e => setInput({ ...input, customerPhone: e.target.value })} /></div>
+              <div><Label htmlFor="manual-received">Amount Received</Label><Input id="manual-received" type="number" min="0" step="0.01" value={input.receivedAmount ?? ''} placeholder={input.paymentMethod === 'credit' ? '0.00' : preview?.total.toFixed(2) ?? 'Full amount'} onChange={e => setInput({ ...input, receivedAmount: e.target.value === '' ? undefined : Number(e.target.value) })} /></div>
+              <div><Label htmlFor="manual-reference">Transaction reference / TID</Label><Input id="manual-reference" value={input.paymentReference ?? ''} onChange={e => setInput({ ...input, paymentReference: e.target.value })} /></div>
+              {preview && <div className="flex justify-between font-semibold sm:col-span-2"><span>Receivable Amount</span><span>{money(preview.dueAmount ?? 0)}</span></div>}
+            </div>
             <div className="grid gap-4 sm:grid-cols-3">
               <div className="space-y-2"><Label htmlFor="manual-payment">Payment method</Label>
-                <Select value={input.paymentMethod} onValueChange={value => setInput({ ...input, paymentMethod: value as ManualSaleInput['paymentMethod'] })}>
-                  <SelectTrigger id="manual-payment"><SelectValue /></SelectTrigger><SelectContent>
-                    <SelectItem value="cash">Cash</SelectItem><SelectItem value="card">Card</SelectItem><SelectItem value="bank">Bank</SelectItem><SelectItem value="mobile">Mobile</SelectItem><SelectItem value="credit">Khata / Credit (unpaid)</SelectItem>
-                  </SelectContent>
-                </Select>
+                <PaymentMethodSelect value={input.paymentChannel ?? input.paymentMethod} allowCredit onChange={value => setInput({ ...input, paymentChannel: value, paymentMethod: value === 'credit' ? 'credit' : broadMethod(value) })} />
               </div>
               <div className="space-y-2"><Label htmlFor="manual-discount">Discount ({settings.currency})</Label><Input id="manual-discount" type="number" min="0" step="0.01" required value={Number.isFinite(input.discount) ? input.discount : ''} onChange={e => setInput({ ...input, discount: e.target.valueAsNumber })} /></div>
               <div className="space-y-2"><Label htmlFor="manual-tax">Tax (%)</Label><Input id="manual-tax" type="number" min="0" max="100" step="0.01" required value={Number.isFinite(input.taxRate) ? input.taxRate : ''} onChange={e => setInput({ ...input, taxRate: e.target.valueAsNumber })} /></div>
