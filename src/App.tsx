@@ -13,6 +13,7 @@ import Suppliers from "./pages/Suppliers";
 import Products from "./pages/Products";
 import Sales from "./pages/Sales";
 import Customers from "./pages/Customers";
+import ReceivableAmount from "./pages/ReceivableAmount";
 import Returns from "./pages/Returns";
 import StockAdjustments from "./pages/StockAdjustments";
 import PurchaseOrders from "./pages/PurchaseOrders";
@@ -78,6 +79,7 @@ function AuthenticatedApp() {
         <Route path="/products" element={<RoleGate path="/products"><Products /></RoleGate>} />
         <Route path="/sales" element={<RoleGate path="/sales"><Sales /></RoleGate>} />
         <Route path="/customers" element={<RoleGate path="/customers"><Customers /></RoleGate>} />
+        <Route path="/receivable-amount" element={<RoleGate path="/receivable-amount"><ReceivableAmount /></RoleGate>} />
         <Route path="/returns" element={<RoleGate path="/returns"><Returns /></RoleGate>} />
         <Route path="/stock-adjustments" element={<RoleGate path="/stock-adjustments"><StockAdjustments /></RoleGate>} />
         <Route path="/purchase-orders" element={<RoleGate path="/purchase-orders"><PurchaseOrders /></RoleGate>} />

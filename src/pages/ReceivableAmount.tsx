@@ -53,11 +53,15 @@ export default function ReceivableAmount() {
     window.addEventListener('storage', refresh); window.addEventListener('receivables-changed', refresh);
     return () => { off(); window.removeEventListener('storage', refresh); window.removeEventListener('receivables-changed', refresh); };
   }, []);
-  const orders = useMemo(() => orderStorage.getAll(), [version]);
+  const orders = useMemo(() => receivableStorage.getOrders(), [version]);
   const payments = useMemo(() => receivableStorage.getAll(), [version]);
   const rows = useMemo(() => summarizeReceivables(orders), [orders]);
   const query = params.get('search') ?? ''; const filter = params.get('filter') ?? 'balance';
   const filtered = rows.filter(r => `${r.name} ${r.phone ?? ''}`.toLowerCase().includes(query.toLowerCase()) && (filter === 'all' || (filter === 'balance' ? r.due > 0 : r.due === 0)));
+  useEffect(() => {
+    const key = params.get('customer');
+    if (key) { const row = rows.find(r => r.key === key); if (row && row.due > 0) openCollect(row); const next = new URLSearchParams(params); next.delete('customer'); setParams(next, { replace: true }); }
+  }, [params, rows]);
   const totalDue = rows.reduce((s, r) => s + r.due, 0);
   const today = payments.filter(p => isToday(new Date(p.receivedAt)));
   const collectedToday = today.reduce((s, p) => s + p.amount, 0);
@@ -72,15 +76,16 @@ export default function ReceivableAmount() {
     if (!phone) { toast({ title: 'Phone number needed', description: `Add a phone number for ${name} before sharing.`, variant: 'destructive' }); return; }
     let digits = phone.replace(/\D/g, '');
     if (digits.startsWith('00')) digits = digits.slice(2);
-    if (settings.country === 'Pakistan' && digits.startsWith('0')) digits = '92' + digits.slice(1);
+    if (settings.currency === 'PKR' && digits.startsWith('0')) digits = '92' + digits.slice(1);
     window.open(`https://wa.me/${digits}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
   const receive = () => {
     if (!collect || saving) return;
     setSaving(true); setError('');
     try {
-      const fresh = summarizeReceivables(orderStorage.getAll()).find(r => r.key === collect.key);
+      const fresh = summarizeReceivables(receivableStorage.getOrders()).find(r => r.key === collect.key);
       if (!fresh) throw new Error('Customer bills could not be found.');
+      if (method === 'other' && !note.trim()) throw new Error('Name the payment method in the Note field.');
       const payment = receivableStorage.receive({ customerKey: fresh.key, customerName: fresh.name, amount: Number(amount), method, reference: reference.trim() || undefined,
         note: note.trim() || undefined, receivedAt: new Date().toISOString(), receivedBy: user?.id });
       void logAuditEvent('payment_received', { payment_id: payment.id, amount: payment.amount, payment_method: method, customer_name: fresh.name, allocations: payment.allocations, reference: payment.reference });

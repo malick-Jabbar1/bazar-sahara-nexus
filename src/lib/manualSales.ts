@@ -68,6 +68,7 @@ export function buildManualSale(input: ManualSaleInput, id: string, now = new Da
   const tax = roundMoney((subtotal - input.discount) * input.taxRate / 100);
   const total = roundMoney(subtotal - input.discount + tax);
   if (!Number.isFinite(total)) throw new Error('Sale total is too large.');
+  if (input.paymentMethod === 'credit' && (input.receivedAmount ?? 0) > 0) throw new Error('Choose the payment method used for the received amount.');
   const settlement = settlePayment(total, input.receivedAmount ?? (input.paymentMethod === 'credit' ? 0 : total));
   if (settlement.dueAmount > 0 && !input.customerId && !input.customerName.trim()) throw new Error('Enter a customer name for the Receivable Amount.');
   return {

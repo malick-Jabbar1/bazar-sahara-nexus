@@ -7,10 +7,10 @@ const ROLE_ROUTES: Record<AppRole, string[]> = {
     "/", "/suppliers", "/products", "/sales", "/customers", "/returns",
     "/stock-adjustments", "/purchase-orders", "/expenses", "/coupons",
     "/employees", "/inventory-alerts", "/loyalty", "/locations",
-    "/reports", "/settings", "/profile",
+    "/reports", "/settings", "/profile", "/receivable-amount",
   ],
   cashier: [
-    "/", "/sales", "/customers", "/returns", "/coupons", "/loyalty", "/profile", "/settings",
+    "/", "/sales", "/customers", "/receivable-amount", "/returns", "/coupons", "/loyalty", "/profile", "/settings",
   ],
   stock_keeper: [
     "/", "/products", "/stock-adjustments", "/purchase-orders",
@@ -32,6 +32,7 @@ export function getMenuItems(role: AppRole | null) {
     { title: "Products", url: "/products" },
     { title: "Sales", url: "/sales" },
     { title: "Customers", url: "/customers" },
+    { title: "Receivable Amount", url: "/receivable-amount" },
     { title: "Returns", url: "/returns" },
     { title: "Stock Adjustments", url: "/stock-adjustments" },
     { title: "Purchase Orders", url: "/purchase-orders" },

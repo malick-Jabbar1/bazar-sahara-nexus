@@ -18,6 +18,7 @@ import {
   Award,
   MapPin,
   Shield,
+  Wallet,
 } from "lucide-react";
 
 import {
@@ -40,6 +41,7 @@ const iconMap: Record<string, any> = {
   "/products": Package,
   "/sales": ShoppingCart,
   "/customers": UserCircle,
+  "/receivable-amount": Wallet,
   "/returns": RotateCcw,
   "/stock-adjustments": ClipboardList,
   "/purchase-orders": FileText,

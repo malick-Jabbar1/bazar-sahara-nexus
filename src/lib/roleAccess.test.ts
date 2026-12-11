@@ -21,3 +21,8 @@ describe("Admin Panel visibility", () => {
     expect(canAccessRoute(null, "/admin")).toBe(false);
   });
 });
+
+describe('Receivable Amount access', () => {
+  it('allows admin, manager and cashier', () => { for (const role of ['admin','manager','cashier'] as const) expect(canAccessRoute(role, '/receivable-amount')).toBe(true); });
+  it('does not give stock keepers access to collections', () => expect(canAccessRoute('stock_keeper', '/receivable-amount')).toBe(false));
+});

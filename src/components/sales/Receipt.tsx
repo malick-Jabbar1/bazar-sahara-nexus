@@ -1,3 +1,4 @@
+import { orderDue, orderPaid, paymentMethodLabel } from "@/lib/receivables";
 import { forwardRef } from "react";
 import { Order } from "@/types";
 import { settingsStorage } from "@/lib/storage";
@@ -73,7 +74,10 @@ export const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(({ order, langua
       {order.discount > 0 && <div className={row}><span>{t.discount}</span><span dir="ltr">-{money(order.discount)}</span></div>}
       {order.tax > 0 && <div className={row}><span>{t.tax}</span><span dir="ltr">{money(order.tax)}</span></div>}
       <div className={`${row} my-1 border-y-2 border-black py-0.5 text-[16px] font-extrabold`}><span>{t.total}</span><span dir="ltr">{settings.currency} {money(order.total)}</span></div>
-      <div className={row}><span>{t.payment}</span><span className="uppercase" dir="ltr">{order.paymentMethod} · {order.paymentStatus}</span></div>
+      <div className={row}><span>{t.payment}</span><span className="uppercase" dir="ltr">{paymentMethodLabel(order.paymentChannel ?? order.paymentMethod)} · {order.paymentStatus}</span></div>
+      <div className={row}><span>{t.paid}</span><span dir="ltr">{settings.currency} {money(orderPaid(order))}</span></div>
+      <div className={`${row} font-extrabold`}><span>{t.due}</span><span dir="ltr">{settings.currency} {money(orderDue(order))}</span></div>
+      {order.paymentReference && <div className={row}><span>Ref</span><span dir="ltr">{order.paymentReference}</span></div>}
       {order.notes && <div className="mt-1">{t.notes}: {order.notes}</div>}
       {rule}
       <div className="flex flex-col items-center gap-0.5 py-1">

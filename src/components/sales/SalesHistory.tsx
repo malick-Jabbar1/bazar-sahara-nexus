@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { customerKey, orderDue, orderPaid, paymentMethodLabel } from "@/lib/receivables";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
@@ -32,6 +34,7 @@ export function SalesHistory() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [paidStatusFilter, setPaidStatusFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
   const [dateFilter, setDateFilter] = useState<string>("all");
   const [filteredOrders, setFilteredOrders] = useState<Order[]>([]);
@@ -45,6 +48,8 @@ export function SalesHistory() {
 
   useEffect(() => {
     loadOrders();
+    const off = realtimeSyncManager.onSync(loadOrders);
+    return () => { off(); };
   }, []);
 
   useEffect(() => {
@@ -70,6 +75,8 @@ export function SalesHistory() {
       filtered = filtered.filter(order => order.paymentMethod === paymentFilter);
     }
 
+    if (paidStatusFilter !== "all") filtered = filtered.filter(o => o.paymentStatus === paidStatusFilter);
+
     // Date filter
     if (dateFilter !== "all") {
       const orderDate = (order: Order) => new Date(order.createdAt);
@@ -88,7 +95,7 @@ export function SalesHistory() {
     }
 
     setFilteredOrders(filtered);
-  }, [searchQuery, statusFilter, paymentFilter, dateFilter, orders]);
+  }, [searchQuery, statusFilter, paymentFilter, paidStatusFilter, dateFilter, orders]);
 
   const loadOrders = () => {
     const allOrders = orderStorage.getAll();
@@ -266,6 +273,7 @@ export function SalesHistory() {
                 />
               </div>
               
+              <Select value={paidStatusFilter} onValueChange={setPaidStatusFilter}><SelectTrigger className="w-[150px]" aria-label="Payment status filter"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">All Payments</SelectItem><SelectItem value="paid">Paid</SelectItem><SelectItem value="partial">Partial</SelectItem><SelectItem value="pending">Pending</SelectItem></SelectContent></Select>
               <Select value={dateFilter} onValueChange={setDateFilter}>
                 <SelectTrigger className="w-[140px]">
                   <Calendar className="h-4 w-4 mr-2" />
@@ -376,11 +384,15 @@ export function SalesHistory() {
                         </TableCell>
                         <TableCell>
                           <Badge variant={getPaymentBadgeVariant(order.paymentMethod)}>
-                            {order.paymentMethod}
+                            {paymentMethodLabel(order.paymentChannel ?? order.paymentMethod)}
                           </Badge>
+                          <div className="mt-1 text-xs capitalize">{order.paymentStatus}</div>
+                          <div className="text-xs">Paid: {formatCurrency(orderPaid(order))}</div>
+                          {orderDue(order) > 0 && <div className="text-xs font-semibold text-primary">Due: {formatCurrency(orderDue(order))}</div>}
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
+                          <div className="flex flex-wrap items-center justify-end gap-1">
+                            {orderDue(order) > 0 && <Button asChild size="sm" variant="outline"><Link to={`/receivable-amount?customer=${encodeURIComponent(customerKey(order) ?? '')}`}>Receive</Link></Button>}
                             <Button
                               variant="ghost"
                               size="icon"
@@ -460,7 +472,9 @@ export function SalesHistory() {
                         </div>
                       </div>
 
-                      <div className="flex gap-2">
+                      <div className="mb-2 text-sm">Paid: {formatCurrency(orderPaid(order))} · Receivable Amount: {formatCurrency(orderDue(order))} · {order.paymentStatus}</div>
+                      {orderDue(order) > 0 && <Button asChild variant="outline" size="sm" className="mb-2"><Link to={`/receivable-amount?customer=${encodeURIComponent(customerKey(order) ?? '')}`}>Receive Payment</Link></Button>}
+                      <div className="flex flex-wrap gap-2">
                         <Button
                           variant="outline"
                           size="sm"
@@ -605,6 +619,9 @@ export function SalesHistory() {
                         </Badge>
                       </div>
                       
+                      <div className="flex justify-between"><span>Amount Received</span><span>{formatCurrency(orderPaid(selectedOrder))}</span></div>
+                      <div className="flex justify-between font-semibold"><span>Receivable Amount</span><span>{formatCurrency(orderDue(selectedOrder))}</span></div>
+                      {orderDue(selectedOrder) > 0 && <Button asChild><Link to={`/receivable-amount?customer=${encodeURIComponent(customerKey(selectedOrder) ?? '')}`}>Receive Payment</Link></Button>}
                       {/* Split Payment Details */}
                       {selectedOrder.paymentSplits && selectedOrder.paymentSplits.length > 0 && (
                         <div className="space-y-2 pt-2 border-t">

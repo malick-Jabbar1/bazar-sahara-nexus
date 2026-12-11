@@ -22,6 +22,7 @@ import { pushNotificationManager } from './pushNotifications';
 import { offlineManager } from './offlineManager';
 import { conflictManager } from './conflictManager';
 import { receivableStorage } from './receivableStorage';
+import { financialArchive } from './financialArchive';
 
 type SyncCallback = () => void;
 type SyncStatusCallback = (status: SyncStatus) => void;
@@ -39,6 +40,7 @@ export type SyncEventType =
   | 'PRODUCT_UPDATE'
   | 'ORDER_UPDATE'
   | 'RECEIVABLE_PAYMENT_UPDATE'
+  | 'FINANCIAL_ARCHIVE_UPDATE'
   | 'CUSTOMER_UPDATE'
   | 'RETURN_UPDATE'
   | 'STOCK_ADJUSTMENT_UPDATE'
@@ -383,6 +385,9 @@ class RealtimeSyncManager {
           this.trackReceivedSync('orders', message.data, message.senderId);
         }
         break;
+      case 'FINANCIAL_ARCHIVE_UPDATE':
+        if (Array.isArray(message.data)) { financialArchive.merge(message.data); this.trackReceivedSync('financial archive', message.data, message.senderId); }
+        break;
       case 'RECEIVABLE_PAYMENT_UPDATE':
         if (Array.isArray(message.data)) { receivableStorage.merge(message.data); this.trackReceivedSync('receivable payments', message.data, message.senderId); }
         break;
@@ -567,6 +572,7 @@ class RealtimeSyncManager {
       products: productStorage.getAll(),
       orders: orderStorage.getAll(),
       receivablePayments: receivableStorage.getAll(),
+      financialArchive: financialArchive.getAll(),
       customers: customerStorage.getAll(),
       returns: returnStorage.getAll(),
       adjustments: adjustmentStorage.getAll(),
@@ -615,6 +621,7 @@ class RealtimeSyncManager {
       orderStorage.save(mergeRecords(orderStorage.getAll(), data.orders));
       totalRecords += data.orders.length;
     }
+    if (data.financialArchive?.length) { financialArchive.merge(data.financialArchive); totalRecords += data.financialArchive.length; }
     if (data.receivablePayments?.length) { receivableStorage.merge(data.receivablePayments); totalRecords += data.receivablePayments.length; }
     if (data.customers?.length) {
       customerStorage.save(mergeRecords(customerStorage.getAll(), data.customers));
@@ -698,11 +705,12 @@ class RealtimeSyncManager {
     this.trackSentSync('products', data);
   }
 
-  public syncReceivablePayments() { this.broadcast('RECEIVABLE_PAYMENT_UPDATE', receivableStorage.getAll()); }
+  public syncReceivablePayments() { this.broadcast('RECEIVABLE_PAYMENT_UPDATE', receivableStorage.getAll()); this.broadcast('FINANCIAL_ARCHIVE_UPDATE', financialArchive.getAll()); }
 
   public syncOrders() {
     const data = orderStorage.getAll();
     this.broadcast('ORDER_UPDATE', data);
+    this.broadcast('FINANCIAL_ARCHIVE_UPDATE', financialArchive.getAll());
     this.trackSentSync('orders', data);
   }
 

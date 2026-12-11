@@ -1,3 +1,4 @@
+import { financialArchive } from "./financialArchive";
 // localStorage utilities with graceful migration support
 
 import { Supplier, SalesData, AppSettings, Product, Order, Customer, Return, StockAdjustment, PurchaseOrder, Expense } from '@/types';
@@ -435,7 +436,7 @@ export const orderStorage = {
     };
     
     orders.push(newOrder);
-    orderStorage.save(orders);
+    if (!orderStorage.save(orders)) throw new Error('Could not save sale on this device.');
     return newOrder;
   },
 
@@ -452,7 +453,7 @@ export const orderStorage = {
     };
     
     orders[index] = updatedOrder;
-    orderStorage.save(orders);
+    if (!orderStorage.save(orders)) return null;
     return updatedOrder;
   },
 
@@ -462,6 +463,8 @@ export const orderStorage = {
     
     if (filtered.length === orders.length) return false;
     
+    const deleted = orders.find(o => o.id === id);
+    if (deleted && !financialArchive.merge([deleted])) return false;
     if (!orderStorage.save(filtered)) return false;
     if (!tombstones.add(id)) {
       orderStorage.save(orders);

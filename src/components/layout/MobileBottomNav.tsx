@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import {
   Award, BarChart3, Bell, ClipboardList, FileText, LayoutDashboard, MapPin, Mic,
   Package, Receipt, RotateCcw, Settings, Shield, ShoppingCart, Ticket, UserCircle,
-  UserCog, Users, MoreHorizontal,
+  UserCog, Users, MoreHorizontal, Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -17,6 +17,7 @@ const icons: Record<string, typeof LayoutDashboard> = {
   "/products": Package,
   "/sales": ShoppingCart,
   "/customers": UserCircle,
+  "/receivable-amount": Wallet,
   "/returns": RotateCcw,
   "/stock-adjustments": ClipboardList,
   "/purchase-orders": FileText,

@@ -72,16 +72,16 @@ export function useProductLanguage(): [ProductLanguage, (language: ProductLangua
 export const RECEIPT_LABELS: Record<ProductLanguage, Record<string, string>> = {
   en: { order: "Order #", date: "Date", customer: "Customer", item: "Item", qty: "Qty", rate: "Rate", amount: "Amount",
     subtotal: "Subtotal", discount: "Discount", tax: "Tax", total: "TOTAL", payment: "Payment", status: "Status", notes: "Notes",
-    items: "Items", thanks: "Thank you for shopping at MJ Traders!", net: "Net" },
+    paid: "Amount Paid", due: "Receivable Amount", items: "Items", thanks: "Thank you for shopping at MJ Traders!", net: "Net" },
   ur: { order: "آرڈر نمبر", date: "تاریخ", customer: "گاہک", item: "آئٹم", qty: "تعداد", rate: "ریٹ", amount: "رقم",
     subtotal: "ذیلی کل", discount: "رعایت", tax: "ٹیکس", total: "کل رقم", payment: "ادائیگی", status: "حیثیت", notes: "نوٹ",
-    items: "اشیاء", thanks: "ایم جے ٹریڈرز سے خریداری کا شکریہ!", net: "خالص" },
+    paid: "وصول شدہ رقم", due: "قابل وصول رقم", items: "اشیاء", thanks: "ایم جے ٹریڈرز سے خریداری کا شکریہ!", net: "خالص" },
   ar: { order: "رقم الطلب", date: "التاريخ", customer: "العميل", item: "الصنف", qty: "الكمية", rate: "السعر", amount: "المبلغ",
     subtotal: "المجموع الفرعي", discount: "الخصم", tax: "الضريبة", total: "الإجمالي", payment: "الدفع", status: "الحالة", notes: "ملاحظات",
-    items: "الأصناف", thanks: "شكراً لتسوقكم من إم جي تريدرز!", net: "صافي" },
+    paid: "المبلغ المدفوع", due: "المبلغ المستحق", items: "الأصناف", thanks: "شكراً لتسوقكم من إم جي تريدرز!", net: "صافي" },
   fa: { order: "شماره سفارش", date: "تاریخ", customer: "مشتری", item: "کالا", qty: "تعداد", rate: "نرخ", amount: "مبلغ",
     subtotal: "جمع جزء", discount: "تخفیف", tax: "مالیات", total: "جمع کل", payment: "پرداخت", status: "وضعیت", notes: "یادداشت",
-    items: "اقلام", thanks: "از خرید شما از ام جی تریدرز سپاسگزاریم!", net: "خالص" },
+    paid: "مبلغ پرداخت شده", due: "مبلغ قابل دریافت", items: "اقلام", thanks: "از خرید شما از ام جی تریدرز سپاسگزاریم!", net: "خالص" },
 };
 
 export const UNIT_LABELS: Record<ProductLanguage, Record<string, string>> = {

@@ -206,3 +206,8 @@ All colors MUST be HSL.
     transform: translateY(0);
   }
 }
+
+/* Branded thermal payment vouchers must remain crisp independently of app theme. */
+:root { --paper-background: 0 0% 100%; --paper-foreground: 0 0% 0%; }
+.payment-voucher { background: hsl(var(--paper-background)); color: hsl(var(--paper-foreground)); font-family: 'Courier New', monospace; }
+.payment-voucher * { border-color: hsl(var(--paper-foreground)); }

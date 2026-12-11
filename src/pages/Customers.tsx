@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CustomersTable } from "@/components/customers/CustomersTable";
@@ -45,7 +46,8 @@ export default function Customers() {
             Manage your customer database and relationships
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button asChild variant="outline"><Link to="/receivable-amount">Receive Payment</Link></Button>
           <Button 
             variant="outline" 
             onClick={handleExport}

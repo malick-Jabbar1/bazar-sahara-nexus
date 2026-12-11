@@ -47,3 +47,11 @@ describe('buildManualSale catalog lines', () => {
     expect(order.total).toBe(100);
   });
 });
+
+describe('manual partial payments', () => {
+  it('receives 400 on a 600 bill with 200 receivable', () => {
+    const o = buildManualSale({ ...input(), lines:[{ id:'one', name:'Rice', unit:'kg', quantity:2, price:300 }], taxRate:0, receivedAmount:400 }, 'sale', now);
+    expect(o).toMatchObject({ total:600, paidAmount:400, dueAmount:200, paymentStatus:'partial' });
+  });
+  it('requires a customer for an unpaid balance', () => expect(() => buildManualSale({ ...input(), customerName:'', receivedAmount:0 }, 'sale', now)).toThrow('customer'));
+});

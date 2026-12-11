@@ -124,7 +124,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
 
     if (existingItem) {
       setSelectedProducts(prev => prev.map(item => item.productId === product.id
-        ? { ...item, quantity: nextQuantity, price, total: roundMoney(nextQuantity * price), soldAs: undefined }
+        ? { ...item, quantity: nextQuantity, price, total: item.price === price ? roundMoney(item.total + (lineTotal ?? quantity * price)) : roundMoney(nextQuantity * price), soldAs: undefined }
         : item));
     } else {
       const newItem: OrderItem = {
@@ -335,6 +335,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
     try {
       const received = useSplitPayment ? paymentSplits.filter(p => p.method !== "credit").reduce((sum, p) => sum + p.amount, 0)
         : receivedText === "" ? (paymentMethod === "credit" ? 0 : total) : Number(receivedText);
+      if (!useSplitPayment && paymentMethod === "credit" && received > 0) throw new Error("Choose the method used to pay the received amount, not Unpaid.");
       settlement = settlePayment(total, received);
       if (settlement.dueAmount > 0 && !customerInfo.customerId && !customerInfo.customerName.trim()) throw new Error("Select or enter a customer name to record the Receivable Amount.");
     } catch (error) { toast({ title: "Check payment", description: error instanceof Error ? error.message : "Invalid payment", variant: "destructive" }); return; }
