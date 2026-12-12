@@ -85,5 +85,6 @@
 - [x] Subscription payment ledger that extends renewal and unblocks; WhatsApp renewal reminders
 - [x] Device backup download / WhatsApp share / restore
 - [x] Premium A4 branded invoice beside thermal receipts
-- [ ] Platform WhatsApp number and payment account for lock screen and reminders (waits on owner)
+- [x] Platform WhatsApp number on lock screen
+- [ ] Payment account details for renewal reminders (waits on owner)
 - [ ] "Open store as admin" support switch (not built: a sign-in-as-another-user feature needs separate design)

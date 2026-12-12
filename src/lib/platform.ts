@@ -1,6 +1,8 @@
 /** Platform owner details shown on lock screens and renewal reminders. */
 export const PLATFORM_SUPPORT = {
   name: "Pioneer Digital Solutions",
-  whatsapp: "",
+  /** International format for WhatsApp links. */
+  whatsapp: "923127955084",
+  displayPhone: "0312-7955084",
   paymentDetails: "",
 };
