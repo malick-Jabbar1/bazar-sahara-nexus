@@ -77,3 +77,13 @@
 - [x] Receivable Amount sidebar/page, ledger, multi-method collections, voucher/WhatsApp and filters
 - [x] Show paid/due amounts in receipts, sales history and collection reports
 - [x] Test calculations and authenticated complete flows
+
+## Super Admin platform
+- [x] Client stores with allotted branding, colours, logo, terms and module switches
+- [x] Allotted usernames/passwords visible to Super Admin, password reset, extra staff logins
+- [x] Monthly / Yearly / Forever plans, block/unblock, auto-lock after grace, offline and clock-rollback checks, lock screen
+- [x] Subscription payment ledger that extends renewal and unblocks; WhatsApp renewal reminders
+- [x] Device backup download / WhatsApp share / restore
+- [x] Premium A4 branded invoice beside thermal receipts
+- [ ] Platform WhatsApp number and payment account for lock screen and reminders (waits on owner)
+- [ ] "Open store as admin" support switch (not built: a sign-in-as-another-user feature needs separate design)

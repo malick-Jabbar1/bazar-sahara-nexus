@@ -36,6 +36,13 @@
       "when": 1796800652539,
       "tag": "0004_lock_notification_history",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797066973322,
+      "tag": "0005_super_admin_platform",
+      "breakpoints": true
     }
   ]
 }

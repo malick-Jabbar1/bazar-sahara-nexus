@@ -16,3 +16,8 @@
 - Receivable settlement, FIFO allocations and ledger/report calculations live in pure tested helpers; collection receipts are append-only and separate from sales revenue, because subsequent payments must not count as new sales.
 - Financial order archives retain debts and payment evidence after sales-history deletion without restoring the history or changing stock, because deleting a historical entry is not debt cancellation.
 - Receivable records follow the existing offline local-storage and realtime synchronization model; payment method selection records confirmed receipts only, because naming a wallet or card is not a payment-provider integration.
+
+- Multi-store platform: Super Admin is `platform_admins` (not an app_role) and every store write goes through the `super-admin` Edge Function after an `is_platform_admin` check; why: store admins keep the existing admin role without gaining platform control.
+- Store business records stay in device local storage; Cloud holds only store branding, logins, licence status and subscription payments; why: client data stays on the client's device and Cloud cost stays flat.
+- Licence locking uses the pure tested `storeLicense.ts` (Forever never payment-locks, grace days, clock-rollback and 5-day offline limits); why: lock decisions must be identical online, offline and in Super Admin.
+- Allotted branding is cached by `storeBrand.ts` and mirrored into store settings so every printout reads one source; why: receipts must print the right brand offline.

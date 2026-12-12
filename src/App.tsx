@@ -26,6 +26,9 @@ import Locations from "./pages/Locations";
 import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import AdminPanel from "./pages/AdminPanel";
+import SuperAdmin from "./pages/SuperAdmin";
+import { useStore } from "./hooks/useStore";
+import { StoreLockScreen } from "./components/store/StoreLockScreen";
 import ConvergenceRuns from "./pages/ConvergenceRuns";
 import Profile from "./pages/Profile";
 import CustomerPortal from "./pages/CustomerPortal";
@@ -72,6 +75,7 @@ function AuthenticatedApp() {
 
   return (
     <FirstLoginPasswordGate>
+    <StoreLicenseGate>
     <AppLayout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
@@ -92,13 +96,29 @@ function AuthenticatedApp() {
         <Route path="/reports" element={<RoleGate path="/reports"><Reports /></RoleGate>} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/super-admin" element={<SuperAdminGate><SuperAdmin /></SuperAdminGate>} />
         <Route path="/admin" element={<RoleGate path="/admin"><AdminPanel /></RoleGate>} />
         <Route path="/admin/convergence" element={<RoleGate path="/admin"><ConvergenceRuns /></RoleGate>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppLayout>
+    </StoreLicenseGate>
     </FirstLoginPasswordGate>
   );
+}
+
+function StoreLicenseGate({ children }: { children: React.ReactNode }) {
+  const { verdict, loading } = useStore();
+  if (loading) return <div className="min-h-svh flex items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  if (verdict?.locked) return <StoreLockScreen verdict={verdict} />;
+  return <>{children}</>;
+}
+
+function SuperAdminGate({ children }: { children: React.ReactNode }) {
+  const { isPlatformAdmin, loading } = useStore();
+  if (loading) return <div className="min-h-[40vh] flex items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
+  if (!isPlatformAdmin) return <Navigate to="/" replace />;
+  return <>{children}</>;
 }
 
 function FirstLoginPasswordGate({ children }: { children: React.ReactNode }) {

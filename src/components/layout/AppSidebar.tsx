@@ -34,6 +34,9 @@ import {
 } from "@/components/ui/sidebar";
 import { useAuth } from "@/hooks/useAuth";
 import { getMenuItems, isAdminPanelUser } from "@/lib/roleAccess";
+import { useStore, useStoreBrand } from "@/hooks/useStore";
+import { moduleEnabled } from "@/lib/storeBrand";
+import { Crown } from "lucide-react";
 
 const iconMap: Record<string, any> = {
   "/": LayoutDashboard,
@@ -60,7 +63,9 @@ export function AppSidebar() {
   const location = useLocation();
   const { role, user } = useAuth();
   const currentPath = location.pathname;
-  const menuItems = getMenuItems(role);
+  const brand = useStoreBrand();
+  const { isPlatformAdmin, verdict } = useStore();
+  const menuItems = getMenuItems(role).filter((i) => i.url !== "/receivable-amount" || moduleEnabled(brand, "receivables"));
   const isCollapsed = state === "collapsed";
 
   const isActive = (path: string) => {
@@ -80,12 +85,13 @@ export function AppSidebar() {
         {/* App Header */}
         <div className="p-4 border-b border-sidebar-border/50">
           <div className="flex items-center gap-2">
+            {brand.logo_url ? <img src={brand.logo_url} alt="" className="w-8 h-8 rounded-lg bg-white object-contain" /> : (
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[hsl(220,80%,55%)] to-[hsl(240,85%,65%)] flex items-center justify-center shadow-glow">
               <Store className="w-5 h-5 text-white drop-shadow-lg" />
-            </div>
+            </div>)}
             {!isCollapsed && (
               <div>
-                <h2 className="font-bold text-lg text-white drop-shadow-md">MJ Traders</h2>
+                <h2 className="font-bold text-lg text-white drop-shadow-md">{brand.name}</h2>
                 <p className="text-xs text-white/80 font-medium">Powered by Pioneer Digital Solutions</p>
               </div>
             )}
@@ -117,6 +123,17 @@ export function AppSidebar() {
                 );
               })}
 
+              {isPlatformAdmin && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild>
+                    <NavLink to="/super-admin" className={getNavCls({ isActive: isActive("/super-admin") })} title={isCollapsed ? "Super Admin" : ""}>
+                      <Crown className="w-5 h-5" />
+                      {!isCollapsed && <span className="font-medium">Super Admin</span>}
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
+
               {/* Admin-only link */}
               {role === "admin" && isAdminPanelUser(user?.email) && (
                 <SidebarMenuItem>
@@ -141,7 +158,7 @@ export function AppSidebar() {
           <div className="flex items-center gap-2">
             <div className="w-2 h-2 bg-success rounded-full animate-pulse shadow-success" />
             {!isCollapsed && (
-              <span className="text-xs text-white/80 font-medium">System Online</span>
+              <span className="text-xs text-white/80 font-medium">{verdict && verdict.state !== "active" && verdict.state !== "forever" ? verdict.message : "System Online"}</span>
             )}
           </div>
         </div>

@@ -52,5 +52,7 @@ Deno.serve(async (request) => {
     .eq("user_id", user.id);
   if (profileError) return response({ error: "Password changed, but account setup could not be completed. Sign in and try again." }, 500);
 
+  await admin.from("store_credentials").update({ issued_password: null, changed_by_user: true, updated_at: new Date().toISOString() }).eq("user_id", user.id);
+
   return response({ ok: true });
 });

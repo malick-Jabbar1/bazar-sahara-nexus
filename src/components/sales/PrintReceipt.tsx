@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Receipt } from "./Receipt";
+import { PremiumInvoice } from "./PremiumInvoice";
 import { Order } from "@/types";
 import { Printer } from "lucide-react";
 
@@ -25,8 +26,12 @@ interface PrintReceiptProps {
 export function PrintReceipt({ open, onOpenChange, order }: PrintReceiptProps) {
   const receiptRef = useRef<HTMLDivElement>(null);
   const [language] = useProductLanguage();
-  const [paper, setPaper] = useState<"80mm" | "58mm">(() => (localStorage.getItem("bazar-sahara-receipt-paper") === "58mm" ? "58mm" : "80mm"));
-  const choosePaper = (value: "80mm" | "58mm") => {
+  const [paper, setPaper] = useState<"80mm" | "58mm" | "A4">(() => {
+    const v = localStorage.getItem("bazar-sahara-receipt-paper");
+    return v === "58mm" || v === "A4" ? v : "80mm";
+  });
+  const premium = paper === "A4";
+  const choosePaper = (value: "80mm" | "58mm" | "A4") => {
     setPaper(value);
     localStorage.setItem("bazar-sahara-receipt-paper", value);
   };
@@ -34,7 +39,10 @@ export function PrintReceipt({ open, onOpenChange, order }: PrintReceiptProps) {
   const handlePrint = useReactToPrint({
     contentRef: receiptRef,
     documentTitle: `Receipt-${order.orderNumber}`,
-    pageStyle: `
+    pageStyle: premium ? `
+      @page { size: A4; margin: 8mm; }
+      @media print { html, body { margin: 0; background: #fff; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+    ` : `
       @page {
         size: ${paper} auto;
         margin: 0;
@@ -49,7 +57,7 @@ export function PrintReceipt({ open, onOpenChange, order }: PrintReceiptProps) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+      <DialogContent className={`${premium ? "max-w-4xl" : "max-w-md"} max-h-[85vh] overflow-y-auto`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Printer className="h-5 w-5" />
@@ -62,19 +70,24 @@ export function PrintReceipt({ open, onOpenChange, order }: PrintReceiptProps) {
 
         <div className="flex flex-wrap gap-2">
           <ProductLanguageSelect className="min-h-10 w-[170px]" />
-          <Select value={paper} onValueChange={(value) => choosePaper(value as "80mm" | "58mm")}>
-            <SelectTrigger className="min-h-10 w-[130px]" aria-label="Paper width"><SelectValue /></SelectTrigger>
+          <Select value={paper} onValueChange={(value) => choosePaper(value as "80mm" | "58mm" | "A4")}>
+            <SelectTrigger className="min-h-10 w-[190px]" aria-label="Paper width"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="80mm">80 mm paper</SelectItem>
               <SelectItem value="58mm">58 mm paper</SelectItem>
+              <SelectItem value="A4">Premium A4 invoice</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <p className="text-xs text-muted-foreground">Prints through your device’s print dialog, so USB (including OTG on Android), Bluetooth and Wi‑Fi printers all work.</p>
         <div className="border rounded-lg p-2 bg-white overflow-auto max-h-[50vh]">
-          <div style={{ maxWidth: paper }} className="mx-auto">
-            <Receipt ref={receiptRef} order={order} language={language} />
-          </div>
+          {premium ? (
+            <PremiumInvoice ref={receiptRef} order={order} language={language} />
+          ) : (
+            <div style={{ maxWidth: paper }} className="mx-auto">
+              <Receipt ref={receiptRef} order={order} language={language} />
+            </div>
+          )}
         </div>
 
         <DialogFooter>

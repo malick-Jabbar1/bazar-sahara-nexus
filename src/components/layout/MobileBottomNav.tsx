@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useAuth } from "@/hooks/useAuth";
 import { getMenuItems, isAdminPanelUser } from "@/lib/roleAccess";
+import { useStore, useStoreBrand } from "@/hooks/useStore";
+import { moduleEnabled } from "@/lib/storeBrand";
+import { Crown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const icons: Record<string, typeof LayoutDashboard> = {
@@ -37,7 +40,10 @@ export function MobileBottomNav() {
   const { role, user } = useAuth();
   const location = useLocation();
   const [moreOpen, setMoreOpen] = useState(false);
-  const items = getMenuItems(role);
+  const brand = useStoreBrand();
+  const { isPlatformAdmin } = useStore();
+  const items = getMenuItems(role).filter((i) => i.url !== "/receivable-amount" || moduleEnabled(brand, "receivables"));
+  const voiceOn = moduleEnabled(brand, "voice_billing");
   const allowed = new Set(items.map((item) => item.url));
 
   const pos: QuickTab = { key: "pos", label: "POS", path: "/sales", href: "/sales?new=1", icon: ShoppingCart };
@@ -52,8 +58,8 @@ export function MobileBottomNav() {
   const preferred = role === "stock_keeper"
     ? [inventory, stock, orders, alerts]
     : role === "cashier"
-      ? [pos, voice, customers, history]
-      : [pos, voice, inventory, history];
+      ? [pos, ...(voiceOn ? [voice] : []), customers, history]
+      : [pos, ...(voiceOn ? [voice] : []), inventory, history];
   const quickTabs = preferred.filter((tab) => allowed.has(tab.path)).slice(0, 4);
   for (const item of items) {
     if (quickTabs.length >= 4) break;
@@ -128,6 +134,12 @@ export function MobileBottomNav() {
                 </Link>
               );
             })}
+            {isPlatformAdmin && (
+              <Link to="/super-admin" onClick={() => setMoreOpen(false)} className="flex min-h-12 items-center gap-3 border-b border-border/60 px-3 py-2 text-sm text-foreground">
+                <Crown className="h-4 w-4 shrink-0" />
+                <span>Super Admin</span>
+              </Link>
+            )}
             {role === "admin" && isAdminPanelUser(user?.email) && (
               <Link to="/admin" onClick={() => setMoreOpen(false)} className="flex min-h-12 items-center gap-3 border-b border-border/60 px-3 py-2 text-sm text-foreground">
                 <Shield className="h-4 w-4 shrink-0" />

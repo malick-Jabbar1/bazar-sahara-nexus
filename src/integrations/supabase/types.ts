@@ -246,6 +246,22 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_admins: {
+        Row: {
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -286,6 +302,205 @@ export type Database = {
         }
         Relationships: []
       }
+      store_credentials: {
+        Row: {
+          changed_by_user: boolean
+          id: string
+          issued_password: string | null
+          role: string
+          store_id: string
+          updated_at: string
+          user_id: string
+          username: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_by_user?: boolean
+          id?: string
+          issued_password?: string | null
+          role?: string
+          store_id: string
+          updated_at?: string
+          user_id: string
+          username: string
+        }
+        Update: {
+          changed_by_user?: boolean
+          id?: string
+          issued_password?: string | null
+          role?: string
+          store_id?: string
+          updated_at?: string
+          user_id?: string
+          username?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_credentials_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_members: {
+        Row: {
+          created_at: string
+          store_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          store_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          store_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_members_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      store_payments: {
+        Row: {
+          amount: number
+          id: string
+          method: string
+          note: string | null
+          paid_at: string
+          period_end: string | null
+          period_start: string | null
+          recorded_by: string | null
+          reference: string | null
+          store_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          id?: string
+          method: string
+          note?: string | null
+          paid_at?: string
+          period_end?: string | null
+          period_start?: string | null
+          recorded_by?: string | null
+          reference?: string | null
+          store_id: string
+        }
+        Update: {
+          amount?: number
+          id?: string
+          method?: string
+          note?: string | null
+          paid_at?: string
+          period_end?: string | null
+          period_start?: string | null
+          recorded_by?: string | null
+          reference?: string | null
+          store_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_payments_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stores: {
+        Row: {
+          accent_color: string
+          address: string | null
+          created_at: string
+          currency: string
+          email: string | null
+          fee: number
+          grace_days: number
+          id: string
+          invoice_footer: string
+          invoice_terms: string | null
+          logo_url: string | null
+          modules: NonNullable<Json>
+          name: string
+          notes: string | null
+          owner_name: string | null
+          phone: string | null
+          plan_type: string
+          primary_color: string
+          renewal_date: string | null
+          status: string
+          tagline: string | null
+          tax_number: string | null
+          updated_at: string
+          whatsapp: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          accent_color?: string
+          address?: string | null
+          created_at?: string
+          currency?: string
+          email?: string | null
+          fee?: number
+          grace_days?: number
+          id?: string
+          invoice_footer?: string
+          invoice_terms?: string | null
+          logo_url?: string | null
+          modules?: NonNullable<Json>
+          name: string
+          notes?: string | null
+          owner_name?: string | null
+          phone?: string | null
+          plan_type?: string
+          primary_color?: string
+          renewal_date?: string | null
+          status?: string
+          tagline?: string | null
+          tax_number?: string | null
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Update: {
+          accent_color?: string
+          address?: string | null
+          created_at?: string
+          currency?: string
+          email?: string | null
+          fee?: number
+          grace_days?: number
+          id?: string
+          invoice_footer?: string
+          invoice_terms?: string | null
+          logo_url?: string | null
+          modules?: NonNullable<Json>
+          name?: string
+          notes?: string | null
+          owner_name?: string | null
+          phone?: string | null
+          plan_type?: string
+          primary_color?: string
+          renewal_date?: string | null
+          status?: string
+          tagline?: string | null
+          tax_number?: string | null
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -317,6 +532,8 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_platform_admin: { Args: { _user_id: string }; Returns: boolean }
+      store_license: { Args: { _store_id: string }; Returns: Json }
     }
     Enums: {
       app_role: "admin" | "manager" | "cashier" | "stock_keeper"

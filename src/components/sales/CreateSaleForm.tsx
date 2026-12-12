@@ -27,6 +27,7 @@ import { BarcodeScanner } from "@/components/barcode/BarcodeScanner";
 import { syncManager } from "@/lib/syncManager";
 import { logAuditEvent } from "@/lib/auditLog";
 import { VoiceBillingPanel } from "./VoiceBillingPanel";
+import { getStoreBrand, moduleEnabled } from "@/lib/storeBrand";
 import { ProductLanguageSelect } from "@/components/products/ProductLanguageSelect";
 import { isRtl, localizedName, matchesProductSearch, useProductLanguage } from "@/lib/productLanguage";
 import { formatQuantity, roundMoney } from "@/lib/unitConversions";
@@ -486,7 +487,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
         <div className="grid grid-cols-1 gap-6">
           {/* Product Selection */}
           <div className="space-y-4">
-            <VoiceBillingPanel
+            {moduleEnabled(getStoreBrand(), "voice_billing") && <VoiceBillingPanel
               products={products}
               items={selectedProducts}
               settings={settings}
@@ -495,7 +496,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
               onRemoveProduct={removeProduct}
               onUpdateQuantity={updateQuantity}
               onUpdatePrice={updateLinePrice}
-            />
+            />}
             <Card>
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
