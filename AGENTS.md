@@ -11,3 +11,8 @@
 - Product names in other languages live in `Product.translations` and are snapshotted onto order items; display always falls back to the primary name, and receipts print in one language only, because a thermal line must never print blank or mixed.
 - Budget, gram, Man/Pao/Chhatak and pack quantities are computed in `unitConversions.ts`/`voiceBilling.ts` with stock kept in the product's base unit, because wholesale and retail sales must deduct from one stock pool.
 - Manual sale quantities ("130 gm", "2 dozen", "Rs 100") are parsed by the pure tested `manualQuantityParser.ts` on top of `unitConversions.ts`; why: manual, voice and POS entry must compute identical totals.
+
+- POS invoice quantity and amount edits use the shared manual quantity parser and reject invalid or over-stock drafts before checkout, because voice, typed units and budget amounts must preserve identical totals.
+- Receivable settlement, FIFO allocations and ledger/report calculations live in pure tested helpers; collection receipts are append-only and separate from sales revenue, because subsequent payments must not count as new sales.
+- Financial order archives retain debts and payment evidence after sales-history deletion without restoring the history or changing stock, because deleting a historical entry is not debt cancellation.
+- Receivable records follow the existing offline local-storage and realtime synchronization model; payment method selection records confirmed receipts only, because naming a wallet or card is not a payment-provider integration.

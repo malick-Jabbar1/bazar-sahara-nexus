@@ -53,7 +53,7 @@ const ROLES: AppRole[] = ["admin", "manager", "cashier", "stock_keeper"];
 
 const AUDIT_ACTIONS = [
   "role_change", "sign_in", "profile_update",
-  "sale_created", "sale_deleted", "product_created", "product_updated", "product_deleted",
+  "sale_created", "sale_deleted", "payment_received", "product_created", "product_updated", "product_deleted",
   "stock_adjustment", "customer_created", "customer_updated", "customer_deleted",
 ];
 

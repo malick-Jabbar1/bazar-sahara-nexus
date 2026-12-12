@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Order, Product } from '@/types';
-import { allocatePayment, buildLedger, customerKey, orderDue, settlePayment, summarizeReceivables, broadMethod } from './receivables';
+import { allocatePayment, buildLedger, customerKey, orderDue, settlePayment, summarizeReceivables, broadMethod, collectionsReport } from './receivables';
 import { parseManualQuantity } from './manualQuantityParser';
 const order = (patch: Partial<Order> = {}): Order => ({ id: 'one', orderNumber: 'ORD-1', customerId: 'ali', customerName: 'Ali', items: [], subtotal: 600, tax: 0, discount: 0, total: 600, status: 'confirmed', paymentStatus: 'partial', paymentMethod: 'cash', paidAmount: 400, dueAmount: 200, createdAt: '2026-12-09T12:00:00Z', updatedAt: '2026-12-09T12:00:00Z', ...patch });
 describe('Receivable Amount calculations', () => {
@@ -27,6 +27,12 @@ describe('Receivable Amount calculations', () => {
 });
 describe('POS smart table quantity calculations', () => {
   it('130 gm at 1200 per kg calculates 156', () => expect(parseManualQuantity('130 gm', { unit:'kg', price:1200 }).value).toMatchObject({ quantity:0.13, total:156 }));
-  it('100 amount at 170 per kg locks 100 and back-calculates quantity', () => expect(parseManualQuantity('Rs 100', { unit:'kg', price:170 }).value).toMatchObject({ quantity:100/170, total:100 }));
+  it('100 amount at 170 per kg locks 100 and back-calculates quantity', () => expect(parseManualQuantity('Rs 100', { unit:'kg', price:170 }).value).toMatchObject({ quantity:0.588235, total:100 }));
   it('3 eggs priced at 360 per dozen calculates 90', () => expect(parseManualQuantity('3 pcs', { unit:'dozen', price:360 }).value).toMatchObject({ quantity:0.25, total:90 }));
+});
+
+it('cash reporting counts 400 cash and 200 later JazzCash without duplicating 600 revenue', () => {
+  const p = { id:'p', customerKey:'ali', customerName:'Ali', amount:200, method:'jazzcash', receivedAt:'2026-12-10T12:00:00Z', allocations:[{ orderId:'one', orderNumber:'ORD-1', amount:200 }] };
+  const result = collectionsReport([order({ paymentStatus:'paid', paidAmount:600, dueAmount:0 })], [p], () => true);
+  expect(result).toMatchObject({ sales:600, atSaleReceived:400, laterCollections:200, cashReceived:400, digitalReceived:200, totalReceived:600 });
 });

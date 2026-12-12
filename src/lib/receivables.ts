@@ -161,3 +161,27 @@ export function buildLedger(orders: Order[], payments: ReceivablePayment[], key:
   let balance = 0;
   return raw.map(r => { balance = round(balance + r.debit - r.credit); return { ...r, balance }; });
 }
+
+/** Cash flow is money received, not sales revenue; later collections are counted once, on their receipt date. */
+export function collectionsReport(orders: Order[], payments: ReceivablePayment[], inPeriod: (date: string) => boolean) {
+  let sales = 0, atSaleReceived = 0, laterCollections = 0, cashReceived = 0, digitalReceived = 0, receivable = 0;
+  for (const o of orders) {
+    if (o.status === 'cancelled' || o.paymentStatus === 'refunded' || !inPeriod(o.createdAt)) continue;
+    sales += o.total;
+    receivable += orderDue(o);
+    const later = payments.flatMap(p => p.allocations).filter(a => a.orderId === o.id).reduce((s,a) => s + a.amount, 0);
+    const initial = Math.max(0, round(orderPaid(o) - later));
+    atSaleReceived += initial;
+    if (o.paymentSplits?.length) {
+      const cash = Math.min(initial, o.paymentSplits.filter(p => p.method === 'cash').reduce((s,p) => s+p.amount, 0));
+      cashReceived += cash; digitalReceived += initial - cash;
+    } else if ((o.paymentChannel ?? o.paymentMethod) === 'cash') cashReceived += initial;
+    else digitalReceived += initial;
+  }
+  for (const p of payments) {
+    if (!inPeriod(p.receivedAt)) continue;
+    laterCollections += p.amount;
+    if (p.method === 'cash') cashReceived += p.amount; else digitalReceived += p.amount;
+  }
+  return { sales:round(sales), atSaleReceived:round(atSaleReceived), laterCollections:round(laterCollections), cashReceived:round(cashReceived), digitalReceived:round(digitalReceived), totalReceived:round(cashReceived+digitalReceived), receivable:round(receivable) };
+}

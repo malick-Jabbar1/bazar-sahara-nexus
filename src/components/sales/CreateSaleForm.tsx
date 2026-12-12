@@ -56,6 +56,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
     setSelectedProductsState(value);
   };
   const [productLanguage] = useProductLanguage();
+  const [invalidItems, setInvalidItems] = useState<string[]>([]);
   const [receivedText, setReceivedText] = useState("");
   const [channel, setChannel] = useState("cash");
   const [reference, setReference] = useState("");
@@ -90,7 +91,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
       setProducts(productStorage.getAll().filter(p => p.isActive && p.stock > 0));
       setCustomers(customerStorage.getAll());
       // Reset form
-      setSelectedProducts([]);
+      setSelectedProducts([]); setInvalidItems([]);
       setCustomerInfo({
         customerId: '',
         customerName: '',
@@ -175,6 +176,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
   };
 
   const removeProduct = (productId: string): boolean => {
+    setInvalidItems(prev => prev.filter(id => id !== productId));
     const exists = itemsRef.current.some(item => item.productId === productId);
     setSelectedProducts(prev => prev.filter(item => item.productId !== productId));
     return exists;
@@ -312,6 +314,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
   };
 
   const handleCreateSale = () => {
+    if (invalidItems.length) { toast({ title: "Check items", description: "Correct the quantity or amount highlighted in the invoice.", variant: "destructive" }); return; }
     if (selectedProducts.length === 0) {
       toast({
         title: "No Products Selected",
@@ -690,6 +693,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
                   </div>
                 ) : (
                   <PosInvoiceTable items={selectedProducts} products={products} settings={settings} language={productLanguage}
+                    onValidity={(id, valid) => setInvalidItems(prev => valid ? prev.filter(x => x !== id) : prev.includes(id) ? prev : [...prev, id])}
                     onRemove={removeProduct} onChange={(id, changes) => {
                       const product = products.find(p => p.id === id);
                       if (!product || changes.quantity <= 0 || changes.quantity > product.stock) return false;
@@ -850,7 +854,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
               <p className="text-xs text-muted-foreground">{selectedProducts.length} items</p>
               <p className="truncate text-lg font-bold">{formatCurrency(total)}</p>
             </div>
-            <Button onClick={handleCreateSale} disabled={selectedProducts.length === 0} className="min-h-12 shrink-0 gap-2">
+            <Button onClick={handleCreateSale} disabled={selectedProducts.length === 0 || invalidItems.length > 0} className="min-h-12 shrink-0 gap-2">
               <CreditCard className="h-4 w-4" />Charge / Pay
             </Button>
           </div>
@@ -858,7 +862,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
             <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button
               onClick={handleCreateSale}
-              disabled={selectedProducts.length === 0}
+              disabled={selectedProducts.length === 0 || invalidItems.length > 0}
               className="bg-gradient-primary hover:opacity-90"
             >
               Create Sale

@@ -71,9 +71,9 @@
 - [x] Budget (Rs amount) and gram voice billing; multi-item voice sentences
 
 ## Voice invoice and Receivable Amount
-- [ ] Accept product names one by one in voice billing and preserve all selected items
-- [ ] POS invoice table with editable Qty/Unit and Amount, two-way calculations and mobile scrolling
-- [ ] Partial payments in POS and Manual Sale with customer-linked receivables
-- [ ] Receivable Amount sidebar/page, ledger, multi-method collections, voucher/WhatsApp and filters
-- [ ] Show paid/due amounts in receipts, sales history and collection reports
-- [ ] Test calculations and authenticated complete flows
+- [x] Accept product names one by one in voice billing and preserve all selected items
+- [x] POS invoice table with editable Qty/Unit and Amount, two-way calculations and mobile scrolling
+- [x] Partial payments in POS and Manual Sale with customer-linked receivables
+- [x] Receivable Amount sidebar/page, ledger, multi-method collections, voucher/WhatsApp and filters
+- [x] Show paid/due amounts in receipts, sales history and collection reports
+- [x] Test calculations and authenticated complete flows

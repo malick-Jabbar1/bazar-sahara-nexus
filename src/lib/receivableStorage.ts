@@ -21,7 +21,7 @@ export const receivableStorage = {
     for (const p of remote) if (!all.has(p.id)) all.set(p.id, p);
     if (!receivableStorage.save([...all.values()])) throw new Error("Could not save payment history.");
   },
-  receive(input: Omit<ReceivablePayment, "id" | "allocations">, id = crypto.randomUUID()): ReceivablePayment {
+  receive(input: Omit<ReceivablePayment, "id" | "allocations">, id: string = crypto.randomUUID()): ReceivablePayment {
     const before = receivableStorage.getOrders();
     const live = orderStorage.getAll();
     const archived = financialArchive.getAll();

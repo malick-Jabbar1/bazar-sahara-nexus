@@ -7,16 +7,18 @@ import { localizedName, isRtl, type ProductLanguage } from "@/lib/productLanguag
 import { parseManualQuantity } from "@/lib/manualQuantityParser";
 import { formatQuantity, getUnitConversions, isDivisibleUnit } from "@/lib/unitConversions";
 
-function InvoiceRow({ item, product, index, settings, language, onChange, onRemove }: {
+function InvoiceRow({ item, product, index, settings, language, onChange, onRemove, onValidity }: {
   item: OrderItem; product?: Product; index: number; settings: AppSettings; language: ProductLanguage;
   onChange: (id: string, changes: Pick<OrderItem, "quantity" | "total" | "soldAs">) => boolean;
   onRemove: (id: string) => boolean;
+  onValidity: (id: string, valid: boolean) => void;
 }) {
-  const [qty, setQty] = useState(item.soldAs ?? `${formatQuantity(item.quantity)} ${item.unit ?? "piece"}`);
+  const [qty, setQty] = useState((item.soldAs && !/^Rs /i.test(item.soldAs) ? item.soldAs : undefined) ?? `${formatQuantity(item.quantity)} ${item.unit ?? "piece"}`);
   const [amount, setAmount] = useState(item.total.toFixed(2));
   const [error, setError] = useState("");
   // Voice edits also refresh the displayed values. User drafts are retained until valid.
-  useEffect(() => { setQty(item.soldAs ?? `${formatQuantity(item.quantity)} ${item.unit ?? "piece"}`); setAmount(item.total.toFixed(2)); setError(""); }, [item.quantity, item.total, item.soldAs]);
+  useEffect(() => { setQty((item.soldAs && !/^Rs /i.test(item.soldAs) ? item.soldAs : undefined) ?? `${formatQuantity(item.quantity)} ${item.unit ?? "piece"}`); setAmount(item.total.toFixed(2)); setError(""); }, [item.quantity, item.total, item.soldAs]);
+  useEffect(() => { onValidity(item.productId, !error); }, [error, item.productId]);
   const apply = (raw: string, isAmount: boolean) => {
     if (!product) { setError("This product is no longer available."); return; }
     let source = raw;
@@ -60,6 +62,7 @@ export function PosInvoiceTable(props: {
   items: OrderItem[]; products: Product[]; settings: AppSettings; language: ProductLanguage;
   onChange: (id: string, changes: Pick<OrderItem, "quantity" | "total" | "soldAs">) => boolean;
   onRemove: (id: string) => boolean;
+  onValidity: (id: string, valid: boolean) => void;
 }) {
   return <div className="min-w-0 overflow-x-auto" aria-label="Selected items invoice">
     <table className="w-full min-w-[660px] text-sm">
