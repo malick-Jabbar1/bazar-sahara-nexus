@@ -1,17 +1,18 @@
 import { useLayoutEffect, useRef } from 'react';
 import JsBarcode from 'jsbarcode';
+import { QRCodeSVG } from 'qrcode.react';
 import { localizedName, type ProductLanguage } from '@/lib/productLanguage';
 import type { Product } from '@/types';
-import { validEan13 } from '@/lib/barcodeLabels';
+import { customerQrText, validEan13 } from '@/lib/barcodeLabels';
 
-export function BarcodeLabel({product, barcode, soldAs, price, brand, currency, language, width = 50, height = 30}: {
+export function BarcodeLabel({product, barcode, soldAs, price, brand, currency, language, width = 50, height = 30, mfg, exp, showQr = true}: {
   product: Product; barcode: string; soldAs: string; price: number; brand: string; currency: string;
-  language: ProductLanguage; width?: number; height?: number;
+  language: ProductLanguage; width?: number; height?: number; mfg?: string; exp?: string; showQr?: boolean;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {
     if (svg.current && validEan13(barcode)) JsBarcode(svg.current, barcode, {
-      format: 'EAN13', width: 1.4, height: 38, fontSize: 12, margin: 0, marginLeft: 16, marginRight: 12,
+      format: 'EAN13', width: 2, height: 50, fontSize: 12, margin: 0, marginLeft: 16, marginRight: 12,
       background: '#ffffff', lineColor: '#000000', displayValue: true, textMargin: 0,
     });
   }, [barcode]);
@@ -19,6 +20,10 @@ export function BarcodeLabel({product, barcode, soldAs, price, brand, currency, 
     <div style={{fontSize:'9pt',fontWeight:700, whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{brand}</div>
     <div dir="auto" style={{fontSize:'9pt',lineHeight:1.25,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>{localizedName(product, language)}</div>
     <div style={{display:'flex',justifyContent:'space-between',gap:'1mm',fontSize:'8pt',lineHeight:1.5}}><span>{soldAs}</span><strong>{currency} {price.toFixed(2)}</strong></div>
-    {validEan13(barcode) ? <svg ref={svg} role="img" aria-label={`EAN-13 ${barcode}`} style={{width:'100%',height:height === 30 ? '15mm' : '11mm',display:'block'}} /> : <div style={{fontSize:'8pt',padding:'2mm'}}>Generate a barcode to preview</div>}
+    {(mfg || exp) && <div style={{display:'flex',justifyContent:'space-between',fontSize:'6.5pt',lineHeight:1.3}}>{mfg && <span>MFG {mfg}</span>}{exp && <span>EXP {exp}</span>}</div>}
+    {validEan13(barcode) ? <div style={{display:'flex',alignItems:'center',gap:'1mm'}}>
+      <svg ref={svg} role="img" aria-label={`EAN-13 ${barcode}`} style={{flex:1,minWidth:0,height:height === 30 ? (mfg || exp ? '13mm' : '15mm') : '10mm',display:'block'}} />
+      {showQr && <QRCodeSVG data-testid="customer-qr" value={customerQrText({brand,name:localizedName(product, language),soldAs,price:`${currency} ${price.toFixed(2)}`,mfg,exp,barcode})} level="L" marginSize={0} style={{width:height === 30 ? '12mm' : '9mm',height:height === 30 ? '12mm' : '9mm',flexShrink:0}} />}
+    </div> : <div style={{fontSize:'8pt',padding:'2mm'}}>Generate a barcode to preview</div>}
   </div>;
 }

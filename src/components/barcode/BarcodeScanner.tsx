@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
+import { Html5Qrcode, Html5QrcodeSupportedFormats as F } from 'html5-qrcode';
+import { scannedCode } from '@/lib/barcodeLabels';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -55,8 +56,9 @@ export function BarcodeScanner({ open, onOpenChange, onScan, allowContinuous = f
     queue.current = queue.current.then(async () => {
       if (cancelled) return;
       try {
-        scanner = new Html5Qrcode(id); scannerRef.current = scanner;
-        await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: (w, h) => ({width: Math.min(w - 20, 300), height: Math.min(h - 20, 160)}) }, code => {
+        scanner = new Html5Qrcode(id, { verbose: false, formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.QR_CODE], useBarCodeDetectorIfSupported: true }); scannerRef.current = scanner;
+        await scanner.start({ facingMode: 'environment' }, { fps: 15, qrbox: (w, h) => ({width: Math.max(150, Math.floor(w * .9)), height: Math.max(100, Math.floor(h * .6))}), videoConstraints: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] } }, raw => {
+          const code = scannedCode(raw);
           if (cancelled) return;
           const now = Date.now();
           if (code === lastCode && now-lastAt < 1600) { lastAt = now; return; }
@@ -99,7 +101,7 @@ export function BarcodeScanner({ open, onOpenChange, onScan, allowContinuous = f
           <p className="text-center text-sm text-muted-foreground">{scanning ? 'Hold the barcode inside the viewfinder. Move it away before scanning again.' : 'Starting rear camera…'}</p>
           <div className="flex gap-2"><Button type="button" variant="outline" onClick={enableSound}>Enable scan sound</Button>{torchAvailable && <Button type="button" variant="outline" onClick={toggleTorch}><Flashlight className="mr-2 h-4 w-4" />Flashlight {torch ? 'off' : 'on'}</Button>}</div>
         </TabsContent>
-        <TabsContent value="manual"><form className="space-y-3" onSubmit={e => {e.preventDefault(); if (manual.trim()) {accept(manual.trim()); setManual('');}}}>
+        <TabsContent value="manual"><form className="space-y-3" onSubmit={e => {e.preventDefault(); if (manual.trim()) {accept(scannedCode(manual)); setManual('');}}}>
           <Label htmlFor={`${id}-manual`}>Barcode Number</Label><Input id={`${id}-manual`} autoFocus value={manual} onChange={e => setManual(e.target.value)} placeholder="Scan or enter barcode number" /><Button type="submit" className="w-full" disabled={!manual.trim()}>Submit Barcode</Button>
         </form></TabsContent>
       </Tabs>

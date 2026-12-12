@@ -97,3 +97,9 @@
 - [x] Regression tests and signed-in desktop/mobile checks
 
 Camera decoding checked with a simulated camera; physical phone, flashlight and printer output still require device testing.
+
+## Barcode scanning and sticker sheet
+- [x] Reliable camera scanning of printed EAN-13 stickers
+- [x] Optional Mfg / Exp dates on stickers
+- [x] A4 sheet printing with maximum stickers per page
+- [x] Customer phone scanning (QR with product details) and GS1 company prefix option

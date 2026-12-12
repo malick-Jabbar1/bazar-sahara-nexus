@@ -299,7 +299,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
   };
 
   const handleBarcodeScanned = (barcode: string): boolean => {
-    const hit = resolveBarcode(barcode, products);
+    const hit = resolveBarcode(barcode, productStorage.getAll().filter(p => p.isActive));
     if (!hit) {
       toast({ title: "Product Not Found", description: "No unique product matches this barcode.", variant: "destructive" });
       return false;
@@ -512,7 +512,8 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
                   <Input
                     value={productSearch}
                     onChange={(e) => setProductSearch(e.target.value)}
-                    placeholder="Search in any language…"
+                    onKeyDown={(e) => { if (e.key === "Enter" && /^\d{6,14}$/.test(productSearch.trim())) { e.preventDefault(); if (handleBarcodeScanned(productSearch.trim())) setProductSearch(""); } }}
+                    placeholder="Search in any language or scan with USB gun…"
                     aria-label="Search products"
                     className="min-h-10"
                   />

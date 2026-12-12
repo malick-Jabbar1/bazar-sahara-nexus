@@ -10,7 +10,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ProductLanguageSelect } from '@/components/products/ProductLanguageSelect';
 import { BarcodeLabel } from '@/components/barcode/BarcodeLabel';
-import { allBarcodes, generateInternalBarcode, labelQuantity } from '@/lib/barcodeLabels';
+import { allBarcodes, generateInternalBarcode, labelQuantity, stickersPerA4, validGs1Prefix } from '@/lib/barcodeLabels';
+import { Switch } from '@/components/ui/switch';
+import { format } from 'date-fns';
 import { localizedName, matchesProductSearch, useProductLanguage } from '@/lib/productLanguage';
 import { productStorage, settingsStorage } from '@/lib/storage';
 import { getUnitConversions, isDivisibleUnit } from '@/lib/unitConversions';
@@ -31,6 +33,14 @@ export default function GenerateBarcode() {
   const [packText, setPackText] = useState('250 g');
   const [error, setError] = useState('');
   const printRef = useRef<HTMLDivElement>(null);
+  const [mfg, setMfg] = useState('');
+  const [exp, setExp] = useState('');
+  const [layout, setLayout] = useState<'roll' | 'a4'>('roll');
+  const [showQr, setShowQr] = useState(true);
+  const [gs1, setGs1] = useState(() => localStorage.getItem('gs1CompanyPrefix') ?? '');
+  const gs1Ok = !gs1 || validGs1Prefix(gs1);
+  const dateText = (d: string) => d ? format(new Date(d + 'T00:00:00'), 'dd/MM/yyyy') : undefined;
+  const dateError = mfg && exp && exp < mfg ? 'Expiry date must be after manufacturing date.' : '';
   const product = products.find(p => p.id === params.get('product'));
   const query = params.get('q') ?? '';
   const filter = params.get('filter') ?? 'loose';
@@ -42,8 +52,9 @@ export default function GenerateBarcode() {
   const count = Number(copies);
   const validCopies = Number.isInteger(count) && count >= 1 && count <= 500;
   const [width,height] = size.split('x').map(Number);
-  const labelProps = product && pack ? {product,barcode:existing?.barcode ?? '',soldAs:existing?.soldAs ?? pack.soldAs,price:pack.total,brand:brand.name,currency:settings.currency,language,width,height} : undefined;
-  const print = useReactToPrint({contentRef: printRef, documentTitle: 'Barcode-stickers', pageStyle: `@page {size: ${width}mm ${height}mm; margin: 0;} html, body {margin:0; padding:0; background:white;} .barcode-label:last-child {break-after:auto !important;} * {-webkit-print-color-adjust:exact;print-color-adjust:exact;}`, onPrintError: () => setError('Could not open printing. Try a browser with printing support.')});
+  const sheet = stickersPerA4(width,height);
+  const labelProps = product && pack ? {product,barcode:existing?.barcode ?? '',soldAs:existing?.soldAs ?? pack.soldAs,price:pack.total,brand:brand.name,currency:settings.currency,language,width,height,mfg:dateText(mfg),exp:dateText(exp),showQr} : undefined;
+  const print = useReactToPrint({contentRef: printRef, documentTitle: 'Barcode-stickers', pageStyle: layout === 'a4' ? `@page {size: A4; margin: 5mm;} html, body {margin:0; padding:0; background:white;} .barcode-label {break-after:auto !important;} .a4-page {break-after:page;} .a4-page:last-child {break-after:auto;} * {-webkit-print-color-adjust:exact;print-color-adjust:exact;}` : `@page {size: ${width}mm ${height}mm; margin: 0;} html, body {margin:0; padding:0; background:white;} .barcode-label:last-child {break-after:auto !important;} * {-webkit-print-color-adjust:exact;print-color-adjust:exact;}`, onPrintError: () => setError('Could not open printing. Try a browser with printing support.')});
   const generate = () => {
     if (!product || !pack) return;
     try {
@@ -51,7 +62,8 @@ export default function GenerateBarcode() {
       const found = current.find(p => p.id === product.id);
       if (!found) throw new Error('Product no longer exists.');
       if (found.barcodePacks?.some(b => Math.abs(b.quantity-pack.quantity)<.000001)) {void queryClient.invalidateQueries({queryKey:['barcode-products']}); return;}
-      const barcode = generateInternalBarcode(allBarcodes(current));
+      if (!gs1Ok) throw new Error('GS1 company prefix must be 6–11 digits issued by GS1.');
+      const barcode = generateInternalBarcode(allBarcodes(current), undefined, gs1);
       const updated = current.map(p => p.id === product.id ? {...p, barcodePacks:[...(p.barcodePacks ?? []),{barcode, quantity:pack.quantity,soldAs:pack.soldAs}],updatedAt:new Date().toISOString()} : p);
       if (!productStorage.save(updated)) throw new Error('Could not save the barcode on this device.');
       syncManager.syncProducts();
@@ -78,16 +90,27 @@ export default function GenerateBarcode() {
             {packError && <p role="alert" className="text-sm text-destructive">{packError}</p>}
           </div>
           <div className="grid grid-cols-2 gap-3"><div><Label htmlFor="barcode-copies">Number of stickers</Label><Input id="barcode-copies" inputMode="numeric" type="number" min="1" max="500" value={copies} onChange={e => setCopies(e.target.value)} />{!validCopies && <p className="text-xs text-destructive">Enter 1–500 whole stickers.</p>}</div><div><Label>Label size</Label><Select value={size} onValueChange={setSize}><SelectTrigger aria-label="Sticker size"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="50x30">50 × 30 mm</SelectItem><SelectItem value="40x25">40 × 25 mm</SelectItem></SelectContent></Select></div></div>
+          <div className="grid grid-cols-2 gap-3"><div><Label htmlFor="barcode-mfg">Mfg date (optional)</Label><Input id="barcode-mfg" type="date" value={mfg} onChange={e => setMfg(e.target.value)} /></div><div><Label htmlFor="barcode-exp">Exp date (optional)</Label><Input id="barcode-exp" type="date" value={exp} onChange={e => setExp(e.target.value)} /></div></div>
+          {dateError && <p role="alert" className="text-sm text-destructive">{dateError}</p>}
+          <div className="grid grid-cols-2 gap-3 items-end"><div><Label>Print on</Label><Select value={layout} onValueChange={v => setLayout(v as 'roll' | 'a4')}><SelectTrigger aria-label="Print layout"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="roll">Label roll (one per label)</SelectItem><SelectItem value="a4">A4 sheet (many per page)</SelectItem></SelectContent></Select></div>
+            {layout === 'a4' && <Button type="button" variant="outline" onClick={() => setCopies(String(sheet.perPage))}>Fill one page ({sheet.perPage})</Button>}</div>
+          {layout === 'a4' && <p className="text-xs text-muted-foreground">Maximum {sheet.perPage} stickers per A4 page ({sheet.cols} × {sheet.rows}). {validCopies && `${Math.ceil(count / sheet.perPage)} page(s) will print.`}</p>}
+          <div className="flex items-center gap-2"><Switch id="barcode-qr" checked={showQr} onCheckedChange={setShowQr} /><Label htmlFor="barcode-qr">Customer QR (any phone camera shows name, price and dates)</Label></div>
           <div className="flex min-h-44 items-center justify-center rounded-xl border border-dashed border-primary/40 bg-muted/40 p-5">{labelProps && <BarcodeLabel {...labelProps} />}</div>
           {existing && <p className="text-center text-sm text-muted-foreground">EAN-13: <span className="font-mono">{existing.barcode}</span> · Saved for this pack size</p>}
-          <div className="flex flex-wrap gap-3"><Button type="button" variant="outline" onClick={generate} disabled={!pack || !!existing}><Barcode className="mr-2 h-4 w-4" />{existing ? 'Barcode saved' : 'Generate Code'}</Button><Button type="button" disabled={!existing || !validCopies || !pack} onClick={() => print()}><Printer className="mr-2 h-4 w-4" />Print Stickers</Button></div>
+          <div className="flex flex-wrap gap-3"><Button type="button" variant="outline" onClick={generate} disabled={!pack || !!existing}><Barcode className="mr-2 h-4 w-4" />{existing ? 'Barcode saved' : 'Generate Code'}</Button><Button type="button" disabled={!existing || !validCopies || !pack || !!dateError} onClick={() => print()}><Printer className="mr-2 h-4 w-4" />Print Stickers</Button></div>
           <p className="text-xs text-muted-foreground">Set your printer to this label size, 100% scale and no headers. Printing opens your device’s print dialog; compatible printer software is required. Test one sticker before a batch.</p>
           {size === '40x25' && <p className="text-xs text-warning">Small labels reduce barcode size. Check scanning on your printer before batch printing.</p>}
         </> : <p className="py-16 text-center text-muted-foreground">Select a product to prepare its labels.</p>}
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </CardContent></Card>
     </div>
+    <Card><CardContent className="space-y-2 pt-6"><Label htmlFor="gs1-prefix">GS1 company prefix (optional)</Label><Input id="gs1-prefix" inputMode="numeric" className="max-w-xs font-mono" placeholder="e.g. 896123456" value={gs1} onChange={e => {const v = e.target.value.replace(/\D/g,''); setGs1(v); localStorage.setItem('gs1CompanyPrefix', v);}} />
+      {!gs1Ok ? <p role="alert" className="text-sm text-destructive">Enter the 6–11 digit prefix from your GS1 membership certificate.</p> : <p className="text-xs text-muted-foreground">{gs1 ? 'New barcodes will be worldwide GTINs under your GS1 prefix. Codes made earlier stay store-only.' : 'Without a prefix, codes start with 20 and work in your store only. Get a prefix from GS1 Pakistan to make worldwide codes.'}</p>}
+    </CardContent></Card>
     <p className="rounded-lg border p-3 text-sm text-muted-foreground">EAN-13 format with a calculated check digit. Generated numbers are for your store only—not GS1-registered worldwide retail codes. Each pack size gets its own barcode; scanning bills that weight at the current sale rate. Generating labels does not change stock.</p>
-    <div style={{display:'none'}}><div ref={printRef}>{labelProps && existing && validCopies && Array.from({length:count},(_,i) => <BarcodeLabel key={i} {...labelProps} />)}</div></div>
+    <div style={{display:'none'}}><div ref={printRef}>{labelProps && existing && validCopies && (layout === 'a4'
+      ? Array.from({length:Math.ceil(count / sheet.perPage)},(_,pg) => <div key={pg} className="a4-page" style={{display:'grid',gridTemplateColumns:`repeat(${sheet.cols}, ${width}mm)`,gap:'2mm'}}>{Array.from({length:Math.min(sheet.perPage,count - pg * sheet.perPage)},(_,i) => <BarcodeLabel key={i} {...labelProps} />)}</div>)
+      : Array.from({length:count},(_,i) => <BarcodeLabel key={i} {...labelProps} />))}</div></div>
   </div>;
 }
