@@ -276,6 +276,18 @@ export function VoiceBillingPanel({
           {latestResult && (
             <div className="space-y-3 rounded-md border border-border/70 p-3">
               <p className={cn("text-sm", latestResult.status === "ready" ? "text-success" : "text-warning")} role="status">{latestResult.message}</p>
+              {latestResult.status === "ambiguous" && latestResult.candidates?.length > 0 && (
+                <div className="flex flex-wrap gap-2" aria-label="Matching products">
+                  {latestResult.candidates.map(product => <Button key={product.id} type="button" variant="outline" className="h-auto min-h-11 whitespace-normal text-start" onClick={() => {
+                    const parsed = applyOne({ ...parseVoiceBill(latestResult.segment ?? manualText, products, getUnitConversions(settings), product.id)[0], segment: latestResult.segment ?? manualText });
+                    setBatchResults(prev => {
+                      const next = prev.map(entry => entry === latestResult ? parsed : entry);
+                      setLatestResult(next.find(entry => entry.status !== "ready") ?? parsed);
+                      return next;
+                    });
+                  }}>{localizedName(product, productLanguage)} · {settings.currency} {product.price}/{product.unit}</Button>)}
+                </div>
+              )}
               {(latestResult.status === "not-found" || latestResult.status === "ambiguous") && (
                 <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
                   <Select value={selectedProductId} onValueChange={setSelectedProductId}>
@@ -286,7 +298,7 @@ export function VoiceBillingPanel({
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button type="button" variant="outline" className="min-h-11" disabled={!selectedProductId} onClick={() => processUtterance(manualText, selectedProductId)}>
+                  <Button type="button" variant="outline" className="min-h-11" disabled={!selectedProductId} onClick={() => processUtterance(latestResult.segment ?? manualText, selectedProductId)}>
                     Use selected item
                   </Button>
                 </div>

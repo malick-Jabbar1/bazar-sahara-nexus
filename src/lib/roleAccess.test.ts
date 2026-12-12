@@ -26,3 +26,8 @@ describe('Receivable Amount access', () => {
   it('allows admin, manager and cashier', () => { for (const role of ['admin','manager','cashier'] as const) expect(canAccessRoute(role, '/receivable-amount')).toBe(true); });
   it('does not give stock keepers access to collections', () => expect(canAccessRoute('stock_keeper', '/receivable-amount')).toBe(false));
 });
+
+describe('Generate Barcode access', () => {
+ it('allows stock staff, managers and administrators', () => {for(const role of ['admin','manager','stock_keeper'] as const) expect(canAccessRoute(role,'/generate-barcode')).toBe(true);});
+ it('does not add inventory-label access for cashiers or guests', () => {expect(canAccessRoute('cashier','/generate-barcode')).toBe(false);expect(canAccessRoute(null,'/generate-barcode')).toBe(false);});
+});

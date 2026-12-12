@@ -1,195 +1,111 @@
-import { useEffect, useRef, useState } from "react";
-import { Html5Qrcode } from "html5-qrcode";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Camera, Keyboard, ScanLine } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { useEffect, useId, useRef, useState } from 'react';
+import { Html5Qrcode } from 'html5-qrcode';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Switch } from '@/components/ui/switch';
+import { Camera, Flashlight, Keyboard, ScanLine } from 'lucide-react';
 
 interface BarcodeScannerProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onScan: (barcode: string) => void;
+  open: boolean; onOpenChange: (open: boolean) => void;
+  onScan: (barcode: string) => boolean | void;
+  allowContinuous?: boolean;
 }
-
-export function BarcodeScanner({ open, onOpenChange, onScan }: BarcodeScannerProps) {
-  const { toast } = useToast();
-  const [manualBarcode, setManualBarcode] = useState("");
-  const [isScanning, setIsScanning] = useState(false);
-  const [cameras, setCameras] = useState<any[]>([]);
-  const scannerRef = useRef<Html5Qrcode | null>(null);
-  const [activeTab, setActiveTab] = useState<string>("camera");
-
-  useEffect(() => {
-    if (open && activeTab === "camera") {
-      initializeScanner();
-    }
-
-    return () => {
-      stopScanner();
-    };
-  }, [open, activeTab]);
-
-  const initializeScanner = async () => {
+export function BarcodeScanner({ open, onOpenChange, onScan, allowContinuous = false }: BarcodeScannerProps) {
+  const id = `barcode-reader-${useId().replace(/:/g, '')}`;
+  const [ready, setReady] = useState(false);
+  const [tab, setTab] = useState('camera');
+  const [manual, setManual] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const [continuous, setContinuous] = useState(allowContinuous);
+  const [notice, setNotice] = useState('');
+  const [last, setLast] = useState('');
+  const [torchAvailable, setTorchAvailable] = useState(false);
+  const [torch, setTorch] = useState(false);
+  const scannerRef = useRef<Html5Qrcode>();
+  const callbacks = useRef({ onScan, onOpenChange, continuous });
+  callbacks.current = { onScan, onOpenChange, continuous };
+  const queue = useRef(Promise.resolve());
+  const audio = useRef<AudioContext>();
+  const feedback = () => {
+    navigator.vibrate?.(70);
     try {
-      const devices = await Html5Qrcode.getCameras();
-      setCameras(devices);
-
-      if (devices && devices.length > 0) {
-        const scanner = new Html5Qrcode("barcode-scanner-reader");
-        scannerRef.current = scanner;
-
-        // Prefer back camera if available
-        const backCamera = devices.find(device => 
-          device.label.toLowerCase().includes('back') || 
-          device.label.toLowerCase().includes('rear')
-        );
-        const cameraId = backCamera ? backCamera.id : devices[0].id;
-
-        await scanner.start(
-          cameraId,
-          {
-            fps: 10,
-            qrbox: { width: 250, height: 250 },
-          },
-          (decodedText) => {
-            handleScanSuccess(decodedText);
-          },
-          (errorMessage) => {
-            // Silent - scanning errors are normal
-          }
-        );
-
-        setIsScanning(true);
-      } else {
-        toast({
-          title: "No Camera Found",
-          description: "Please use manual entry or check camera permissions",
-          variant: "destructive",
-        });
-      }
-    } catch (error) {
-      console.error("Scanner initialization error:", error);
-      toast({
-        title: "Camera Error",
-        description: "Unable to access camera. Please use manual entry.",
-        variant: "destructive",
-      });
-    }
+      if (audio.current?.state !== 'running') return;
+      const osc = audio.current.createOscillator(), gain = audio.current.createGain();
+      osc.connect(gain); gain.connect(audio.current.destination); osc.frequency.value = 880;
+      gain.gain.setValueAtTime(.08, audio.current.currentTime); gain.gain.exponentialRampToValueAtTime(.001, audio.current.currentTime + .12);
+      osc.start(); osc.stop(audio.current.currentTime + .12);
+    } catch { /* Sound is optional. */ }
   };
-
-  const stopScanner = async () => {
-    if (scannerRef.current && isScanning) {
+  const accept = (code: string) => {
+    if (callbacks.current.onScan(code) === false) { setNotice('Item not added. Check the barcode and available stock.'); return; }
+    setNotice(''); setLast(code); feedback();
+    if (!callbacks.current.continuous) callbacks.current.onOpenChange(false);
+  };
+  const acceptRef = useRef(accept); acceptRef.current = accept;
+  useEffect(() => {
+    if (!open || tab !== 'camera' || !ready) return;
+    let cancelled = false;
+    let scanner: Html5Qrcode | undefined;
+    let running = false;
+    let lastCode = '', lastAt = 0;
+    setNotice(''); setScanning(false); setTorch(false); setTorchAvailable(false);
+    queue.current = queue.current.then(async () => {
+      if (cancelled) return;
       try {
-        await scannerRef.current.stop();
-        scannerRef.current.clear();
-        scannerRef.current = null;
-        setIsScanning(false);
-      } catch (error) {
-        console.error("Error stopping scanner:", error);
+        scanner = new Html5Qrcode(id); scannerRef.current = scanner;
+        await scanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: (w, h) => ({width: Math.min(w - 20, 300), height: Math.min(h - 20, 160)}) }, code => {
+          if (cancelled) return;
+          const now = Date.now();
+          if (code === lastCode && now-lastAt < 1600) { lastAt = now; return; }
+          lastCode = code; lastAt = now; acceptRef.current(code);
+        }, () => {});
+        running = true;
+        if (cancelled) { await scanner.stop(); running = false; scanner.clear(); return; }
+        setScanning(true);
+        const caps = scanner.getRunningTrackCapabilities() as MediaTrackCapabilities & {torch?: boolean};
+        setTorchAvailable(caps.torch === true);
+      } catch {
+        if (!cancelled) { setNotice('Camera unavailable. Allow camera access, or use Manual Entry.'); setScanning(false); }
       }
-    }
-  };
-
-  const handleScanSuccess = (barcode: string) => {
-    onScan(barcode);
-    stopScanner();
-    onOpenChange(false);
-    toast({
-      title: "Barcode Scanned",
-      description: `Code: ${barcode}`,
     });
+    return () => {
+      cancelled = true;
+      queue.current = queue.current.then(async () => {
+        if (scanner && running) { try { await scanner.stop(); scanner.clear(); } catch { /* Track may already be stopped. */ } }
+        if (scannerRef.current === scanner) scannerRef.current = undefined;
+      });
+    };
+  }, [open, tab, ready, id]);
+  useEffect(() => () => { void audio.current?.close(); }, []);
+  const enableSound = async () => {
+    try { audio.current ??= new AudioContext(); await audio.current.resume(); } catch { setNotice('Sound is unavailable on this device.'); }
   };
-
-  const handleManualSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (manualBarcode.trim()) {
-      onScan(manualBarcode.trim());
-      setManualBarcode("");
-      onOpenChange(false);
-    }
+  const toggleTorch = async () => {
+    try { await scannerRef.current?.applyVideoConstraints({advanced: [{torch: !torch} as MediaTrackConstraintSet]}); setTorch(!torch); }
+    catch { setNotice('This camera cannot change its flashlight.'); }
   };
-
-  const handleClose = () => {
-    stopScanner();
-    setManualBarcode("");
-    onOpenChange(false);
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ScanLine className="h-5 w-5" />
-            Scan Barcode
-          </DialogTitle>
-          <DialogDescription>
-            Scan a product barcode using your camera or enter manually
-          </DialogDescription>
-        </DialogHeader>
-
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="camera" className="gap-2">
-              <Camera className="h-4 w-4" />
-              Camera Scanner
-            </TabsTrigger>
-            <TabsTrigger value="manual" className="gap-2">
-              <Keyboard className="h-4 w-4" />
-              Manual Entry
-            </TabsTrigger>
-          </TabsList>
-
-          <TabsContent value="camera" className="space-y-4">
-            <div className="relative">
-              <div 
-                id="barcode-scanner-reader" 
-                className="rounded-lg overflow-hidden border-2 border-border"
-                style={{ minHeight: '300px' }}
-              />
-              {!isScanning && cameras.length === 0 && (
-                <div className="absolute inset-0 flex items-center justify-center bg-muted/80">
-                  <div className="text-center">
-                    <Camera className="h-12 w-12 mx-auto mb-2 text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">Initializing camera...</p>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="text-center text-sm text-muted-foreground">
-              <p>Position the barcode within the scanning area</p>
-              <p className="text-xs mt-1">Ensure good lighting for best results</p>
-            </div>
-          </TabsContent>
-
-          <TabsContent value="manual" className="space-y-4">
-            <form onSubmit={handleManualSubmit} className="space-y-4">
-              <div>
-                <Label htmlFor="barcode">Barcode Number</Label>
-                <Input
-                  id="barcode"
-                  value={manualBarcode}
-                  onChange={(e) => setManualBarcode(e.target.value)}
-                  placeholder="Enter barcode number"
-                  autoFocus
-                />
-              </div>
-              <Button type="submit" className="w-full">
-                Submit Barcode
-              </Button>
-            </form>
-          </TabsContent>
-        </Tabs>
-
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={handleClose}>
-            Cancel
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-full max-w-2xl flex-col overflow-y-auto rounded-none sm:h-auto sm:max-h-[90dvh] sm:rounded-lg">
+      <DialogHeader><DialogTitle className="flex items-center gap-2"><ScanLine className="h-5 w-5" />Scan Barcode</DialogTitle>
+        <DialogDescription>Use your rear camera, a USB scanner, or type a barcode.</DialogDescription></DialogHeader>
+      {allowContinuous && <div className="flex items-center gap-2"><Switch id={`${id}-continuous`} checked={continuous} onCheckedChange={setContinuous} /><Label htmlFor={`${id}-continuous`}>Continuous scanning</Label></div>}
+      <Tabs value={tab} onValueChange={setTab}>
+        <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="camera"><Camera className="mr-2 h-4 w-4" />Camera Scanner</TabsTrigger><TabsTrigger value="manual"><Keyboard className="mr-2 h-4 w-4" />Manual Entry</TabsTrigger></TabsList>
+        <TabsContent value="camera" className="space-y-3">
+          <div id={id} ref={node => setReady(!!node)} className="min-h-[300px] overflow-hidden rounded-lg border-2 border-primary/40" />
+          <p className="text-center text-sm text-muted-foreground">{scanning ? 'Hold the barcode inside the viewfinder. Move it away before scanning again.' : 'Starting rear camera…'}</p>
+          <div className="flex gap-2"><Button type="button" variant="outline" onClick={enableSound}>Enable scan sound</Button>{torchAvailable && <Button type="button" variant="outline" onClick={toggleTorch}><Flashlight className="mr-2 h-4 w-4" />Flashlight {torch ? 'off' : 'on'}</Button>}</div>
+        </TabsContent>
+        <TabsContent value="manual"><form className="space-y-3" onSubmit={e => {e.preventDefault(); if (manual.trim()) {accept(manual.trim()); setManual('');}}}>
+          <Label htmlFor={`${id}-manual`}>Barcode Number</Label><Input id={`${id}-manual`} autoFocus value={manual} onChange={e => setManual(e.target.value)} placeholder="Scan or enter barcode number" /><Button type="submit" className="w-full" disabled={!manual.trim()}>Submit Barcode</Button>
+        </form></TabsContent>
+      </Tabs>
+      {last && <p role="status" className="text-sm text-success">Added barcode: {last}</p>}
+      {notice && <p role="alert" className="text-sm text-destructive">{notice}</p>}
+      <Button type="button" variant="outline" className="mt-auto" onClick={() => onOpenChange(false)}>Done scanning</Button>
+    </DialogContent>
+  </Dialog>;
 }

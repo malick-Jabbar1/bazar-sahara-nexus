@@ -1,3 +1,4 @@
+import { resolveBarcode } from "@/lib/barcodeLabels";
 import { useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ export function QuickBarcodeLookup() {
   const [scannedProduct, setScannedProduct] = useState<Product | null>(null);
 
   const handleBarcodeScanned = (barcode: string) => {
-    const product = productStorage.getAll().find(p => p.barcode === barcode);
+    const product = resolveBarcode(barcode, productStorage.getAll())?.product;
     
     if (product) {
       setScannedProduct(product);

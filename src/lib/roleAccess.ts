@@ -4,7 +4,7 @@ import type { AppRole } from "@/hooks/useAuth";
 const ROLE_ROUTES: Record<AppRole, string[]> = {
   admin: ["*"],
   manager: [
-    "/", "/suppliers", "/products", "/sales", "/customers", "/returns",
+    "/", "/suppliers", "/products", "/generate-barcode", "/sales", "/customers", "/returns",
     "/stock-adjustments", "/purchase-orders", "/expenses", "/coupons",
     "/employees", "/inventory-alerts", "/loyalty", "/locations",
     "/reports", "/settings", "/profile", "/receivable-amount",
@@ -13,7 +13,7 @@ const ROLE_ROUTES: Record<AppRole, string[]> = {
     "/", "/sales", "/customers", "/receivable-amount", "/returns", "/coupons", "/loyalty", "/profile", "/settings",
   ],
   stock_keeper: [
-    "/", "/products", "/stock-adjustments", "/purchase-orders",
+    "/", "/products", "/generate-barcode", "/stock-adjustments", "/purchase-orders",
     "/inventory-alerts", "/locations", "/profile", "/settings",
   ],
 };
@@ -30,6 +30,7 @@ export function getMenuItems(role: AppRole | null) {
     { title: "Dashboard", url: "/" },
     { title: "Suppliers", url: "/suppliers" },
     { title: "Products", url: "/products" },
+    { title: "Generate Barcode", url: "/generate-barcode" },
     { title: "Sales", url: "/sales" },
     { title: "Customers", url: "/customers" },
     { title: "Receivable Amount", url: "/receivable-amount" },

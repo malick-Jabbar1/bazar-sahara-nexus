@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { X } from "lucide-react";
+import { X, Camera } from "lucide-react";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -24,6 +24,9 @@ import { useToast } from "@/hooks/use-toast";
 import { syncManager } from "@/lib/syncManager";
 import { productMargin } from "@/lib/profitAnalysis";
 import { settingsStorage } from "@/lib/storage";
+import { buildProductNames } from "@/lib/productNameEditing";
+import { BarcodeScanner } from "@/components/barcode/BarcodeScanner";
+import { PRODUCT_LANGUAGES, useProductLanguage, isRtl, type ProductLanguage } from "@/lib/productLanguage";
 import { logAuditEvent } from "@/lib/auditLog";
 
 const productSchema = z.object({
@@ -87,6 +90,11 @@ const LEGACY_UNIT_LABELS: Record<Product["unit"], string> = {
 
 export function AddProductForm({ open, onOpenChange, product, onProductSaved }: AddProductFormProps) {
   const { toast } = useToast();
+  const [pageLanguage] = useProductLanguage();
+  const [nameLanguage, setNameLanguage] = useState<string>(pageLanguage);
+  const [extraNames, setExtraNames] = useState<Record<string, string>>({});
+  const [newLanguage, setNewLanguage] = useState("");
+  const [scannerOpen, setScannerOpen] = useState(false);
   const categoryOptions = product && !CATEGORIES.includes(product.category)
     ? [product.category, ...CATEGORIES]
     : CATEGORIES;
@@ -125,6 +133,8 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
 
   useEffect(() => {
     if (open) {
+      setNameLanguage(pageLanguage);
+      setExtraNames(Object.fromEntries(Object.entries(product?.translations ?? {}).filter(([code]) => !["ur","ar","fa"].includes(code))) as Record<string,string>);
       if (product) {
         // Edit mode
         setValue('name', product.name);
@@ -151,7 +161,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
         setValue('sku', `SKU-${Date.now().toString().slice(-6)}`);
       }
     }
-  }, [open, product, reset, setValue]);
+  }, [open, product, reset, setValue, pageLanguage]);
 
   const margin = productMargin(watch('price'), watch('cost'));
   const currency = settingsStorage.get().currency;
@@ -182,6 +192,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
     try {
       const { nameUr, nameAr, nameFa, packSize, ...rest } = data;
       const translations = {
+        ...extraNames,
         ...(nameUr?.trim() ? { ur: nameUr.trim() } : {}),
         ...(nameAr?.trim() ? { ar: nameAr.trim() } : {}),
         ...(nameFa?.trim() ? { fa: nameFa.trim() } : {}),
@@ -189,7 +200,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
       const productData = {
         ...rest,
         supplierId: data.supplierId === 'none' ? undefined : data.supplierId,
-        translations: Object.keys(translations).length ? translations : undefined,
+        ...buildProductNames(data.name, translations),
         packSize: packSize && packSize > 0 ? packSize : undefined,
         tags,
       };
@@ -257,21 +268,23 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Product Name */}
-            <div className="md:col-span-2">
-              <Label htmlFor="name">Product Name *</Label>
-              <Controller
-                name="name"
-                control={control}
-                render={({ field }) => (
-                  <Input
-                    {...field}
-                    placeholder="Enter product name"
-                    className={errors.name ? "border-destructive" : ""}
-                  />
-                )}
-              />
-              {errors.name && <p className="text-sm text-destructive mt-1">{errors.name.message}</p>}
+            <div className="md:col-span-2 space-y-2">
+              <Label htmlFor="edit-name-language">Edit name in</Label>
+              <Select value={nameLanguage} onValueChange={setNameLanguage}><SelectTrigger id="edit-name-language" aria-label="Edit name language"><SelectValue /></SelectTrigger><SelectContent>
+                {PRODUCT_LANGUAGES.map(l => <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>)}
+                {Object.keys(extraNames).filter(code => code !== 'en').map(code => <SelectItem key={code} value={code}>{code.toUpperCase()}</SelectItem>)}
+              </SelectContent></Select>
+              <Label htmlFor="product-name-edit">Product Name ({nameLanguage.toUpperCase()}) *</Label>
+              {(['en','ur','ar','fa'].includes(nameLanguage)) ? <Controller key={nameLanguage}
+                name={nameLanguage === 'en' ? 'name' : nameLanguage === 'ur' ? 'nameUr' : nameLanguage === 'ar' ? 'nameAr' : 'nameFa'} control={control}
+                render={({field}) => <Input {...field} id="product-name-edit" value={field.value ?? ''} dir={isRtl(nameLanguage as ProductLanguage) ? 'rtl' : 'ltr'} placeholder={product?.name ?? 'Enter product name'} />} />
+                : <Input id="product-name-edit" dir="auto" value={extraNames[nameLanguage] ?? ''} onChange={e => setExtraNames(prev => ({...prev,[nameLanguage]:e.target.value}))} />}
+              {errors.name && <p className="text-sm text-destructive">{errors.name.message} (English / primary name)</p>}
+              <p className="text-xs text-muted-foreground">Only this language’s name changes. Other names are kept; empty translations use the primary name.</p>
+              <div className="flex gap-2"><Input aria-label="Additional name language code" value={newLanguage} onChange={e => setNewLanguage(e.target.value)} placeholder="Other language code, e.g. ps" /><Button type="button" variant="outline" onClick={() => {
+                const code = newLanguage.trim().toLowerCase(); if (!/^[a-z]{2,3}(?:-[a-z]{2})?$/.test(code)) return;
+                if (!['en','ur','ar','fa'].includes(code)) setExtraNames(prev => ({...prev,[code]:prev[code] ?? ''})); setNameLanguage(code); setNewLanguage('');
+              }}>Add language</Button></div>
             </div>
 
             {/* SKU */}
@@ -294,16 +307,17 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
             {/* Barcode */}
             <div>
               <Label htmlFor="barcode">Barcode</Label>
-              <Controller
+              <div className="flex gap-2"><Controller
                 name="barcode"
                 control={control}
                 render={({ field }) => (
                   <Input
                     {...field}
+                    id="barcode"
                     placeholder="Product barcode"
                   />
                 )}
-              />
+              /><Button type="button" size="icon" variant="outline" aria-label="Scan product barcode" onClick={() => setScannerOpen(true)}><Camera className="h-4 w-4" /></Button></div>
             </div>
 
             {/* Category */}
@@ -402,19 +416,6 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
                 Unit Profit: {currency} {margin.profit.toFixed(2)} · {margin.margin === null ? '—' : `${margin.margin.toFixed(1)}%`} margin
               </Badge>
               {margin.profit < 0 && <p className="text-sm text-destructive mt-2">Sale Price is below Purchase Price.</p>}
-            </div>
-
-            {/* Translations */}
-            <div className="md:col-span-2 grid gap-3 rounded-md border border-border/60 p-3 sm:grid-cols-3">
-              <p className="sm:col-span-3 text-sm font-medium">Names in other languages <span className="font-normal text-muted-foreground">(optional — the main name is used when empty)</span></p>
-              {([["nameUr", "اردو (Urdu)"], ["nameAr", "العربية (Arabic)"], ["nameFa", "فارسی (Persian)"]] as const).map(([key, label]) => (
-                <div key={key}>
-                  <Label htmlFor={key}>{label}</Label>
-                  <Controller name={key} control={control} render={({ field }) => (
-                    <Input {...field} id={key} dir="rtl" value={field.value ?? ""} />
-                  )} />
-                </div>
-              ))}
             </div>
 
             {/* Wholesale pack */}
@@ -592,6 +593,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
           </DialogFooter>
         </form>
       </DialogContent>
+      <BarcodeScanner open={scannerOpen} onOpenChange={setScannerOpen} onScan={code => setValue('barcode', code)} />
     </Dialog>
   );
 }

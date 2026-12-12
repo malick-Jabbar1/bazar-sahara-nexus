@@ -36,6 +36,9 @@ const WORD_ALIASES: Array<[string, string]> = [
   ["گرام", "gram"], ["درجن", "dozen"], ["پیکٹ", "packet"], ["پیٹی", "peti"], ["کارٹن", "carton"], ["من", "maund"],
   ["پاؤ", "pao"], ["پاو", "pao"], ["چھٹانک", "chhatak"], ["آدھا", "0.5"], ["آدھی", "0.5"], ["کی", "ki"], ["کا", "ka"], ["کے", "ke"],
   ["دال", "pulses"], ["بادام", "almond"], ["گھی", "ghee"],
+  ["زیرہ", "cumin"], ["زيرا", "cumin"], ["zeera", "cumin"], ["zira", "cumin"], ["jeera", "cumin"],
+  ["کالا", "black"], ["کالی", "black"], ["سفید", "white"], ["safaid", "white"], ["safed", "white"], ["kala", "black"],
+  ["gee", "ghee"], ["ghi", "ghee"], ["gi", "ghee"],
   ["anda", "eggs"], ["anday", "eggs"], ["andey", "eggs"], ["doodh", "milk"], ["cheeni", "sugar"],
   ["shakkar", "sugar"], ["chawal", "rice"], ["atta", "flour"], ["aata", "flour"], ["daal", "pulses"],
   ["dal", "pulses"], ["chai", "tea"], ["namak", "salt"], ["tel", "oil"], ["pani", "water"],
@@ -56,7 +59,7 @@ function canonicalize(input: string): string {
     "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
     "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
   };
-  let text = input.toLowerCase();
+  let text = input.normalize("NFKC").toLowerCase().replace(/[\u064b-\u065f\u0670]/g, "").replace(/ك/g, "ک").replace(/[يى]/g, "ی");
   for (const [digit, normalized] of Object.entries(digits)) text = text.split(digit).join(normalized);
   for (const [alias, normalized] of WORD_ALIASES) {
     const pattern = new RegExp(`(^|[^\\p{L}\\p{N}])${alias}(?=$|[^\\p{L}\\p{N}])`, "giu");
@@ -88,35 +91,43 @@ function meaningfulTokens(value: string): string[] {
     .filter((token) => token.length > 1 && !STOP_WORDS.has(token));
 }
 
-function findProducts(text: string, products: Product[]): { matched?: Product; candidates: Product[]; ambiguous: boolean } {
-  const query = meaningfulTokens(text);
+/** Shared conservative matcher for voice and manual selection across all catalog names. */
+export function matchBillingProducts(text: string, products: Product[]): { matched?: Product; candidates: Product[]; ambiguous: boolean } {
+  const query = [...new Set(meaningfulTokens(text))];
   if (!query.length) return { candidates: [], ambiguous: false };
-
-  const scoreName = (name: string) => {
-    const normalizedName = canonicalize(name);
-    const nameTokens = meaningfulTokens(name);
-    const fullPhrase = normalizedName && text.includes(normalizedName);
-    let matches = 0;
-    for (const nameToken of nameTokens) {
-      if (query.includes(nameToken)) matches++;
-      else if (query.some((queryToken) => queryToken.length > 3 && levenshtein(queryToken, nameToken) === 1)) matches += 0.75;
-    }
-    return fullPhrase ? 2 + nameTokens.length : nameTokens.length ? matches / nameTokens.length : 0;
+  const phonetic = (word: string) => word.replace(/ph/g, 'f').replace(/kh/g, 'k').replace(/sh/g, 's').replace(/ee|ea|ie/g, 'i').replace(/oo|ou/g, 'u').replace(/([a-z])\1+/g, '$1').replace(/[aeiou]/g, '');
+  const similarity = (a: string, b: string) => {
+    if (a === b) return 1;
+    if (Math.min(a.length, b.length) < 4) return 0;
+    if (/^[a-z]+$/.test(a) && /^[a-z]+$/.test(b) && phonetic(a).length >= 3 && phonetic(a) === phonetic(b)) return .88;
+    const distance = levenshtein(a, b);
+    if (distance <= (Math.max(a.length, b.length) >= 7 ? 2 : 1)) return .82;
+    if (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a))) return .8;
+    return 0;
   };
-  const ranked = products.map((product) => {
-    const names = [product.name, ...Object.values(product.translations ?? {}).filter((value): value is string => Boolean(value?.trim()))];
-    const score = Math.max(...names.map(scoreName));
-    return { product, score };
-  }).filter((entry) => entry.score >= 0.5).sort((a, b) => b.score - a.score);
-
+  const aliases = (p: Product) => [p.name, ...Object.values(p.translations ?? {}),
+    // The imported Urdu catalog retains its English name in its tags.
+    ...(p.sku.startsWith('UR-') ? [p.description?.split(' — ')[0], ...(p.tags ?? []).filter(t => !['karyana','packed','loose'].includes(t) && t.length > 3)] : [])].filter(Boolean) as string[];
+  const records = products.filter(p => p.isActive).map(product => ({ product, names: aliases(product).map(n => meaningfulTokens(n)) }));
+  const frequency = (token: string) => records.filter(r => r.names.some(n => n.some(t => similarity(token, t) >= .8))).length;
+  const weights = query.map(t => 1 + Math.log(1 + records.length / Math.max(1, frequency(t))));
+  const totalWeight = weights.reduce((a,b) => a+b,0);
+  const ranked = records.map(({product, names}) => {
+    const score = Math.max(0, ...names.map(tokens => {
+      if (!tokens.length) return 0;
+      const hits = query.map(q => Math.max(0, ...tokens.map(t => similarity(q,t))));
+      const coverage = hits.reduce((n,h,i) => n + h*weights[i],0) / totalWeight;
+      // Generic requests must keep all varieties; extra name words do not penalize them.
+      return coverage;
+    }));
+    return {product,score};
+  }).filter(r => r.score >= .58).sort((a,b) => b.score-a.score || a.product.name.localeCompare(b.product.name));
   const first = ranked[0];
-  if (!first) return { candidates: [], ambiguous: false };
-  const ties = ranked.filter((entry) => entry.score === first.score).map((entry) => entry.product);
-  return {
-    matched: ties.length === 1 ? first.product : undefined,
-    candidates: ties,
-    ambiguous: ties.length > 1,
-  };
+  if (!first) return {candidates: [], ambiguous: false};
+  const candidates = ranked.filter(r => first.score-r.score <= .12).map(r => r.product);
+  // Partial recognition can suggest choices, but never auto-select a weak match.
+  const confident = first.score >= .8;
+  return {matched: candidates.length === 1 && confident ? first.product : undefined, candidates, ambiguous: candidates.length > 1 || !confident};
 }
 
 function parseQuantity(text: string): { value: number; unit?: SpokenUnit } | undefined {
@@ -209,7 +220,7 @@ export function parseVoiceTranscript(
   const selectedProduct = selectedProductId ? activeProducts.find((product) => product.id === selectedProductId) : undefined;
   const match = selectedProduct
     ? { matched: selectedProduct, candidates: [] as Product[], ambiguous: false }
-    : findProducts(text, activeProducts);
+    : matchBillingProducts(text, activeProducts);
   if (match.ambiguous) {
     return result(kind, "ambiguous", "I found more than one matching item. Choose the correct product.", { candidates: match.candidates });
   }

@@ -30,7 +30,7 @@ export const Receipt = forwardRef<HTMLDivElement, ReceiptProps>(({ order, langua
   const settings = settingsStorage.get();
   const brand = getStoreBrand();
   const lang = language ?? getProductLanguage();
-  const t = RECEIPT_LABELS[lang];
+  const t = RECEIPT_LABELS[lang] ?? RECEIPT_LABELS.en;
   const rtl = isRtl(lang);
   const rule = <div className="my-1 border-t border-dashed border-black" />;
   const row = "flex justify-between gap-2";

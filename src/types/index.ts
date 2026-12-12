@@ -40,13 +40,15 @@ export interface Product {
   cost: number;
   sku: string;
   barcode?: string;
+  /** Internal labels for repacked quantities; included in device backups. */
+  barcodePacks?: import("@/lib/barcodeLabels").BarcodePack[];
   stock: number;
   minStock: number;
   unit: 'piece' | 'kg' | 'liter' | 'meter' | 'box' | 'service' | 'dozen' | 'packet' | 'carton' | 'gram';
   supplierId?: string;
   isActive: boolean;
   /** Product names in other languages; the primary name is the fallback. */
-  translations?: { ur?: string; ar?: string; fa?: string };
+  translations?: Partial<Record<string, string>>;
   /** Wholesale pack size in the product's unit, e.g. 16 for a 16 kg pack of oil. */
   packSize?: number;
   images?: string[];
@@ -97,7 +99,7 @@ export interface OrderItem {
   unit?: Product['unit'];
   purchasePrice?: number;
   /** Product name translations captured at sale time so reprints stay consistent. */
-  nameTranslations?: { ur?: string; ar?: string; fa?: string };
+  nameTranslations?: Partial<Record<string, string>>;
   /** How the quantity was asked for, e.g. "3 maund" or "Rs 100 budget". */
   soldAs?: string;
   quantity: number;

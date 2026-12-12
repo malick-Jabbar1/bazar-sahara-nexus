@@ -11,6 +11,7 @@ import { initializeStorage } from "./lib/storage";
 import Dashboard from "./pages/Dashboard";
 import Suppliers from "./pages/Suppliers";
 import Products from "./pages/Products";
+import GenerateBarcode from "./pages/GenerateBarcode";
 import Sales from "./pages/Sales";
 import Customers from "./pages/Customers";
 import ReceivableAmount from "./pages/ReceivableAmount";
@@ -81,6 +82,7 @@ function AuthenticatedApp() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/suppliers" element={<RoleGate path="/suppliers"><Suppliers /></RoleGate>} />
         <Route path="/products" element={<RoleGate path="/products"><Products /></RoleGate>} />
+        <Route path="/generate-barcode" element={<RoleGate path="/generate-barcode"><GenerateBarcode /></RoleGate>} />
         <Route path="/sales" element={<RoleGate path="/sales"><Sales /></RoleGate>} />
         <Route path="/customers" element={<RoleGate path="/customers"><Customers /></RoleGate>} />
         <Route path="/receivable-amount" element={<RoleGate path="/receivable-amount"><ReceivableAmount /></RoleGate>} />

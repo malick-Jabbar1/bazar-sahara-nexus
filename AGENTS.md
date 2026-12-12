@@ -21,3 +21,7 @@
 - Store business records stay in device local storage; Cloud holds only store branding, logins, licence status and subscription payments; why: client data stays on the client's device and Cloud cost stays flat.
 - Licence locking uses the pure tested `storeLicense.ts` (Forever never payment-locks, grace days, clock-rollback and 5-day offline limits); why: lock decisions must be identical online, offline and in Super Admin.
 - Allotted branding is cached by `storeBrand.ts` and mirrored into store settings so every printout reads one source; why: receipts must print the right brand offline.
+- Pack labels live on Product.barcodePacks and use barcodeLabels.ts for checksums, quantities and scan resolution; why: backups, stock and scanning must agree.
+- Voice and manual candidate selection share matchBillingProducts; why: generic or misheard names must not silently choose a variety.
+- Sale-only rates use repriceSaleItem and names use buildProductNames; why: billing edits must not rewrite catalog rates or drop other languages.
+- Barcode printing is on-demand via react-to-print; why: generating codes must never print or deduct stock.

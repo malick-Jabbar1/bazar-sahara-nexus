@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Product } from "@/types";
 
-export type ProductLanguage = "en" | "ur" | "ar" | "fa";
-export type ProductTranslations = Partial<Record<Exclude<ProductLanguage, "en">, string>>;
+export type ProductLanguage = string;
+export type ProductTranslations = Partial<Record<string, string>>;
 
 export const PRODUCT_LANGUAGES: Array<{ value: ProductLanguage; label: string; speech: string; rtl: boolean }> = [
   { value: "en", label: "English", speech: "en-PK", rtl: false },
@@ -15,7 +15,7 @@ const STORAGE_KEY = "bazar-sahara-product-language";
 const EVENT = "product-language-change";
 
 export function isRtl(language: ProductLanguage): boolean {
-  return language !== "en";
+  return /^(ur|ar|fa|ps|he|sd|ug)(-|$)/.test(language);
 }
 
 export function speechLanguage(language: ProductLanguage): string {
@@ -47,7 +47,7 @@ export function matchesProductSearch(product: Pick<Product, "name" | "sku" | "ca
 export function getProductLanguage(): ProductLanguage {
   try {
     const value = localStorage.getItem(STORAGE_KEY);
-    if (value === "ur" || value === "ar" || value === "fa" || value === "en") return value;
+    if (value && /^[a-z]{2,3}(?:-[a-z]{2})?$/.test(value)) return value;
   } catch { /* storage unavailable */ }
   return "en";
 }
@@ -93,7 +93,7 @@ export const UNIT_LABELS: Record<ProductLanguage, Record<string, string>> = {
 
 export function unitLabel(unit: string | undefined, language: ProductLanguage): string {
   if (!unit) return "";
-  return UNIT_LABELS[language][unit] ?? unit;
+  return UNIT_LABELS[language]?.[unit] ?? unit;
 }
 
 /** Localizes a "3 maund" style note; money notes such as "Rs 100" are left as they are. */

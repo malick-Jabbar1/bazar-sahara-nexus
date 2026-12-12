@@ -32,6 +32,8 @@ import { ProductLanguageSelect } from "@/components/products/ProductLanguageSele
 import { isRtl, localizedName, matchesProductSearch, useProductLanguage } from "@/lib/productLanguage";
 import { formatQuantity, roundMoney } from "@/lib/unitConversions";
 
+import { repriceSaleItem } from "@/lib/saleRate";
+import { resolveBarcode } from "@/lib/barcodeLabels";
 import { PosInvoiceTable } from "./PosInvoiceTable";
 import { PaymentMethodSelect } from "./PaymentMethodSelect";
 import { broadMethod, settlePayment } from "@/lib/receivables";
@@ -89,7 +91,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
 
   useEffect(() => {
     if (open) {
-      setProducts(productStorage.getAll().filter(p => p.isActive && p.stock > 0));
+      setProducts(productStorage.getAll().filter(p => p.isActive));
       setCustomers(customerStorage.getAll());
       // Reset form
       setSelectedProducts([]); setInvalidItems([]);
@@ -186,7 +188,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
   const updateLinePrice = (productId: string, price: number): boolean => {
     if (!itemsRef.current.some(item => item.productId === productId) || !Number.isFinite(price) || price <= 0) return false;
     setSelectedProducts(prev => prev.map(item => item.productId === productId
-      ? { ...item, price, total: roundMoney(item.quantity * price) }
+      ? repriceSaleItem(item, price)
       : item));
     return true;
   };
@@ -296,22 +298,15 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
     setPointsToRedeem(validPoints);
   };
 
-  const handleBarcodeScanned = (barcode: string) => {
-    const product = products.find(p => p.barcode === barcode);
-    
-    if (product) {
-      addProduct(product);
-      toast({
-        title: "Product Added",
-        description: `${product.name} added to cart`,
-      });
-    } else {
-      toast({
-        title: "Product Not Found",
-        description: `No product found with barcode: ${barcode}`,
-        variant: "destructive",
-      });
+  const handleBarcodeScanned = (barcode: string): boolean => {
+    const hit = resolveBarcode(barcode, products);
+    if (!hit) {
+      toast({ title: "Product Not Found", description: "No unique product matches this barcode.", variant: "destructive" });
+      return false;
     }
+    const accepted = addProductWithDetails(hit.product, hit.quantity, itemsRef.current.find(i => i.productId === hit.product.id)?.price ?? hit.product.price, hit.soldAs);
+    if (accepted) toast({ title: "Product Added", description: `${localizedName(hit.product, productLanguage)} added to cart` });
+    return accepted;
   };
 
   const handleCreateSale = () => {
@@ -508,7 +503,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
                     className="gap-2"
                   >
                     <ScanLine className="h-4 w-4" />
-                    Scan Barcode
+                    Camera Scan
                   </Button>
                 </div>
               </CardHeader>
@@ -695,7 +690,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
                 ) : (
                   <PosInvoiceTable items={selectedProducts} products={products} settings={settings} language={productLanguage}
                     onValidity={(id, valid) => setInvalidItems(prev => valid ? prev.filter(x => x !== id) : prev.includes(id) ? prev : [...prev, id])}
-                    onRemove={removeProduct} onChange={(id, changes) => {
+                    onRateChange={updateLinePrice} onRemove={removeProduct} onChange={(id, changes) => {
                       const product = products.find(p => p.id === id);
                       if (!product || changes.quantity <= 0 || changes.quantity > product.stock) return false;
                       setSelectedProducts(prev => prev.map(i => i.productId === id ? { ...i, ...changes } : i));
@@ -898,6 +893,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
         open={isScannerOpen}
         onOpenChange={setIsScannerOpen}
         onScan={handleBarcodeScanned}
+        allowContinuous
       />
     </Dialog>
   );

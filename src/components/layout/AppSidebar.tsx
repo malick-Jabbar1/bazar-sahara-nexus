@@ -19,6 +19,7 @@ import {
   MapPin,
   Shield,
   Wallet,
+  Barcode,
 } from "lucide-react";
 
 import {
@@ -42,6 +43,7 @@ const iconMap: Record<string, any> = {
   "/": LayoutDashboard,
   "/suppliers": Users,
   "/products": Package,
+  "/generate-barcode": Barcode,
   "/sales": ShoppingCart,
   "/customers": UserCircle,
   "/receivable-amount": Wallet,

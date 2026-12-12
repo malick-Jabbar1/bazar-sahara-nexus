@@ -7,15 +7,18 @@ import { localizedName, isRtl, type ProductLanguage } from "@/lib/productLanguag
 import { parseManualQuantity } from "@/lib/manualQuantityParser";
 import { formatQuantity, getUnitConversions, isDivisibleUnit } from "@/lib/unitConversions";
 
-function InvoiceRow({ item, product, index, settings, language, onChange, onRemove, onValidity }: {
+function InvoiceRow({ item, product, index, settings, language, onChange, onRateChange, onRemove, onValidity }: {
   item: OrderItem; product?: Product; index: number; settings: AppSettings; language: ProductLanguage;
   onChange: (id: string, changes: Pick<OrderItem, "quantity" | "total" | "soldAs">) => boolean;
+  onRateChange: (id: string, price: number) => boolean;
   onRemove: (id: string) => boolean;
   onValidity: (id: string, valid: boolean) => void;
 }) {
   const [qty, setQty] = useState((item.soldAs && !/^Rs /i.test(item.soldAs) ? item.soldAs : undefined) ?? `${formatQuantity(item.quantity)} ${item.unit ?? "piece"}`);
   const [amount, setAmount] = useState(item.total.toFixed(2));
   const [error, setError] = useState("");
+  const [rate, setRate] = useState(item.price.toFixed(2));
+  useEffect(() => { setRate(item.price.toFixed(2)); }, [item.price]);
   // Voice edits also refresh the displayed values. User drafts are retained until valid.
   useEffect(() => { setQty((item.soldAs && !/^Rs /i.test(item.soldAs) ? item.soldAs : undefined) ?? `${formatQuantity(item.quantity)} ${item.unit ?? "piece"}`); setAmount(item.total.toFixed(2)); setError(""); }, [item.quantity, item.total, item.soldAs]);
   useEffect(() => { onValidity(item.productId, !error); }, [error, item.productId]);
@@ -50,7 +53,13 @@ function InvoiceRow({ item, product, index, settings, language, onChange, onRemo
       <td className="p-2"><Input aria-label={`Qty/Unit ${item.productName}`} value={qty} onChange={e => { setQty(e.target.value); apply(e.target.value, false); }} className="min-w-32" />
         <div className="flex gap-1 pt-1">{(isDivisibleUnit(item.unit ?? "piece") ? ["100 g", "1 pao", "1 kg"] : ["1", "3 pcs", "1 dozen"]).map(q => <Button key={q} type="button" size="sm" variant="ghost" className="h-6 px-1 text-[10px]" onClick={() => { setQty(q); apply(q, false); }}>{q}</Button>)}</div>
       </td>
-      <td className="p-2 text-right tabular-nums">{item.price.toFixed(2)}<div className="text-xs text-muted-foreground">/{item.unit}</div></td>
+      <td className="p-2 text-right tabular-nums"><Input aria-label={`Rate ${item.productName}`} inputMode="decimal" value={rate} onChange={e => {
+        setRate(e.target.value);
+        const price = Number(e.target.value);
+        if (!e.target.value.trim() || !Number.isFinite(price) || price <= 0) { setError("Enter a rate greater than zero."); return; }
+        if (!onRateChange(item.productId, price)) { setError("Could not update this rate."); return; }
+        setAmount((item.quantity * price).toFixed(2)); setError("");
+      }} className="min-w-24 text-right" /><div className="text-xs text-muted-foreground">/{item.unit}</div></td>
       <td className="p-2"><Input aria-label={`Amount ${item.productName}`} inputMode="decimal" value={amount} onChange={e => { setAmount(e.target.value); apply(e.target.value, true); }} className="min-w-28 text-right tabular-nums" /></td>
       <td className="p-2"><Button type="button" variant="ghost" size="icon" aria-label={`Remove ${item.productName}`} onClick={() => onRemove(item.productId)}><Trash2 className="h-4 w-4 text-destructive" /></Button></td>
     </tr>
@@ -61,6 +70,7 @@ function InvoiceRow({ item, product, index, settings, language, onChange, onRemo
 export function PosInvoiceTable(props: {
   items: OrderItem[]; products: Product[]; settings: AppSettings; language: ProductLanguage;
   onChange: (id: string, changes: Pick<OrderItem, "quantity" | "total" | "soldAs">) => boolean;
+  onRateChange: (id: string, price: number) => boolean;
   onRemove: (id: string) => boolean;
   onValidity: (id: string, valid: boolean) => void;
 }) {

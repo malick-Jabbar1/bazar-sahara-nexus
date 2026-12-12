@@ -40,3 +40,7 @@ describe("parseManualQuantity", () => {
     expect(parseManualQuantity("0", kg(100)).ok).toBe(false);
   });
 });
+
+it('never turns a negative quantity into a positive purchase', () => {
+  for (const text of ['-1 kg', '- 1 kg', '−۱ کلو']) expect(parseManualQuantity(text, kg(100)).ok).toBe(false);
+});

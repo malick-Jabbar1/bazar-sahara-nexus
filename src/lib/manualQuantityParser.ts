@@ -43,6 +43,7 @@ export function parseManualQuantity(
   product: Pick<Product, "unit" | "price" | "packSize">,
   conversions: UnitConversionSettings = DEFAULT_UNIT_CONVERSIONS,
 ): ManualQuantityResult {
+  if (/(^|\s)[-−]\s*[\d۰-۹٠-٩]/.test(raw)) return { ok: false, error: "Quantity must be more than zero." };
   const text = toAsciiDigits(raw.trim()).replace(/,/g, "").replace(/(\d)([^\d\s.])/g, "$1 $2").replace(/([^\d\s.])(\d)/g, "$1 $2");
   if (!text) return { ok: false, error: "Enter a quantity, e.g. 2, 130 gm or Rs 100." };
   if (!Number.isFinite(product.price) || product.price <= 0) return { ok: false, error: "Set a sale price first." };

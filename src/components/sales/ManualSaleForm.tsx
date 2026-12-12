@@ -20,7 +20,7 @@ import { parseManualQuantity } from '@/lib/manualQuantityParser';
 import { formatQuantity, isDivisibleUnit } from '@/lib/unitConversions';
 import { localizedName, matchesProductSearch, speechLanguage, useProductLanguage } from '@/lib/productLanguage';
 import { VoiceSearchButton } from '@/components/sales/VoiceSearchButton';
-import { splitVoiceSegments } from '@/lib/voiceBilling';
+import { matchBillingProducts, splitVoiceSegments } from '@/lib/voiceBilling';
 import { ProductLanguageSelect } from '@/components/products/ProductLanguageSelect';
 import type { Product } from '@/types';
 import { customerStorage } from '@/lib/storage';
@@ -97,18 +97,21 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
     });
     setPicked([]); setPickSearch(''); setPickerOpen(false);
   };
-  const pickList = products.filter(p => matchesProductSearch(p, pickSearch));
+  const searchMatches = matchBillingProducts(pickSearch, products);
+  const pickList = pickSearch.trim() && searchMatches.candidates.length ? searchMatches.candidates : products.filter(p => matchesProductSearch(p, pickSearch));
+  const [voiceChoices, setVoiceChoices] = useState<Array<{ segment: string; candidates: Product[] }>>([]);
   const [voiceNote, setVoiceNote] = useState('');
   /** Spoken phrases ("cheeni aur anday") tick every item that has exactly one match. */
   const handleVoice = (text: string) => {
     const segments = splitVoiceSegments(text).map(s => s.trim()).filter(Boolean);
     const ticked: string[] = []; const unclear: string[] = [];
+    const choices: Array<{segment: string; candidates: Product[]}> = [];
     for (const seg of segments) {
-      const hits = products.filter(p => matchesProductSearch(p, seg));
-      const exact = hits.filter(p => [p.name, ...Object.values(p.translations ?? {})].some(n => n?.trim().toLowerCase() === seg.toLowerCase()));
-      const pick = exact.length === 1 ? exact[0] : hits.length === 1 ? hits[0] : undefined;
-      if (pick) ticked.push(pick.id); else unclear.push(seg);
+      const match = matchBillingProducts(seg, products);
+      if (match.matched) ticked.push(match.matched.id);
+      else { unclear.push(seg); if (match.candidates.length) choices.push({segment: seg, candidates: match.candidates}); }
     }
+    setVoiceChoices(choices);
     if (ticked.length) setPicked(prev => [...new Set([...prev, ...ticked])]);
     setPickSearch(unclear.length ? unclear[unclear.length - 1] : '');
     setVoiceNote(`Heard “${text}”.${ticked.length ? ` Ticked ${ticked.length} item${ticked.length > 1 ? 's' : ''}.` : ''}${unclear.length ? ' Pick the right one from the list.' : ''}`);
@@ -186,7 +189,7 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
                               <Button type="button" variant="outline" size="icon" className="shrink-0" aria-label={`Search catalog for item ${index + 1}`}><ChevronsUpDown className="h-4 w-4" /></Button>
                             </PopoverTrigger>
                             <PopoverContent className="w-[min(22rem,90vw)] p-0" align="start">
-                              <Command filter={(value, search) => { const p = products.find(x => x.id === value); return p && matchesProductSearch(p, search) ? 1 : 0; }}>
+                              <Command filter={(value, search) => { const p = products.find(x => x.id === value); return p && (!search.trim() || matchBillingProducts(search, products).candidates.some(c => c.id === p.id) || matchesProductSearch(p, search)) ? 1 : 0; }}>
                                 <CommandInput placeholder="Search name, Urdu, SKU…" />
                                 <CommandList><CommandEmpty>No product found. Type a custom name instead.</CommandEmpty>
                                   <CommandGroup>{products.map(p => (
@@ -203,6 +206,9 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
                           <Input id={`name-${line.id}`} aria-label={`Product for item ${index + 1}`} required value={line.productId ? localizedName({ name: line.name, nameTranslations: line.nameTranslations }, language) : line.name} placeholder="Pick or type a name"
                             onChange={e => patchLine(line.id, { name: e.target.value, productId: undefined, purchasePrice: undefined, nameTranslations: undefined, packSize: undefined })} />
                         </div>
+                        {!line.productId && line.name.trim() && <div className="flex flex-wrap gap-1 py-1" aria-label={`Matches for item ${index + 1}`}>
+                          {matchBillingProducts(line.name, products).candidates.map(p => <Button key={p.id} type="button" size="sm" variant="outline" className="h-auto whitespace-normal text-xs" onClick={() => chooseProduct(line.id, p)}>{localizedName(p, language)} · {money(p.price)}/{p.unit}</Button>)}
+                        </div>}
                         {!line.productId && (
                           <Select value={line.unit} onValueChange={unit => patchLine(line.id, { unit: unit as ManualSaleLine['unit'] })}>
                             <SelectTrigger className="mt-1.5 h-8 w-32 text-xs" aria-label={`Sold per for item ${index + 1}`}><SelectValue /></SelectTrigger>
@@ -286,6 +292,12 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
           <div className="flex gap-2"><Input placeholder="Search or tap the mic and say a name…" value={pickSearch} onChange={e => setPickSearch(e.target.value)} aria-label="Search catalog" />
             <VoiceSearchButton lang={speechLanguage(language)} onInterim={setPickSearch} onFinal={handleVoice} onError={setVoiceNote} /></div>
           {voiceNote && <p role="status" className="text-xs text-muted-foreground">{voiceNote}</p>}
+          {voiceChoices.map((choice, index) => <div key={index} className="rounded-md border p-2">
+            <p className="mb-2 text-sm">Choose for “{choice.segment}”</p>
+            <div className="flex flex-wrap gap-2">{choice.candidates.map(p => <Button key={p.id} type="button" size="sm" variant="outline" onClick={() => {
+              setPicked(prev => [...new Set([...prev, p.id])]); setVoiceChoices(prev => prev.filter(c => c !== choice)); setPickSearch('');
+            }}>{localizedName(p, language)} · {money(p.price)}/{p.unit}</Button>)}</div>
+          </div>)}
           <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
             {pickList.map(p => (
               <label key={p.id} className="flex cursor-pointer items-center gap-3 rounded-md p-2 hover:bg-accent">

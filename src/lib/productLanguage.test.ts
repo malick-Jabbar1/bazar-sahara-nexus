@@ -19,10 +19,14 @@ describe("product languages", () => {
     expect(matchesProductSearch(sugar, "rice")).toBe(false);
   });
   it("CSV updates merge new translations with existing ones and set pack size", () => {
-    const product = { id: "1", sku: "S1", name: "Sugar", translations: { ur: "چینی" } } as Product;
+    const product: Product = { id: "1", sku: "S1", name: "Sugar", translations: { ur: "چینی" }, category: "Grocery", price: 100, cost: 0, stock: 0, minStock: 0, unit: "kg", isActive: true, createdAt: "", updatedAt: "" };
     const rows = parseProductCsvUpdateRows([{ sku: "S1", name_ar: "سكر", pack_size: "50" }]);
     const [plan] = planProductCsvUpdates(rows, [product]);
     expect(plan?.updates.translations).toEqual({ ur: "چینی", ar: "سكر" });
     expect(plan?.updates.packSize).toBe(50);
   });
+});
+
+it('shows additional stored name languages without requiring a primary-name change', () => {
+  expect(localizedName({name:'Sugar',translations:{fr:'Sucre'}},'fr')).toBe('Sucre');
 });

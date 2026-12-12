@@ -88,3 +88,12 @@
 - [x] Platform WhatsApp number on lock screen
 - [x] Payment account details on lock screen and renewal reminders (JazzCash 0300-7955184)
 - [ ] "Open store as admin" support switch (not built: a sign-in-as-another-user feature needs separate design)
+
+## Barcode and cashier improvements
+- [x] Dedicated Generate Barcode sidebar page with EAN-13 pack labels and on-demand batch print
+- [x] Pack barcode scan-to-cart and continuous mobile camera scanning
+- [x] Universal multilingual fuzzy matching and candidate selection in voice and manual sale
+- [x] Editable POS sale rates and language-adaptive product names
+- [x] Regression tests and signed-in desktop/mobile checks
+
+Camera decoding checked with a simulated camera; physical phone, flashlight and printer output still require device testing.
