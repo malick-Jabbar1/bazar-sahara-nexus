@@ -17,6 +17,11 @@ export function StoreLockScreen({ verdict }: { verdict: LicenseVerdict }) {
         <p className="text-sm text-muted-foreground">{brand.name}</p>
         <p>{verdict.message}</p>
         <p className="text-sm text-muted-foreground">Please contact {PLATFORM_SUPPORT.name} to settle your balance and reactivate your store. Your records are safe on this device.</p>
+        {PLATFORM_SUPPORT.paymentDetails && (
+          <p className="rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+            Send your payment to <span className="font-semibold">{PLATFORM_SUPPORT.paymentDetails}</span>
+          </p>
+        )}
         <div className="flex flex-col gap-2">
           {wa && <Button asChild><a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp {PLATFORM_SUPPORT.displayPhone}</a></Button>}
           <Button variant="outline" onClick={() => window.location.reload()}>Check again</Button>

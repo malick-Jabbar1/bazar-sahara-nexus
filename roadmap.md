@@ -86,5 +86,5 @@
 - [x] Device backup download / WhatsApp share / restore
 - [x] Premium A4 branded invoice beside thermal receipts
 - [x] Platform WhatsApp number on lock screen
-- [ ] Payment account details for renewal reminders (waits on owner)
+- [x] Payment account details on lock screen and renewal reminders (JazzCash 0300-7955184)
 - [ ] "Open store as admin" support switch (not built: a sign-in-as-another-user feature needs separate design)

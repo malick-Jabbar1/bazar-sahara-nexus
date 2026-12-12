@@ -4,5 +4,6 @@ export const PLATFORM_SUPPORT = {
   /** International format for WhatsApp links. */
   whatsapp: "923127955084",
   displayPhone: "0312-7955084",
-  paymentDetails: "",
+  /** Where client stores send subscription payments. */
+  paymentDetails: "JazzCash 0300-7955184",
 };
