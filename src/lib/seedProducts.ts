@@ -211,3 +211,38 @@ export const seedKaryanaProducts = (): number => {
 
   return added;
 };
+/** Add the owner's Urdu item list with indicative market prices; packed items sell whole, loose items by weight. */
+export const seedUrduCatalog = async (): Promise<number> => {
+  const { urduCatalog } = await import("@/lib/urduCatalogData");
+  const existing = productStorage.getAll();
+  const known = new Set<string>();
+  existing.forEach((p) => {
+    known.add(String(p.name ?? "").trim().toLowerCase());
+    if (p.translations?.ur) known.add(p.translations.ur.trim());
+    known.add(String(p.sku ?? "").trim().toLowerCase());
+  });
+  let added = 0;
+  for (const group of urduCatalog) {
+    group.items.forEach(([ur, en, unit, pack, price], index) => {
+      const sku = `UR-${group.code}-${String(index + 1).padStart(3, "0")}`;
+      if (known.has(ur) || known.has(en.toLowerCase()) || known.has(sku.toLowerCase())) return;
+      productStorage.add({
+        name: ur,
+        description: `${en}${pack ? ` — ${pack}` : " — loose, sold by weight"}. Indicative market price; check against your supplier rate.`,
+        category: group.category,
+        price,
+        cost: 0,
+        sku,
+        stock: 0,
+        minStock: 0,
+        unit: unit as Product["unit"],
+        isActive: true,
+        translations: { ur },
+        tags: ["karyana", group.code.toLowerCase(), en.toLowerCase(), pack ? "packed" : "loose"],
+      });
+      known.add(ur);
+      added++;
+    });
+  }
+  return added;
+};

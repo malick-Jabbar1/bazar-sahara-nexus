@@ -11,7 +11,7 @@ import { QuickBarcodeLookup } from "@/components/products/QuickBarcodeLookup";
 import { BulkImportProducts } from "@/components/products/BulkImportProducts";
 import { BulkProductUpdates } from "@/components/products/BulkProductUpdates";
 import { exportProducts, exportInventoryReport, exportProductsBackup } from "@/lib/export";
-import { seedKaryanaProducts } from "@/lib/seedProducts";
+import { seedKaryanaProducts, seedUrduCatalog } from "@/lib/seedProducts";
 import { syncManager } from "@/lib/syncManager";
 import { logAuditEvent } from "@/lib/auditLog";
 import { PricingMargins } from "@/components/products/PricingMargins";
@@ -161,6 +161,27 @@ export default function Products() {
           >
             <ShoppingBasket className="h-4 w-4" />
             Add Karyana catalog
+          </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              const count = await seedUrduCatalog();
+              loadData();
+              if (count > 0) {
+                syncManager.syncProducts();
+                void logAuditEvent("product_created", { source: "urdu_price_list", products_added: count });
+              }
+              toast({
+                title: count > 0 ? "Urdu item list added" : "List already added",
+                description: count > 0
+                  ? `Added ${count} items with current market prices. Enter your stock and purchase prices.`
+                  : "All items from the list already exist.",
+              });
+            }}
+            className="gap-2 bg-background/50 backdrop-blur-sm"
+          >
+            <ShoppingBasket className="h-4 w-4" />
+            Add Urdu list (with prices)
           </Button>
           <Button onClick={() => setIsFormOpen(true)} className="bg-gradient-primary hover:opacity-90 hover-scale shadow-info">
             <Plus className="mr-2 h-4 w-4" />
