@@ -1,5 +1,6 @@
 import { CollectionsReport } from "./CollectionsReport";
-import { useState } from "react";
+import { useReportParams } from "./ReportFilters";
+import { SupplierReport } from "./SupplierReport";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BarChart3, Users, Package, TrendingUp, Award, Receipt, MapPin } from "lucide-react";
 import { SalesReports } from "./SalesReports";
@@ -11,42 +12,46 @@ import { ProfitLossReport } from "./ProfitLossReport";
 import { LocationReport } from "./LocationReport";
 
 export function AdvancedReports() {
-  const [activeTab, setActiveTab] = useState("sales");
+  const { params, set } = useReportParams();
+  const activeTab = params.get("tab") || "sales";
+  const setActiveTab = (value: string) => set("tab", value);
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-      <TabsList className="grid w-full grid-cols-2 lg:grid-cols-8 h-auto gap-2">
+      <TabsList className="grid w-full grid-cols-2 lg:grid-cols-3 xl:grid-cols-9 h-auto gap-2">
         <TabsTrigger value="sales" className="gap-2 py-3">
           <BarChart3 className="h-4 w-4" />
-          <span className="hidden sm:inline">Sales</span>
+          <span className="">Sales</span>
         </TabsTrigger>
         <TabsTrigger value="inventory" className="gap-2 py-3">
           <Package className="h-4 w-4" />
-          <span className="hidden sm:inline">Inventory</span>
+          <span className="">Inventory</span>
         </TabsTrigger>
         <TabsTrigger value="customers" className="gap-2 py-3">
           <Users className="h-4 w-4" />
-          <span className="hidden sm:inline">Customers</span>
+          <span className="">Customers</span>
         </TabsTrigger>
         <TabsTrigger value="loyalty" className="gap-2 py-3">
           <Award className="h-4 w-4" />
-          <span className="hidden sm:inline">Loyalty</span>
+          <span className="">Loyalty</span>
         </TabsTrigger>
         <TabsTrigger value="expenses" className="gap-2 py-3">
           <Receipt className="h-4 w-4" />
-          <span className="hidden sm:inline">Expenses</span>
+          <span className="">Expenses</span>
         </TabsTrigger>
         <TabsTrigger value="locations" className="gap-2 py-3">
           <MapPin className="h-4 w-4" />
-          <span className="hidden sm:inline">Locations</span>
+          <span className="">Locations</span>
         </TabsTrigger>
         <TabsTrigger value="profit" className="gap-2 py-3">
           <TrendingUp className="h-4 w-4 shrink-0" />
           <span>Profit & Loss</span>
         </TabsTrigger>
         <TabsTrigger value="collections" className="gap-2 py-3"><Receipt className="h-4 w-4" /><span>Collections</span></TabsTrigger>
+        <TabsTrigger value="suppliers" className="gap-2 py-3"><Users className="h-4 w-4" /><span>Suppliers</span></TabsTrigger>
       </TabsList>
 
+      <TabsContent value="suppliers"><SupplierReport /></TabsContent>
       <TabsContent value="collections"><CollectionsReport /></TabsContent>
       <TabsContent value="profit"><ProfitLossReport /></TabsContent>
 

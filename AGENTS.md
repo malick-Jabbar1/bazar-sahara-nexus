@@ -29,3 +29,5 @@
 - Supplier accounting uses immutable entries in supplierPayables.ts and supplierPayableStorage.ts with recomputed FIFO balances; why: payments, credits and reversals must preserve evidence without mutating sales or stock.
 - Received purchases go through purchaseReceipt.ts for idempotent stock and supplier-bill posting with local rollback; why: repeated receive actions must not double inventory or debt.
 - Quick product drafts are row-local and catalog rendering is bounded; why: typing must not rerender the entire product catalog.
+- Reports use reportFilters.ts for customer keys, proportional supplier item totals and signed period supplier movements; supplier sales are labelled current-catalog attribution because historical lines lack supplier snapshots.
+- Report searches, parties, dates and tabs stay in URL parameters and useReportData refreshes on accounting/sync events; balances retain earlier financial history while exports follow visible filters.

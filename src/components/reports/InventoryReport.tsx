@@ -1,21 +1,23 @@
-import { useState, useEffect } from "react";
+import { useReportData } from "@/hooks/useReportData";
+import { PartyFilter, useReportParams } from "./ReportFilters";
+import { partyMatches } from "@/lib/reportFilters";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Package, AlertTriangle, TrendingDown, Download, DollarSign, Box } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from "recharts";
 import { Product } from "@/types";
-import { productStorage, settingsStorage } from "@/lib/storage";
+import { settingsStorage } from "@/lib/storage";
 import { exportToCSV } from "@/lib/export";
 import { toast } from "@/hooks/use-toast";
 
 export function InventoryReport() {
-  const [products, setProducts] = useState<Product[]>([]);
+  const q = useReportData(); const { params } = useReportParams();
+  const supplier = params.get('supplier') || 'all'; const search = params.get('supplier-search') || '';
+  const ids = new Set((q.data?.suppliers || []).filter(p => partyMatches(p, search)).map(p => p.id));
+  const products = (q.data?.products || []).filter(p => (supplier === 'all' || (supplier === 'unassigned' ? !p.supplierId : p.supplierId === supplier)) && (supplier !== 'all' || !search || (p.supplierId && ids.has(p.supplierId))));
   const settings = settingsStorage.get();
 
-  useEffect(() => {
-    setProducts(productStorage.getAll());
-  }, []);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -112,6 +114,9 @@ export function InventoryReport() {
         </Button>
       </div>
 
+      {q.isError && <p role="alert">Could not read report records: {q.error.message}</p>}
+      <PartyFilter kind="Supplier" parties={q.data?.suppliers || []} extra={{ id: 'unassigned', name: 'Unassigned supplier' }} />
+      {!products.length && <p role="status">No products match this supplier.</p>}
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="hover:shadow-card-custom transition-shadow">

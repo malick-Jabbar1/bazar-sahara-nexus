@@ -1,3 +1,8 @@
+import { useReportData } from "@/hooks/useReportData";
+import { PartyFilter, ReportDates, useReportParams } from "./ReportFilters";
+import { customerMatches, customerParties, partyMatches, inReportDates, supplierOrders } from "@/lib/reportFilters";
+import { salesProfit } from "@/lib/profitAnalysis";
+import { ReportOrderTable } from "./ReportOrderTable";
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -6,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar, TrendingUp, DollarSign, Package, Users, FileText, Filter, Download, Percent } from "lucide-react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell } from "recharts";
 import { Order, Product, Customer } from "@/types";
-import { orderStorage, productStorage, customerStorage, settingsStorage } from "@/lib/storage";
+import { settingsStorage } from "@/lib/storage";
 import { exportToCSV } from "@/lib/export";
 import { toast } from "@/hooks/use-toast";
 import { format, subDays, startOfMonth, endOfMonth, isWithinInterval } from "date-fns";
@@ -21,26 +26,42 @@ export function SalesReports({ className }: SalesReportsProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [products, setProducts] = useState<Product[]>([]);  
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [dateRange, setDateRange] = useState<DateRange>('30d');
+  const { params, set } = useReportParams();
+  const dateRange = (params.get('sales-period') || '30d') as DateRange;
+  const setDateRange = (v: DateRange) => set('sales-period', v);
+  const q = useReportData();
+  const supplier = params.get('supplier') || 'all';
+  const customer = params.get('customer') || 'all';
+  const from = params.get('from') || ''; const to = params.get('to') || '';
+  const customerSearch = params.get('customer-search') || '';
+  const supplierSearch = params.get('supplier-search') || '';
   const [filteredOrders, setFilteredOrders] = useState<Order[]>([]);
   
   const settings = settingsStorage.get();
 
   useEffect(() => {
-    setOrders(orderStorage.getAll());
-    setProducts(productStorage.getAll());
-    setCustomers(customerStorage.getAll());
-  }, []);
+    if (!q.data) return;
+    setOrders(q.data.orders); setProducts(q.data.products); setCustomers(q.data.customers);
+  }, [q.data]);
 
   useEffect(() => {
     filterOrdersByDateRange();
-  }, [orders, dateRange]);
+  }, [orders, products, dateRange, supplier, customer, from, to, customerSearch, supplierSearch, q.data]);
 
   const filterOrdersByDateRange = () => {
+    const parties = customerParties(customers, orders);
+    const customerIds = new Set(parties.filter(p => partyMatches(p, customerSearch)).map(p => p.id));
+    let source = orders.filter(o => !['cancelled', 'draft'].includes(o.status) && o.paymentStatus !== 'refunded' && customerMatches(o, customer) && inReportDates(o.createdAt, from, to) && (customer !== 'all' || !customerSearch || parties.some(p => customerIds.has(p.id) && customerMatches(o, p.id))));
+    source = supplierOrders(source, products, supplier);
+    if (supplier === 'all' && supplierSearch) {
+      const ids = new Set((q.data?.suppliers || []).filter(p => partyMatches(p, supplierSearch)).map(p => p.id));
+      source = supplierOrders(source, products.filter(p => p.supplierId && ids.has(p.supplierId)).map(p => ({ ...p, supplierId: 'all-matching' })), 'all-matching');
+    }
     const now = new Date();
     let startDate: Date;
     let endDate = now;
 
+    if (from || to) { setFilteredOrders(source); return; }
     switch (dateRange) {
       case '7d':
         startDate = subDays(now, 7);
@@ -57,11 +78,11 @@ export function SalesReports({ className }: SalesReportsProps) {
         break;
       case 'all':
       default:
-        setFilteredOrders(orders);
+        setFilteredOrders(source);
         return;
     }
 
-    const filtered = orders.filter(order => {
+    const filtered = source.filter(order => {
       const orderDate = new Date(order.createdAt);
       return isWithinInterval(orderDate, { start: startDate, end: endDate });
     });
@@ -188,33 +209,28 @@ export function SalesReports({ className }: SalesReportsProps) {
 
   // Order status breakdown
   const orderStatusData = filteredOrders.reduce((acc, order) => {
-    const status = order.status;
+    const status = order.status.charAt(0).toUpperCase() + order.status.slice(1);
     const existing = acc.find(s => s.status === status);
     if (existing) {
       existing.count += 1;
     } else {
       acc.push({
-        status: status.charAt(0).toUpperCase() + status.slice(1),
+        status,
         count: 1,
       });
     }
     return acc;
   }, [] as Array<{ status: string; count: number }>);
 
-  // Profit calculation
-  const totalCost = filteredOrders.reduce((sum, order) => {
-    const orderCost = order.items.reduce((itemSum, item) => {
-      const product = products.find(p => p.id === item.productId);
-      return itemSum + (product?.cost || 0) * item.quantity;
-    }, 0);
-    return sum + orderCost;
-  }, 0);
-  const totalProfit = totalRevenue - totalCost;
-  const profitMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0;
+  // Historical costs only; never substitute today's catalog cost.
+  const profit = salesProfit(filteredOrders, [], 'all');
+  const totalProfit = profit.profit;
+  const profitMargin = profit.margin;
 
   const COLORS = ['hsl(var(--primary))', 'hsl(var(--accent))', 'hsl(var(--success))', 'hsl(var(--warning))', 'hsl(var(--info))'];
 
   const getDateRangeLabel = () => {
+    if (from || to) return `${from || 'Start'} to ${to || 'Now'}`;
     switch (dateRange) {
       case '7d': return 'Last 7 Days';
       case '30d': return 'Last 30 Days';
@@ -230,7 +246,7 @@ export function SalesReports({ className }: SalesReportsProps) {
       orderNumber: order.orderNumber,
       date: format(new Date(order.createdAt), 'yyyy-MM-dd HH:mm'),
       customer: order.customerName || 'Walk-in',
-      items: order.items.length,
+      items: order.items.map(i => `${i.productName} × ${i.quantity}`).join('; '),
       subtotal: order.subtotal.toFixed(2),
       tax: order.tax.toFixed(2),
       discount: order.discount.toFixed(2),
@@ -288,6 +304,13 @@ export function SalesReports({ className }: SalesReportsProps) {
         </div>
       </div>
 
+      {q.isError && <p role="alert">Could not read report records: {q.error.message}</p>}
+      <PartyFilter kind="Customer" parties={customerParties(customers, orders)} extra={{ id: 'walk-in', name: 'Walk-in (unnamed)' }} />
+      <PartyFilter kind="Supplier" parties={q.data?.suppliers || []} extra={{ id: 'unassigned', name: 'Unassigned supplier' }} />
+      <ReportDates />
+      {(supplier !== 'all' || supplierSearch) && <p className="text-sm text-muted-foreground">Supplier sales use current catalog assignments, not historical sourcing. Only matching item amounts are included; invoice tax and discounts are allocated proportionally.</p>}
+      <p className="text-xs text-muted-foreground">Profit uses recorded purchase prices, excludes tax and deducts discounts. This sales-period view does not subtract returns; see Profit &amp; Loss for return-adjusted totals.</p>
+      <ReportOrderTable orders={filteredOrders} currency={settings.currency} />
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
         <Card className="hover:shadow-card-custom transition-shadow">
@@ -355,8 +378,8 @@ export function SalesReports({ className }: SalesReportsProps) {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Profit Margin</p>
-                <p className="text-2xl font-bold text-foreground">{profitMargin.toFixed(1)}%</p>
-                <p className="text-xs text-muted-foreground mt-1">{formatCurrency(totalProfit)}</p>
+                <p className="text-2xl font-bold text-foreground">{profitMargin === null ? 'Unavailable' : `${profitMargin.toFixed(1)}%`}</p>
+                <p className="text-xs text-muted-foreground mt-1">{totalProfit === null ? 'Purchase prices missing' : formatCurrency(totalProfit)}</p>
               </div>
               <div className="p-2 bg-gradient-success rounded-lg">
                 <Percent className="h-6 w-6 text-success-foreground" />

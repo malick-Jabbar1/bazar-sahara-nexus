@@ -113,3 +113,11 @@ Camera decoding checked with a simulated camera; physical phone, flashlight and 
 - [x] Run regression tests and isolated signed-in desktop/mobile checks
 
 Supplier/payable verification: 356 tests passed; isolated signed-in desktop/phone checks covered 1,000-product quick edits, deletion, sidebar widths, received stock/bill, payments, reversals, credits, reload, CSV, WhatsApp links and print documents. Physical printer output and real multi-device network delivery were not checked. Older received purchases require the owner to confirm actual bill/payment history before posting; no historical unpaid amounts were assumed.
+
+## Searchable customer and supplier reports
+- [x] Add supplier report with period totals, balances, history, charts and CSV
+- [x] Add customer search, order detail, receivable balances and statement export
+- [x] Add supplier filters in sales and inventory with consistent filtered totals/exports
+- [x] Verify report calculations and signed-in desktop/phone flows
+
+Report verification: all 371 regression tests passed. Isolated signed-in desktop/phone checks verified supplier balances/history, date validation, customer retained debt/statement, combined item-only sales filters, inventory CSV, reload persistence and local ledger refresh. Supplier sales attribution uses current catalog assignments; historical source suppliers are unavailable.
