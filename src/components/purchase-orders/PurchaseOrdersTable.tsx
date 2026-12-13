@@ -1,3 +1,8 @@
+import { Link } from "react-router-dom";
+import { receivePurchase } from "@/lib/purchaseReceipt";
+import { useSupplierLedger } from "@/hooks/useSupplierLedger";
+import { supplierAccount } from "@/lib/supplierPayables";
+import { useAuth } from "@/hooks/useAuth";
 import { useState } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +24,10 @@ interface PurchaseOrdersTableProps {
 
 export const PurchaseOrdersTable = ({ purchaseOrders, onPurchaseOrderUpdated }: PurchaseOrdersTableProps) => {
   const { toast } = useToast();
+  const { user, role } = useAuth();
+  const ledger = useSupplierLedger();
+  const [billReference, setBillReference] = useState("");
+  const [dueDate, setDueDate] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -30,6 +39,7 @@ export const PurchaseOrdersTable = ({ purchaseOrders, onPurchaseOrderUpdated }: 
   );
 
   const handleViewDetails = (po: PurchaseOrder) => {
+    setBillReference(po.poNumber); setDueDate("");
     setSelectedPO(po);
     setDetailsOpen(true);
   };
@@ -38,21 +48,9 @@ export const PurchaseOrdersTable = ({ purchaseOrders, onPurchaseOrderUpdated }: 
     const po = purchaseOrderStorage.getById(poId);
     if (!po) return;
 
-    // Update inventory for all items
-    po.items.forEach(item => {
-      const product = productStorage.getById(item.productId);
-      if (product) {
-        productStorage.update(item.productId, {
-          stock: product.stock + item.quantity
-        });
-      }
-    });
-
-    // Mark as received
-    purchaseOrderStorage.update(poId, {
-      status: 'received',
-      receivedDate: new Date().toISOString(),
-    });
+    try { receivePurchase(poId, billReference || po.poNumber, dueDate || undefined, user?.id); }
+    catch (e) { toast({ title: "Receipt not saved", description: e instanceof Error ? e.message : "Please try again.", variant: "destructive" }); return; }
+    syncManager.syncSupplierLedger();
 
     syncManager.syncPurchaseOrders();
     syncManager.syncProducts();
@@ -122,6 +120,7 @@ export const PurchaseOrdersTable = ({ purchaseOrders, onPurchaseOrderUpdated }: 
                 <TableHead>Items</TableHead>
                 <TableHead>Total</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Payment</TableHead>
                 <TableHead>Expected Date</TableHead>
                 <TableHead>Created</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -130,7 +129,7 @@ export const PurchaseOrdersTable = ({ purchaseOrders, onPurchaseOrderUpdated }: 
             <TableBody>
               {filteredPOs.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                  <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                     No purchase orders found
                   </TableCell>
                 </TableRow>
@@ -148,6 +147,7 @@ export const PurchaseOrdersTable = ({ purchaseOrders, onPurchaseOrderUpdated }: 
                         {po.status}
                       </Badge>
                     </TableCell>
+                    <TableCell>{(() => { const bill = supplierAccount(ledger.data ?? [], po.supplierId).bills.find(b => b.sourcePoId === po.id); return <div>{bill ? <Badge variant={bill.due === 0 ? "default" : "secondary"}>{bill.status} · {bill.currency} {bill.due.toFixed(2)} due</Badge> : po.status === "received" ? "Not recorded" : "Not yet billed"}{(role === "admin" || role === "manager") && <Link className="block text-primary underline text-xs" to={`/supplier-payable?supplier=${encodeURIComponent(po.supplierId)}`}>Supplier ledger</Link>}</div>; })()}</TableCell>
                     <TableCell>
                       {po.expectedDate ? new Date(po.expectedDate).toLocaleDateString() : 'N/A'}
                     </TableCell>
@@ -257,6 +257,7 @@ export const PurchaseOrdersTable = ({ purchaseOrders, onPurchaseOrderUpdated }: 
                 </div>
               )}
 
+              {(selectedPO.status === 'confirmed' || selectedPO.status === 'sent') && <div className="grid gap-3 sm:grid-cols-2"><label>Supplier bill reference<Input aria-label="Supplier bill reference" value={billReference} onChange={e => setBillReference(e.target.value)} /></label><label>Payment due date<Input aria-label="Payment due date" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} /></label><p className="text-xs text-muted-foreground sm:col-span-2">Receiving adds stock once and posts the supplier bill. Record any payment in Supplier Payable.</p></div>}
               {/* Actions */}
               <div className="flex items-center justify-between pt-4 border-t">
                 <PrintPurchaseOrderButton po={selectedPO} />

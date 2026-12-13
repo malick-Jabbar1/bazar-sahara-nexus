@@ -7,7 +7,7 @@ const ROLE_ROUTES: Record<AppRole, string[]> = {
     "/", "/suppliers", "/products", "/generate-barcode", "/sales", "/customers", "/returns",
     "/stock-adjustments", "/purchase-orders", "/expenses", "/coupons",
     "/employees", "/inventory-alerts", "/loyalty", "/locations",
-    "/reports", "/settings", "/profile", "/receivable-amount",
+    "/reports", "/settings", "/profile", "/receivable-amount", "/supplier-payable",
   ],
   cashier: [
     "/", "/sales", "/customers", "/receivable-amount", "/returns", "/coupons", "/loyalty", "/profile", "/settings",
@@ -29,6 +29,7 @@ export function getMenuItems(role: AppRole | null) {
   const allItems = [
     { title: "Dashboard", url: "/" },
     { title: "Suppliers", url: "/suppliers" },
+    { title: "Supplier Payable", url: "/supplier-payable" },
     { title: "Products", url: "/products" },
     { title: "Generate Barcode", url: "/generate-barcode" },
     { title: "Sales", url: "/sales" },

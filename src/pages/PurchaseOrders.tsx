@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { useState, useEffect, useCallback } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Plus, FileText, Clock, CheckCircle, XCircle } from "lucide-react";
@@ -12,9 +13,10 @@ export default function PurchaseOrders() {
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const loadPurchaseOrders = () => {
+  const loadPurchaseOrders = useCallback(() => {
     setPurchaseOrders(purchaseOrderStorage.getAll());
-  };
+  }, []);
+  useRealtimeSync("purchaseOrders", loadPurchaseOrders);
 
   useEffect(() => {
     loadPurchaseOrders();

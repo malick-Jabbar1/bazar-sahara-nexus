@@ -10,6 +10,7 @@ import { useAuth } from "./hooks/useAuth";
 import { initializeStorage } from "./lib/storage";
 import Dashboard from "./pages/Dashboard";
 import Suppliers from "./pages/Suppliers";
+import SupplierPayables from "./pages/SupplierPayables";
 import Products from "./pages/Products";
 import GenerateBarcode from "./pages/GenerateBarcode";
 import Sales from "./pages/Sales";
@@ -80,6 +81,7 @@ function AuthenticatedApp() {
     <AppLayout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/supplier-payable" element={<RoleGate path="/supplier-payable"><SupplierPayables /></RoleGate>} />
         <Route path="/suppliers" element={<RoleGate path="/suppliers"><Suppliers /></RoleGate>} />
         <Route path="/products" element={<RoleGate path="/products"><Products /></RoleGate>} />
         <Route path="/generate-barcode" element={<RoleGate path="/generate-barcode"><GenerateBarcode /></RoleGate>} />

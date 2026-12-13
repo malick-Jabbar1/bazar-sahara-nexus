@@ -1,3 +1,4 @@
+import { receivePurchase } from "@/lib/purchaseReceipt";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -56,6 +57,7 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
       return;
     }
 
+    if (!Number.isFinite(quantity) || quantity <= 0) { toast({ title: "Invalid quantity", description: "Quantity must be greater than zero.", variant: "destructive" }); return; }
     const product = productStorage.getById(selectedProductId);
     if (!product) return;
 
@@ -127,8 +129,10 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
         return;
       }
 
+      if (items.some(i => !Number.isFinite(i.quantity) || i.quantity <= 0 || !Number.isFinite(i.cost) || i.cost < 0)) throw new Error("Every quantity must be greater than zero.");
       const { subtotal, tax, total } = purchaseTotals(items.reduce((sum, item) => sum + item.total, 0), values.taxRate);
 
+      const beforePurchases = purchaseOrderStorage.getAll();
       const purchaseOrder = purchaseOrderStorage.add({
         supplierId: values.supplierId,
         supplierName: supplier.name,
@@ -136,11 +140,16 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
         subtotal,
         tax,
         total,
-        status: values.status,
+        status: values.status === "received" ? "confirmed" : values.status,
         expectedDate: values.expectedDate,
         notes: values.notes,
       });
 
+      if (values.status === "received") {
+        try { receivePurchase(purchaseOrder.id, purchaseOrder.poNumber); }
+        catch (error) { purchaseOrderStorage.save(beforePurchases); throw error; }
+        syncManager.syncProducts(); syncManager.syncSupplierLedger();
+      }
       syncManager.syncPurchaseOrders();
 
       toast({
@@ -154,7 +163,7 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to create purchase order",
+        description: error instanceof Error ? error.message : "Failed to create purchase order",
         variant: "destructive",
       });
     } finally {
@@ -259,7 +268,7 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
             </Select>
             <Input
               type="number"
-              min="1"
+              min="0.001" step="0.001"
               value={quantity}
               onChange={(e) => setQuantity(Number(e.target.value))}
               className="w-24"
@@ -287,7 +296,7 @@ export const CreatePurchaseOrderForm = ({ onSuccess }: CreatePurchaseOrderFormPr
                   <div className="flex items-center gap-2">
                     <Input
                       type="number"
-                      min="1"
+                      min="0.001" step="0.001"
                       value={item.quantity}
                       onChange={(e) => updateQuantity(item.productId, Number(e.target.value))}
                       className="w-20"

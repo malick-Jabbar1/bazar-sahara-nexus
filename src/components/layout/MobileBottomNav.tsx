@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 const icons: Record<string, typeof LayoutDashboard> = {
   "/": LayoutDashboard,
   "/suppliers": Users,
+  "/supplier-payable": Wallet,
   "/products": Package,
   "/generate-barcode": Barcode,
   "/sales": ShoppingCart,

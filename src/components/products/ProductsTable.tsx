@@ -1,24 +1,11 @@
-import { useState } from "react";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { memo, useState, useMemo, useCallback, type KeyboardEvent } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { MoreHorizontal, Edit, Trash2, Package, AlertTriangle, Check, X } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MoreHorizontal, Edit, Trash2, Package, Check, X } from "lucide-react";
 import { Product, Supplier } from "@/types";
 import { AddProductForm } from "./AddProductForm";
 import { DeleteProductDialog } from "./DeleteProductDialog";
@@ -28,371 +15,58 @@ import { syncManager } from "@/lib/syncManager";
 import { logAuditEvent } from "@/lib/auditLog";
 import { useToast } from "@/hooks/use-toast";
 import { isRtl, localizedName, useProductLanguage } from "@/lib/productLanguage";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { parseQuickProductEdit } from "@/lib/quickProductEdit";
 
-interface ProductsTableProps {
-  products: Product[];
-  suppliers: Supplier[];
-  onProductUpdate: () => void;
-}
+interface ProductsTableProps { products: Product[]; suppliers: Supplier[]; onProductUpdate: () => void }
+interface RowProps { product: Product; supplier: string; language: string; mobile: boolean; money: Intl.NumberFormat; onEdit: (p: Product) => void; onDelete: (p: Product) => void; onSaved: () => void }
+
+// Drafts belong to this row: typing never renders the catalog or sibling rows.
+const ProductRow = memo(function ProductRow({ product, supplier, language, mobile, money, onEdit, onDelete, onSaved }: RowProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState({ price: "", cost: "", stock: "" });
+  const [error, setError] = useState("");
+  const { toast } = useToast();
+  const start = () => { setDraft({ price: String(product.price), cost: String(product.cost), stock: String(product.stock) }); setError(""); setEditing(true); };
+  const save = () => {
+    try {
+      const values = parseQuickProductEdit(draft);
+      const updated = productStorage.update(product.id, values);
+      if (!updated) throw new Error("Could not save this product on this device.");
+      setEditing(false); setError(""); onSaved();
+      // Persist first; network work starts after the edit closes, without blocking typing.
+      setTimeout(() => { syncManager.syncProducts(); void logAuditEvent("product_updated", { product_name: product.name, sku: product.sku, source: "quick_price_quantity_edit", before: { price: product.price, cost: product.cost, stock: product.stock }, after: values }); }, 0);
+      toast({ title: "Product updated", description: `${updated.name} price and quantity were saved.` });
+    } catch (e) { setError(e instanceof Error ? e.message : "Update failed."); }
+  };
+  const key = (e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); save(); } if (e.key === "Escape") { setEditing(false); setError(""); } };
+  const input = (field: "price" | "cost" | "stock", label: string) => <Input autoFocus={field === "price"} aria-label={`${label} for ${product.name}`} type="number" min={field === "price" ? "0.01" : "0"} step={field === "stock" ? "0.001" : "0.01"} value={draft[field]} onChange={e => setDraft(d => ({ ...d, [field]: e.target.value }))} onKeyDown={key} className="min-w-20 w-full" />;
+  const status = product.stock === 0 ? "Out of Stock" : product.stock <= product.minStock ? "Low Stock" : "In Stock";
+  const badge = <div className="flex flex-wrap gap-1"><Badge variant={product.stock === 0 ? "destructive" : product.stock <= product.minStock ? "secondary" : "default"}>{status}</Badge>{!product.isActive && <Badge variant="secondary">Inactive</Badge>}</div>;
+  const name = <div><div className="font-medium" dir={isRtl(language) ? "rtl" : undefined}>{localizedName(product, language)}</div>{language !== "en" && localizedName(product, language) !== product.name && <div className="text-xs text-muted-foreground">{product.name}</div>}{product.description && <p className="text-xs text-muted-foreground max-w-[200px] truncate">{product.description}</p>}<SyncStatusBadge recordId={product.id} dataType="products" /></div>;
+  const actions = <div className="flex items-center gap-1">{editing ? <><Button variant="ghost" size="icon" aria-label={`Save price and quantity for ${product.name}`} onClick={save}><Check className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label={`Cancel edits for ${product.name}`} onClick={() => { setEditing(false); setError(""); }}><X className="h-4 w-4" /></Button></> : <><Button variant="ghost" size="icon" aria-label={`Quick edit ${product.name}`} title="Quick edit price & quantity" onClick={start}><Edit className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="text-destructive" aria-label={`Delete ${product.name}`} title="Delete product" onClick={() => onDelete(product)}><Trash2 className="h-4 w-4" /></Button><DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Actions for ${product.name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onClick={start}>Quick edit price & quantity</DropdownMenuItem><DropdownMenuItem onClick={() => onEdit(product)}>Edit</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem className="text-destructive" onClick={() => onDelete(product)}>Delete</DropdownMenuItem></DropdownMenuContent></DropdownMenu></>}</div>;
+  if (mobile) return <Card><CardContent className="p-4 space-y-3"><div className="flex justify-between gap-2">{name}{actions}</div>{badge}<div className="grid grid-cols-2 gap-3 text-sm"><div>SKU<p>{product.sku}</p></div><div>Category<p>{product.category}</p></div><div>Sale Price{editing ? input("price", "Sale Price") : <p>{money.format(product.price)}</p>}</div><div>Purchase Price{editing ? input("cost", "Purchase Price") : <p>{money.format(product.cost)}</p>}</div><div>On hand{editing ? input("stock", "Quantity") : <p>{product.stock} {product.unit}</p>}</div><div>Supplier<p>{supplier}</p></div></div>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</CardContent></Card>;
+  return <TableRow><TableCell>{name}</TableCell><TableCell><Badge variant="outline">{product.category}</Badge></TableCell><TableCell>{product.sku}</TableCell><TableCell>{editing ? input("price", "Sale Price") : money.format(product.price)}</TableCell><TableCell>{editing ? input("cost", "Purchase Price") : money.format(product.cost)}</TableCell><TableCell>{editing ? input("stock", "Quantity") : `${product.stock} ${product.unit}`}</TableCell><TableCell>{badge}</TableCell><TableCell>{supplier}</TableCell><TableCell>{actions}{error && <p role="alert" className="text-sm text-destructive">{error}</p>}</TableCell></TableRow>;
+});
 
 export function ProductsTable({ products, suppliers, onProductUpdate }: ProductsTableProps) {
-  const [productLanguage] = useProductLanguage();
-  const [editingProduct, setEditingProduct] = useState<Product | undefined>();
-  const [deletingProduct, setDeletingProduct] = useState<Product | undefined>();
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [quickEditId, setQuickEditId] = useState<string | null>(null);
-  const [draftPrice, setDraftPrice] = useState("");
-  const [draftCost, setDraftCost] = useState("");
-  const [draftStock, setDraftStock] = useState("");
-  const { toast } = useToast();
-  
-  const settings = settingsStorage.get();
-
-  const handleEdit = (product: Product) => {
-    setEditingProduct(product);
-    setIsFormOpen(true);
-  };
-
-  const handleDelete = (product: Product) => {
-    setDeletingProduct(product);
-    setIsDeleteOpen(true);
-  };
-
-  const startQuickEdit = (product: Product) => {
-    setQuickEditId(product.id);
-    setDraftPrice(String(product.price));
-    setDraftCost(String(product.cost));
-    setDraftStock(String(product.stock));
-  };
-
-  const cancelQuickEdit = () => {
-    setQuickEditId(null);
-    setDraftPrice("");
-    setDraftCost("");
-    setDraftStock("");
-  };
-
-  const saveQuickEdit = (product: Product) => {
-    const price = Number(draftPrice);
-    const stock = Number(draftStock);
-    const cost = Number(draftCost);
-    if (!draftCost.trim() || !Number.isFinite(cost) || cost < 0) {
-      toast({ title: "Check the Purchase Price", description: "Enter a purchase price of zero or more.", variant: "destructive" });
-      return;
-    }
-    if (!draftPrice.trim() || !Number.isFinite(price) || price <= 0) {
-      toast({ title: "Check the price", description: "Enter a price greater than zero.", variant: "destructive" });
-      return;
-    }
-    if (!draftStock.trim() || !Number.isFinite(stock) || stock < 0) {
-      toast({ title: "Check the quantity", description: "Enter a quantity of zero or more.", variant: "destructive" });
-      return;
-    }
-
-    const updated = productStorage.update(product.id, { price, cost, stock });
-    if (!updated) {
-      toast({ title: "Update failed", description: "This product could not be updated.", variant: "destructive" });
-      return;
-    }
-
-    void logAuditEvent("product_updated", {
-      product_name: updated.name,
-      sku: updated.sku,
-      source: "quick_price_quantity_edit",
-      before: { price: product.price, cost: product.cost, stock: product.stock },
-      after: { price, cost, stock },
-    });
-    syncManager.syncProducts();
-    onProductUpdate();
-    cancelQuickEdit();
-    toast({ title: "Product updated", description: `${updated.name} price and quantity were saved.` });
-  };
-
-  const handleFormClose = () => {
-    setIsFormOpen(false);
-    setEditingProduct(undefined);
-  };
-
-  const handleDeleteClose = () => {
-    setIsDeleteOpen(false);
-    setDeletingProduct(undefined);
-  };
-
-  const getSupplierName = (supplierId?: string) => {
-    if (!supplierId) return '-';
-    const supplier = suppliers.find(s => s.id === supplierId);
-    return supplier?.name || 'Unknown';
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: settings.currency,
-    }).format(amount);
-  };
-
-  const getStockStatus = (product: Product) => {
-    if (product.stock === 0) {
-      return { status: 'Out of Stock', variant: 'destructive' as const, icon: <AlertTriangle className="h-3 w-3" /> };
-    } else if (product.stock <= product.minStock) {
-      return { status: 'Low Stock', variant: 'secondary' as const, icon: <AlertTriangle className="h-3 w-3" /> };
-    }
-    return { status: 'In Stock', variant: 'default' as const, icon: <Package className="h-3 w-3" /> };
-  };
-
-  if (products.length === 0) {
-    return (
-      <Card className="animate-fade-in">
-        <CardContent className="flex flex-col items-center justify-center py-12">
-          <Package className="h-12 w-12 text-muted-foreground mb-4" />
-          <h3 className="text-lg font-semibold text-foreground mb-2">No Products Found</h3>
-          <p className="text-muted-foreground text-center mb-4">
-            No products match your current filters. Try adjusting your search criteria.
-          </p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const DesktopTable = (
-    <Card className="hidden md:block animate-fade-in">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Package className="h-5 w-5" />
-          Products ({products.length})
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Product</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>SKU</TableHead>
-              <TableHead>Sale Price</TableHead>
-              <TableHead>Purchase Price</TableHead>
-              <TableHead>On hand</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Supplier</TableHead>
-              <TableHead className="w-[70px]">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {products.map((product) => {
-              const stockStatus = getStockStatus(product);
-              const isQuickEditing = quickEditId === product.id;
-              return (
-                <TableRow key={product.id} className="hover:bg-muted/50 transition-colors">
-                  <TableCell>
-                    <div className="flex items-start gap-2">
-                      <div>
-                        <div className="font-medium" dir={isRtl(productLanguage) ? "rtl" : undefined}>{localizedName(product, productLanguage)}</div>
-                        {productLanguage !== "en" && localizedName(product, productLanguage) !== product.name && <div className="text-xs text-muted-foreground">{product.name}</div>}
-                        {product.description && (
-                          <div className="text-sm text-muted-foreground truncate max-w-[200px]">
-                            {product.description}
-                          </div>
-                        )}
-                      </div>
-                      <SyncStatusBadge recordId={product.id} dataType="products" />
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{product.category}</Badge>
-                  </TableCell>
-                  <TableCell className="font-mono text-sm">{product.sku}</TableCell>
-                  <TableCell className="font-medium">
-                    {isQuickEditing ? (
-                      <Input aria-label={`Sale Price for ${product.name}`} type="number" min="0.01" step="0.01" value={draftPrice} onChange={(event) => setDraftPrice(event.target.value)} className="w-28" />
-                    ) : formatCurrency(product.price)}
-                  </TableCell>
-                  <TableCell className="font-medium">
-                    {isQuickEditing ? <Input aria-label={`Purchase Price for ${product.name}`} type="number" min="0" step="0.01" value={draftCost} onChange={e => setDraftCost(e.target.value)} className="w-28" /> : formatCurrency(product.cost)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      {isQuickEditing ? (
-                        <Input aria-label={`Quantity for ${product.name}`} type="number" min="0" step="0.001" value={draftStock} onChange={(event) => setDraftStock(event.target.value)} className="w-24" />
-                      ) : <span>{product.stock} {product.unit}</span>}
-                      {!isQuickEditing && stockStatus.icon}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col gap-1">
-                      <Badge variant={stockStatus.variant} className="w-fit">
-                        {stockStatus.status}
-                      </Badge>
-                      {!product.isActive && (
-                        <Badge variant="secondary" className="w-fit">
-                          Inactive
-                        </Badge>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>{getSupplierName(product.supplierId)}</TableCell>
-                  <TableCell>
-                    {isQuickEditing ? (
-                      <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="icon" aria-label={`Save price and quantity for ${product.name}`} onClick={() => saveQuickEdit(product)}><Check className="h-4 w-4" /></Button>
-                        <Button variant="ghost" size="icon" aria-label={`Cancel edits for ${product.name}`} onClick={cancelQuickEdit}><X className="h-4 w-4" /></Button>
-                      </div>
-                    ) : (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover-scale" aria-label={`Actions for ${product.name}`}>
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="animate-scale-in">
-                        <DropdownMenuItem onClick={() => startQuickEdit(product)}>
-                          <Edit className="mr-2 h-4 w-4" />
-                          Quick edit price & quantity
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleEdit(product)}>
-                          <Edit className="mr-2 h-4 w-4" />
-                          Edit
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem 
-                          onClick={() => handleDelete(product)}
-                          className="text-destructive focus:text-destructive"
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                    )}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
-  );
-
-  const MobileCards = (
-    <div className="md:hidden space-y-4 animate-fade-in">
-      {products.map((product) => {
-        const stockStatus = getStockStatus(product);
-        const isQuickEditing = quickEditId === product.id;
-        return (
-          <Card key={product.id} className="hover:shadow-card-custom transition-shadow">
-            <CardContent className="p-4">
-              <div className="flex justify-between items-start mb-3">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-lg" dir={isRtl(productLanguage) ? "rtl" : undefined}>{localizedName(product, productLanguage)}</h3>
-                    <SyncStatusBadge recordId={product.id} dataType="products" />
-                  </div>
-                  <div className="flex items-center gap-2 mt-1">
-                    <Badge variant="outline">{product.category}</Badge>
-                    <Badge variant={stockStatus.variant} className="flex items-center gap-1">
-                      {stockStatus.icon}
-                      {stockStatus.status}
-                    </Badge>
-                  </div>
-                </div>
-                {isQuickEditing ? (
-                  <div className="flex items-center gap-1">
-                    <Button variant="ghost" size="icon" aria-label={`Save price and quantity for ${product.name}`} onClick={() => saveQuickEdit(product)}><Check className="h-4 w-4" /></Button>
-                    <Button variant="ghost" size="icon" aria-label={`Cancel edits for ${product.name}`} onClick={cancelQuickEdit}><X className="h-4 w-4" /></Button>
-                  </div>
-                ) : <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm" className="h-8 w-8 p-0 hover-scale" aria-label={`Actions for ${product.name}`}>
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="animate-scale-in">
-                      <DropdownMenuItem onClick={() => startQuickEdit(product)}>
-                        <Edit className="mr-2 h-4 w-4" />
-                        Quick edit price & quantity
-                      </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleEdit(product)}>
-                      <Edit className="mr-2 h-4 w-4" />
-                      Edit
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem 
-                      onClick={() => handleDelete(product)}
-                      className="text-destructive focus:text-destructive"
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>}
-              </div>
-
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <p className="text-muted-foreground">SKU</p>
-                  <p className="font-mono">{product.sku}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Sale Price</p>
-                  {isQuickEditing ? (
-                    <Input aria-label={`Sale Price for ${product.name}`} type="number" min="0.01" step="0.01" value={draftPrice} onChange={(event) => setDraftPrice(event.target.value)} />
-                  ) : <p className="font-medium">{formatCurrency(product.price)}</p>}
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Purchase Price</p>
-                  {isQuickEditing ? <Input aria-label={`Purchase Price for ${product.name}`} type="number" min="0" step="0.01" value={draftCost} onChange={e => setDraftCost(e.target.value)} /> : <p className="font-medium">{formatCurrency(product.cost)}</p>}
-                </div>
-                <div>
-                  <p className="text-muted-foreground">On hand</p>
-                  {isQuickEditing ? (
-                    <Input aria-label={`Quantity for ${product.name}`} type="number" min="0" step="0.001" value={draftStock} onChange={(event) => setDraftStock(event.target.value)} />
-                  ) : <p>{product.stock} {product.unit}</p>}
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Supplier</p>
-                  <p>{getSupplierName(product.supplierId)}</p>
-                </div>
-              </div>
-
-              {product.description && (
-                <div className="mt-3 pt-3 border-t">
-                  <p className="text-sm text-muted-foreground">{product.description}</p>
-                </div>
-              )}
-
-              {!product.isActive && (
-                <div className="mt-3">
-                  <Badge variant="secondary">
-                    Inactive Product
-                  </Badge>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        );
-      })}
-    </div>
-  );
-
-  return (
-    <>
-      {DesktopTable}
-      {MobileCards}
-
-      <AddProductForm
-        open={isFormOpen}
-        onOpenChange={handleFormClose}
-        product={editingProduct}
-        onProductSaved={onProductUpdate}
-      />
-
-      <DeleteProductDialog
-        open={isDeleteOpen}
-        onOpenChange={handleDeleteClose}
-        product={deletingProduct}
-        onProductDeleted={onProductUpdate}
-      />
-    </>
-  );
+  const [language] = useProductLanguage();
+  const mobile = useIsMobile();
+  const [editingProduct, setEditingProduct] = useState<Product>();
+  const [deletingProduct, setDeletingProduct] = useState<Product>();
+  const [page, setPage] = useState(1);
+  const currency = settingsStorage.get().currency;
+  const money = useMemo(() => new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }), [currency]);
+  const supplierNames = useMemo(() => new Map(suppliers.map(s => [s.id, s.name])), [suppliers]);
+  const edit = useCallback((p: Product) => setEditingProduct(p), []);
+  const remove = useCallback((p: Product) => setDeletingProduct(p), []);
+  const totalPages = Math.max(1, Math.ceil(products.length / 50));
+  const currentPage = Math.min(page, totalPages);
+  const visible = products.slice((currentPage - 1) * 50, currentPage * 50);
+  const rows = visible.map(product => <ProductRow key={product.id} product={product} supplier={product.supplierId ? supplierNames.get(product.supplierId) ?? "Unknown" : "-"} language={language} mobile={mobile} money={money} onEdit={edit} onDelete={remove} onSaved={onProductUpdate} />);
+  return <div className="space-y-4">{products.length === 0 ? <Card><CardContent className="py-12 text-center"><Package className="mx-auto h-10 w-10 mb-3" /><h3>No Products Found</h3><p className="text-muted-foreground">No products match your current filters.</p></CardContent></Card> : mobile ? <div className="space-y-4">{rows}</div> : <Card><CardHeader><CardTitle>Products ({products.length})</CardTitle></CardHeader><CardContent><Table><TableHeader><TableRow>{["Product", "Category", "SKU", "Sale Price", "Purchase Price", "On hand", "Status", "Supplier", "Actions"].map(h => <TableHead key={h}>{h}</TableHead>)}</TableRow></TableHeader><TableBody>{rows}</TableBody></Table></CardContent></Card>}
+    {products.length > 50 && <div className="flex items-center justify-end gap-3"><Button variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous products</Button><span>Page {currentPage} of {totalPages} · 50 per page</span><Button variant="outline" disabled={currentPage === totalPages} onClick={() => setPage(currentPage + 1)}>Next products</Button></div>}
+    <AddProductForm open={!!editingProduct} onOpenChange={open => { if (!open) setEditingProduct(undefined); }} product={editingProduct} onProductSaved={onProductUpdate} />
+    <DeleteProductDialog open={!!deletingProduct} onOpenChange={open => { if (!open) setDeletingProduct(undefined); }} product={deletingProduct} onProductDeleted={onProductUpdate} />
+  </div>;
 }

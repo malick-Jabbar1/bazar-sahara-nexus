@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { syncManager } from "@/lib/syncManager";
 import { Product } from "@/types";
 import { productStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -32,8 +33,9 @@ export function DeleteProductDialog({
     if (!product) return;
 
     try {
-      productStorage.delete(product.id);
-      logAuditEvent("product_deleted", {
+      if (!productStorage.delete(product.id)) throw new Error("Deletion was not saved.");
+      setTimeout(() => syncManager.syncProducts(), 0);
+      void logAuditEvent("product_deleted", {
         product_name: product.name,
         sku: product.sku,
         category: product.category,
@@ -64,12 +66,11 @@ export function DeleteProductDialog({
           <AlertDialogTitle>Delete Product</AlertDialogTitle>
           <AlertDialogDescription>
             Are you sure you want to delete <strong>{product.name}</strong>?
-            This action cannot be undone and will permanently remove the product
-            from your inventory.
+            This removes the product from the catalog. Existing sales, invoices and supplier debts are preserved. This action cannot be undone.
             {product.stock > 0 && (
-              <div className="mt-2 p-2 bg-warning/10 border border-warning/20 rounded text-warning-foreground">
+              <span className="block mt-2 p-2 bg-warning/10 border border-warning/20 rounded text-warning-foreground">
                 <strong>Warning:</strong> This product still has {product.stock} {product.unit} in stock.
-              </div>
+              </span>
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>

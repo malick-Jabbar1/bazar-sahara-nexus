@@ -58,7 +58,7 @@ export function TopBar() {
   return (
     <header className="h-14 sm:h-16 border-b bg-card flex items-center justify-between px-3 sm:px-4 lg:px-6">
       <div className="flex items-center gap-4">
-        <SidebarTrigger className="md:hidden" />
+        <SidebarTrigger />
         <span className="md:hidden truncate font-semibold">MJ Traders</span>
         <div className="hidden md:flex relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />

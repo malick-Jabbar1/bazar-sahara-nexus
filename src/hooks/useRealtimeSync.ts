@@ -2,6 +2,7 @@ import { useEffect, useCallback } from 'react';
 import { realtimeSyncManager } from '@/lib/realtimeSync';
 
 type SyncType = 
+  | 'supplierLedger'
   | 'sales' 
   | 'suppliers' 
   | 'products' 
@@ -30,6 +31,9 @@ export const useRealtimeSync = (type: SyncType, onSync?: () => void) => {
 
   const triggerSync = useCallback(() => {
     switch (type) {
+      case 'supplierLedger':
+        realtimeSyncManager.syncSupplierLedger();
+        break;
       case 'sales':
         realtimeSyncManager.syncSales();
         break;

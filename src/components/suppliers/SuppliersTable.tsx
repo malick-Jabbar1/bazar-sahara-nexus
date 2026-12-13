@@ -1,3 +1,6 @@
+import { Link } from "react-router-dom";
+import { useSupplierLedger } from "@/hooks/useSupplierLedger";
+import { supplierAccount } from "@/lib/supplierPayables";
 import { useState } from "react";
 import { MoreHorizontal, Edit, Trash2, Phone, Mail, Globe } from "lucide-react";
 import {
@@ -28,6 +31,9 @@ interface SuppliersTableProps {
 }
 
 export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTableProps) {
+  const ledger = useSupplierLedger();
+  const balance = (id: string) => supplierAccount(ledger.data ?? [], id).balance;
+  const payable = (s: Supplier) => <div className="space-y-1"><Badge variant={balance(s.id) > 0 ? "secondary" : "default"}>{s.currency} {balance(s.id).toFixed(2)} remaining</Badge><Link className="block text-primary underline text-sm" to={`/supplier-payable?supplier=${encodeURIComponent(s.id)}`}>Pay Supplier / Ledger</Link></div>;
   const [editingSupplier, setEditingSupplier] = useState<Supplier | undefined>();
   const [deletingSupplier, setDeletingSupplier] = useState<Supplier | undefined>();
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -64,6 +70,7 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
             <TableHead>Country</TableHead>
             <TableHead>Currency</TableHead>
             <TableHead>Payment Method</TableHead>
+            <TableHead>Payable Balance</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="w-[70px]">Actions</TableHead>
           </TableRow>
@@ -92,6 +99,7 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
               </TableCell>
               <TableCell>{supplier.currency}</TableCell>
               <TableCell className="capitalize">{supplier.paymentMethod}</TableCell>
+              <TableCell>{ledger.error ? "Ledger unavailable" : payable(supplier)}</TableCell>
               <TableCell>
                 <Badge variant={supplier.isActive ? "default" : "secondary"}>
                   {supplier.isActive ? "Active" : "Inactive"}
@@ -177,6 +185,7 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
             </div>
           </div>
           
+          <div className="mt-3">{ledger.error ? "Ledger unavailable" : payable(supplier)}</div>
           <div className="flex justify-between mt-3 pt-3 border-t text-sm">
             <span className="text-muted-foreground">Currency:</span>
             <span className="font-medium">{supplier.currency}</span>

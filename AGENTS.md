@@ -26,3 +26,6 @@
 - Sale-only rates use repriceSaleItem and names use buildProductNames; why: billing edits must not rewrite catalog rates or drop other languages.
 - Barcode printing is on-demand via react-to-print; why: generating codes must never print or deduct stock.
 - Sticker QR codes carry plain text with an "EAN:" line that scannedCode() maps back to the barcode; why: any customer phone reads it without an app while the POS still bills the EAN.
+- Supplier accounting uses immutable entries in supplierPayables.ts and supplierPayableStorage.ts with recomputed FIFO balances; why: payments, credits and reversals must preserve evidence without mutating sales or stock.
+- Received purchases go through purchaseReceipt.ts for idempotent stock and supplier-bill posting with local rollback; why: repeated receive actions must not double inventory or debt.
+- Quick product drafts are row-local and catalog rendering is bounded; why: typing must not rerender the entire product catalog.

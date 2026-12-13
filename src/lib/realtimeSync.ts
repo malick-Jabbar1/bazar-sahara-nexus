@@ -23,6 +23,7 @@ import { offlineManager } from './offlineManager';
 import { conflictManager } from './conflictManager';
 import { receivableStorage } from './receivableStorage';
 import { financialArchive } from './financialArchive';
+import { supplierPayableStorage } from './supplierPayableStorage';
 
 type SyncCallback = () => void;
 type SyncStatusCallback = (status: SyncStatus) => void;
@@ -35,6 +36,7 @@ export interface SyncStatus {
 }
 
 export type SyncEventType = 
+  | 'SUPPLIER_LEDGER_UPDATE'
   | 'SALES_UPDATE'
   | 'SUPPLIER_UPDATE'
   | 'PRODUCT_UPDATE'
@@ -236,6 +238,8 @@ class RealtimeSyncManager {
           // Flush pending messages from offline queue
           this.flushPendingMessages();
           this.flushOfflineQueue();
+          // Re-broadcast durable ledger after reload/reconnect, not just in-memory messages.
+          if (supplierPayableStorage.getAll().length) this.syncSupplierLedger();
           
           // Notify about coming back online
           const pendingCount = offlineManager.getPendingCount();
@@ -283,6 +287,9 @@ class RealtimeSyncManager {
             break;
           case 'sales':
             this.syncSales();
+            break;
+          case 'supplierLedger':
+            this.syncSupplierLedger();
             break;
           case 'suppliers':
             this.syncSuppliers();
@@ -366,6 +373,9 @@ class RealtimeSyncManager {
           supplierStorage.save(merged);
           this.trackReceivedSync('suppliers', message.data, message.senderId);
         }
+        break;
+      case 'SUPPLIER_LEDGER_UPDATE':
+        if (Array.isArray(message.data)) { supplierPayableStorage.merge(message.data); this.trackReceivedSync('supplier ledger', message.data, message.senderId); }
         break;
       case 'PRODUCT_UPDATE':
         if (Array.isArray(message.data)) {
@@ -572,6 +582,7 @@ class RealtimeSyncManager {
       products: productStorage.getAll(),
       orders: orderStorage.getAll(),
       receivablePayments: receivableStorage.getAll(),
+      supplierLedger: supplierPayableStorage.getAll(),
       financialArchive: financialArchive.getAll(),
       customers: customerStorage.getAll(),
       returns: returnStorage.getAll(),
@@ -621,6 +632,7 @@ class RealtimeSyncManager {
       orderStorage.save(mergeRecords(orderStorage.getAll(), data.orders));
       totalRecords += data.orders.length;
     }
+    if (data.supplierLedger?.length) { supplierPayableStorage.merge(data.supplierLedger); totalRecords += data.supplierLedger.length; }
     if (data.financialArchive?.length) { financialArchive.merge(data.financialArchive); totalRecords += data.financialArchive.length; }
     if (data.receivablePayments?.length) { receivableStorage.merge(data.receivablePayments); totalRecords += data.receivablePayments.length; }
     if (data.customers?.length) {
@@ -704,6 +716,8 @@ class RealtimeSyncManager {
     this.broadcast('PRODUCT_UPDATE', data);
     this.trackSentSync('products', data);
   }
+
+  public syncSupplierLedger() { const data = supplierPayableStorage.getAll(); this.broadcast('SUPPLIER_LEDGER_UPDATE', data); this.trackSentSync('supplier ledger', data); }
 
   public syncReceivablePayments() { this.broadcast('RECEIVABLE_PAYMENT_UPDATE', receivableStorage.getAll()); this.broadcast('FINANCIAL_ARCHIVE_UPDATE', financialArchive.getAll()); }
 

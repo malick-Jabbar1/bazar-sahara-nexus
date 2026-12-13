@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";  
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +18,7 @@ import { PricingMargins } from "@/components/products/PricingMargins";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { matchesProductSearch } from "@/lib/productLanguage";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { ProductLanguageSelect } from "@/components/products/ProductLanguageSelect";
 
 export default function Products() {
@@ -29,18 +30,19 @@ export default function Products() {
   const [isUpdateOpen, setIsUpdateOpen] = useState(false);
   const { toast } = useToast();
 
-  const loadData = () => {
+  const loadData = useCallback(() => {
     setProducts(productStorage.getAll());
     setSuppliers(supplierStorage.getAll());
-  };
+  }, []);
+  useRealtimeSync("products", loadData);
 
   useEffect(() => {
     loadData();
   }, []);
 
-  const filteredProducts = products.filter(product =>
+  const filteredProducts = useMemo(() => products.filter(product =>
     matchesProductSearch(product, searchTerm)
-  );
+  ), [products, searchTerm]);
 
   const handleExport = () => {
     const success = exportProducts(filteredProducts);
@@ -91,7 +93,7 @@ export default function Products() {
   };
 
   return (
-    <div className="container mx-auto p-6 space-y-6 animate-fade-in bg-gradient-products rounded-xl backdrop-blur-sm">
+    <div className="w-full p-3 sm:p-6 space-y-6 animate-fade-in bg-gradient-products rounded-xl backdrop-blur-sm">
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Products</h1>

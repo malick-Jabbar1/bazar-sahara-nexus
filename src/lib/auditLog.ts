@@ -7,6 +7,7 @@ export type AuditAction =
   | "sale_created"
   | "sale_deleted"
   | "payment_received"
+  | "supplier_entry_posted"
   | "product_created"
   | "product_updated"
   | "product_deleted"

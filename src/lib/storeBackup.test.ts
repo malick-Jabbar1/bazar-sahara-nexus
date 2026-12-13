@@ -19,3 +19,13 @@ describe("store backup", () => {
     await expect(restoreBackup(JSON.stringify(file))).rejects.toThrow("damaged");
   });
 });
+
+it("preserves supplier ledger entries in full device backup and restore", async () => {
+  localStorage.clear();
+  const entries = '[{"id":"bill","amount":50000},{"id":"payment","amount":20000}]';
+  localStorage.setItem("bazar-sahara-supplier-ledger", entries);
+  const backup = await buildBackup("MJ Traders");
+  localStorage.setItem("bazar-sahara-supplier-ledger", "[]");
+  await restoreBackup(JSON.stringify(backup));
+  expect(localStorage.getItem("bazar-sahara-supplier-ledger")).toBe(entries);
+});

@@ -8,6 +8,7 @@ export type { SyncStatus };
 export const syncManager = {
   syncSales: () => realtimeSyncManager.syncSales(),
   syncSuppliers: () => realtimeSyncManager.syncSuppliers(),
+  syncSupplierLedger: () => realtimeSyncManager.syncSupplierLedger(),
   syncProducts: () => realtimeSyncManager.syncProducts(),
   syncOrders: () => realtimeSyncManager.syncOrders(),
   syncCustomers: () => realtimeSyncManager.syncCustomers(),

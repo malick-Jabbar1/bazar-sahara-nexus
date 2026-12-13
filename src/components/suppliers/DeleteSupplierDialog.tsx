@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { syncManager } from "@/lib/syncManager";
 import { Supplier } from "@/types";
 import { supplierStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -31,7 +32,8 @@ export function DeleteSupplierDialog({
     if (!supplier) return;
 
     try {
-      supplierStorage.delete(supplier.id);
+      if (!supplierStorage.delete(supplier.id)) throw new Error("Supplier deletion was not saved.");
+      syncManager.syncSuppliers();
       
       toast({
         title: "Supplier Deleted",
@@ -43,7 +45,7 @@ export function DeleteSupplierDialog({
     } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to delete supplier",
+        description: error instanceof Error ? error.message : "Failed to delete supplier",
         variant: "destructive",
       });
     }

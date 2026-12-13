@@ -1,4 +1,5 @@
 import { financialArchive } from "./financialArchive";
+import { supplierPayableStorage } from "./supplierPayableStorage";
 // localStorage utilities with graceful migration support
 
 import { Supplier, SalesData, AppSettings, Product, Order, Customer, Return, StockAdjustment, PurchaseOrder, Expense } from '@/types';
@@ -297,6 +298,8 @@ export const supplierStorage = {
     
     if (index === -1) return null;
     
+    const ledger = supplierPayableStorage.getAll().filter(e => e.supplierId === id);
+    if (updates.currency && ledger.some(e => e.currency !== updates.currency)) throw new Error("Supplier currency cannot change while its ledger contains entries.");
     const updatedSupplier = {
       ...suppliers[index],
       ...updates,
@@ -310,6 +313,7 @@ export const supplierStorage = {
 
   delete: (id: string): boolean => {
     const suppliers = supplierStorage.getAll();
+    if (supplierPayableStorage.getAll().some(e => e.supplierId === id)) throw new Error("This supplier has financial history. Mark it inactive instead of deleting it.");
     const filtered = suppliers.filter(s => s.id !== id);
     
     if (filtered.length === suppliers.length) return false;
@@ -387,7 +391,7 @@ export const productStorage = {
     };
     
     products[index] = updatedProduct;
-    productStorage.save(products);
+    if (!productStorage.save(products)) return null;
     return updatedProduct;
   },
 
@@ -397,8 +401,9 @@ export const productStorage = {
     
     if (filtered.length === products.length) return false;
     
-    tombstones.add(id);
-    productStorage.save(filtered);
+    const previousTombstones = storage.get<Record<string, number>>(TOMBSTONES_KEY, {});
+    if (!tombstones.add(id)) return false;
+    if (!productStorage.save(filtered)) { storage.set(TOMBSTONES_KEY, previousTombstones); return false; }
     return true;
   },
 
@@ -671,7 +676,7 @@ export const purchaseOrderStorage = {
     };
 
     purchaseOrders.push(newPurchaseOrder);
-    purchaseOrderStorage.save(purchaseOrders);
+    if (!purchaseOrderStorage.save(purchaseOrders)) throw new Error("Could not save the purchase order on this device.");
     return newPurchaseOrder;
   },
 

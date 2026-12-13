@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { TopBar } from "./TopBar";
@@ -11,7 +10,7 @@ interface AppLayoutProps {
 
 export const AppLayout = ({ children }: AppLayoutProps) => {
   return (
-    <SidebarProvider>
+    <SidebarProvider defaultOpen={document.cookie.split("; ").find(c => c.startsWith("sidebar:state="))?.split("=")[1] !== "false"}>
       <div className="min-h-svh flex w-full bg-gradient-hero">
         <AppSidebar />
         
@@ -23,7 +22,7 @@ export const AppLayout = ({ children }: AppLayoutProps) => {
           </div>
           
           <main className="app-main-content flex-1 overflow-y-auto bg-background/40 pb-[calc(4.5rem+env(safe-area-inset-bottom))] backdrop-blur-sm md:pb-0">
-            <div className="container mx-auto min-w-0 p-3 sm:p-4 md:p-6 lg:p-8 max-w-7xl">
+            <div className="w-full min-w-0 p-3 sm:p-4 md:p-6 lg:p-8">
               {children}
             </div>
           </main>

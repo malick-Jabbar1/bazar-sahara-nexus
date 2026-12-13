@@ -20,6 +20,7 @@ import {
   Shield,
   Wallet,
   Barcode,
+  ChevronLeft, ChevronRight,
 } from "lucide-react";
 
 import {
@@ -42,6 +43,7 @@ import { Crown } from "lucide-react";
 const iconMap: Record<string, any> = {
   "/": LayoutDashboard,
   "/suppliers": Users,
+  "/supplier-payable": Wallet,
   "/products": Package,
   "/generate-barcode": Barcode,
   "/sales": ShoppingCart,
@@ -61,14 +63,14 @@ const iconMap: Record<string, any> = {
 };
 
 export function AppSidebar() {
-  const { state } = useSidebar();
+  const { state, toggleSidebar, isMobile, setOpenMobile } = useSidebar();
   const location = useLocation();
   const { role, user } = useAuth();
   const currentPath = location.pathname;
   const brand = useStoreBrand();
   const { isPlatformAdmin, verdict } = useStore();
   const menuItems = getMenuItems(role).filter((i) => i.url !== "/receivable-amount" || moduleEnabled(brand, "receivables"));
-  const isCollapsed = state === "collapsed";
+  const isCollapsed = !isMobile && state === "collapsed";
 
   const isActive = (path: string) => {
     if (path === "/" && currentPath === "/") return true;
@@ -85,7 +87,8 @@ export function AppSidebar() {
     <Sidebar collapsible="icon">
       <SidebarContent className="bg-gradient-to-b from-[hsl(220,60%,15%)] to-[hsl(220,70%,10%)] border-r border-sidebar-border shadow-elegant">
         {/* App Header */}
-        <div className="p-4 border-b border-sidebar-border/50">
+        <div className={`${isCollapsed ? "p-2" : "p-4"} border-b border-sidebar-border/50`}>
+          <button className="mb-2 flex h-8 w-full items-center justify-center rounded-md hover:bg-white/10 text-white" onClick={toggleSidebar} aria-label={isMobile ? "Close sidebar" : isCollapsed ? "Maximize sidebar" : "Minimize sidebar"} title={isCollapsed ? "Maximize sidebar" : "Minimize sidebar"}>{isCollapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}</button>
           <div className="flex items-center gap-2">
             {brand.logo_url ? <img src={brand.logo_url} alt="" className="w-8 h-8 rounded-lg bg-white object-contain" /> : (
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[hsl(220,80%,55%)] to-[hsl(240,85%,65%)] flex items-center justify-center shadow-glow">
@@ -110,8 +113,9 @@ export function AppSidebar() {
                 const Icon = iconMap[item.url] || LayoutDashboard;
                 return (
                   <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild>
+                    <SidebarMenuButton asChild tooltip={item.title}>
                       <NavLink
+                        onClick={() => { if (isMobile) setOpenMobile(false); }}
                         to={item.url}
                         end={item.url === "/"}
                         className={getNavCls({ isActive: isItemActive })}

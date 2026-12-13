@@ -1,0 +1,10 @@
+import { beforeEach, it, expect, vi } from "vitest";
+import { supplierPayableStorage } from "./supplierPayableStorage";
+import { supplierAccount, type SupplierEntry } from "./supplierPayables";
+const bill: SupplierEntry = { id: "bill", supplierId: "s", supplierName: "Supplier", currency: "PKR", type: "invoice", amount: 100, date: "2026-12-01", createdAt: "2026-12-01T00:00:00Z", reference: "B-1" };
+beforeEach(() => { localStorage.clear(); vi.restoreAllMocks(); });
+it("stores a bill and its same-time payment together with bill before payment", () => { supplierPayableStorage.post([bill, { ...bill, id: "aaa-payment", type: "payment", amount: 50, method: "cash", reference: "P-1" }]); expect(supplierAccount(supplierPayableStorage.getAll(), "s").ledger.map(e => e.balance)).toEqual([100, 50]); });
+it("does not write either part of an invalid bill/payment batch", () => { expect(() => supplierPayableStorage.post([bill, { ...bill, id: "pay", type: "payment", amount: 101, method: "cash" }])).toThrow(); expect(supplierPayableStorage.getAll()).toHaveLength(0); });
+it("does not report success when saving fails", () => { vi.spyOn(supplierPayableStorage, "save").mockReturnValue(false); expect(() => supplierPayableStorage.post([bill])).toThrow("Could not save"); expect(supplierPayableStorage.getAll()).toHaveLength(0); });
+it("rejects corrupt ledger data instead of presenting a false zero balance", () => { localStorage.setItem("bazar-sahara-supplier-ledger", '[{"amount":"bad"}]'); expect(() => supplierPayableStorage.getAll()).toThrow(); });
+it("preserves concurrent overpayments for reconciliation rather than dropping money evidence", () => { supplierPayableStorage.post([bill]); supplierPayableStorage.merge([{ ...bill, id: "p1", type: "payment", method: "cash", amount: 80 }, { ...bill, id: "p2", type: "payment", method: "bank", amount: 80 }]); expect(supplierPayableStorage.getAll()).toHaveLength(3); expect(supplierAccount(supplierPayableStorage.getAll(), "s").balance).toBe(-60); });

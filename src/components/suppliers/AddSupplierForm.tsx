@@ -150,7 +150,7 @@ export function AddSupplierForm({
     } catch (error) {
       toast({
         title: "Error",
-        description: isEditing ? "Failed to update supplier" : "Failed to add supplier",
+        description: error instanceof Error ? error.message : isEditing ? "Failed to update supplier" : "Failed to add supplier",
         variant: "destructive",
       });
     } finally {

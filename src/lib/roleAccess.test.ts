@@ -31,3 +31,7 @@ describe('Generate Barcode access', () => {
  it('allows stock staff, managers and administrators', () => {for(const role of ['admin','manager','stock_keeper'] as const) expect(canAccessRoute(role,'/generate-barcode')).toBe(true);});
  it('does not add inventory-label access for cashiers or guests', () => {expect(canAccessRoute('cashier','/generate-barcode')).toBe(false);expect(canAccessRoute(null,'/generate-barcode')).toBe(false);});
 });
+
+describe('Supplier Payable access', () => {
+  it('allows only administrators and managers', () => { expect(canAccessRoute('admin', '/supplier-payable')).toBe(true); expect(canAccessRoute('manager', '/supplier-payable')).toBe(true); for (const role of ['cashier', 'stock_keeper', null] as const) expect(canAccessRoute(role, '/supplier-payable')).toBe(false); });
+});
