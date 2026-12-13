@@ -23,6 +23,7 @@
 - Allotted branding is cached by `storeBrand.ts` and mirrored into store settings so every printout reads one source; why: receipts must print the right brand offline.
 - Pack labels live on Product.barcodePacks and use barcodeLabels.ts for checksums, quantities and scan resolution; why: backups, stock and scanning must agree.
 - Voice and manual candidate selection share matchBillingProducts; why: generic or misheard names must not silently choose a variety.
+- Urdu numbers and spelling aliases normalize in voiceBilling.ts for both voice and manual matching; explicit brands use the shared conservative matcher, because unknown brands and generic varieties must never be silently selected.
 - Sale-only rates use repriceSaleItem and names use buildProductNames; why: billing edits must not rewrite catalog rates or drop other languages.
 - Barcode printing is on-demand via react-to-print; why: generating codes must never print or deduct stock.
 - Sticker QR codes carry plain text with an "EAN:" line that scannedCode() maps back to the barcode; why: any customer phone reads it without an app while the POS still bills the EAN.

@@ -121,3 +121,10 @@ Supplier/payable verification: 356 tests passed; isolated signed-in desktop/phon
 - [x] Verify report calculations and signed-in desktop/phone flows
 
 Report verification: all 371 regression tests passed. Isolated signed-in desktop/phone checks verified supplier balances/history, date validation, customer retained debt/statement, combined item-only sales filters, inventory CSV, reload persistence and local ledger refresh. Supplier sales attribution uses current catalog assignments; historical source suppliers are unavailable.
+
+## Urdu voice billing compatibility
+- [x] Extend Urdu numbers, fractions, spelling variants and branded product recognition without replacing existing methods
+- [x] Test requested phrases, mixed lists, ambiguity, units, prices and existing billing rules
+- [x] Verify typed and simulated speech entry on desktop and phone; real microphone capture needs device testing
+
+Verification: 421 tests passed, including 50 new Urdu cases. Signed-in isolated invoice checks passed for the six-item sentence, oil selection, repeated-product accumulation, stock rejection, simulated final speech, pause and phone entry. Actual microphone transcription and physical printer output were not tested; no live sales or catalog records were changed.

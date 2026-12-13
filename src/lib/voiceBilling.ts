@@ -27,7 +27,23 @@ const NUMBER_WORDS: Record<string, string> = {
   teen: "3", three: "3", chaar: "4", char: "4", four: "4", paanch: "5", panch: "5", five: "5",
   chhay: "6", chhe: "6", six: "6", saat: "7", seven: "7", aath: "8", eight: "8", nau: "9", nine: "9",
   das: "10", ten: "10", half: "0.5", adha: "0.5", aadha: "0.5", aadhi: "0.5", adhi: "0.5",
+  derh: "1.5", dedh: "1.5", dhai: "2.5",
 };
+
+// Urdu numbers are irregular: preserve each spoken word rather than guessing from tens.
+const URDU_NUMBERS = (`صفر ایک دو تین چار پانچ چھ سات آٹھ نو دس گیارہ بارہ تیرہ چودہ پندرہ سولہ سترہ اٹھارہ انیس
+بیس اکیس بائیس تئیس چوبیس پچیس چھبیس ستائیس اٹھائیس انتیس
+تیس اکتیس بتیس تینتیس چونتیس پینتیس چھتیس سینتیس اڑتیس انتالیس
+چالیس اکتالیس بیالیس تینتالیس چوالیس پینتالیس چھیالیس سینتالیس اڑتالیس انچاس
+پچاس اکیاون باون ترپن چوّن پچپن چھپن ستاون اٹھاون انسٹھ
+ساٹھ اکسٹھ باسٹھ تریسٹھ چونسٹھ پینسٹھ چھیاسٹھ سڑسٹھ اڑسٹھ انہتر
+ستر اکہتر بہتر تہتر چوہتر پچھتر چھہتر ستتر اٹھہتر اناسی
+اسی اکیاسی بیاسی تراسی چوراسی پچاسی چھیاسی ستاسی اٹھاسی نواسی
+نوے اکیانوے بانوے ترانوے چورانوے پچانوے چھیانوے ستانوے اٹھانوے ننانوے سو`).split(/\s+/);
+const normalizeScript = (text: string) => text.normalize("NFKC").toLowerCase()
+  .replace(/[\u064b-\u065f\u0670\u0640]/g, "").replace(/آ/g, "ا").replace(/ك/g, "ک").replace(/[يى]/g, "ی");
+const SCRIPT_NUMBERS: Record<string, string> = Object.fromEntries(URDU_NUMBERS.map((word, number) => [normalizeScript(word), String(number)]));
+Object.assign(SCRIPT_NUMBERS, { چھے: "6", چھہ: "6", ادھا: "0.5", ادھی: "0.5", ڈیڑھ: "1.5", ڈھائی: "2.5", ایکسو: "100" });
 
 const WORD_ALIASES: Array<[string, string]> = [
   ["انڈے", "eggs"], ["انڈا", "eggs"], ["دودھ", "milk"], ["چینی", "sugar"], ["شکر", "sugar"],
@@ -44,6 +60,9 @@ const WORD_ALIASES: Array<[string, string]> = [
   ["dal", "pulses"], ["chai", "tea"], ["namak", "salt"], ["tel", "oil"], ["pani", "water"],
   ["sabun", "soap"], ["dahi", "yogurt"], ["rupay", "rupees"], ["rupaye", "rupees"], ["rupe", "rupees"],
   ["badam", "almond"], ["badaam", "almond"], ["ghee", "ghee"], ["darjan", "dozen"],
+  ["ائل", "oil"], ["آئل", "oil"], ["الائچی", "cardamom"], ["الایچی", "cardamom"],
+  ["elaichi", "cardamom"], ["alaechi", "cardamom"], ["ilaichi", "cardamom"], ["elaechi", "cardamom"],
+  ["سلطان", "sultan"],
 ];
 
 const UNIT_PATTERN = "(?:dozens?|packets?|packs?|petis?|tins?|cartons?|boxes?|maunds?|mann?|mun|paao|pao|pau|chhataks?|chatak|kilograms?|kilos?|kg|grams?|gm|g|litres?|liters?|l|pieces?|pcs|each)";
@@ -59,14 +78,21 @@ function canonicalize(input: string): string {
     "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4", "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
     "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4", "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
   };
-  let text = input.normalize("NFKC").toLowerCase().replace(/[\u064b-\u065f\u0670]/g, "").replace(/ك/g, "ک").replace(/[يى]/g, "ی");
+  let text = normalizeScript(input);
   for (const [digit, normalized] of Object.entries(digits)) text = text.split(digit).join(normalized);
   for (const [alias, normalized] of WORD_ALIASES) {
-    const pattern = new RegExp(`(^|[^\\p{L}\\p{N}])${alias}(?=$|[^\\p{L}\\p{N}])`, "giu");
+    const pattern = new RegExp(`(^|[^\\p{L}\\p{N}])${normalizeScript(alias)}(?=$|[^\\p{L}\\p{N}])`, "giu");
     text = text.replace(pattern, (_match, prefix: string) => `${prefix}${normalized}`);
   }
   text = text.replace(/[،,؛;]/g, " ");
-  return text.replace(/\b[a-z]+\b/gi, (word) => NUMBER_WORDS[word] ?? word).replace(/\s+/g, " ").trim();
+  text = text.replace(/\p{L}+/gu, (word) => SCRIPT_NUMBERS[word] ?? NUMBER_WORDS[word] ?? word);
+  // "sawa do" is 2.25, "sawa kilo" is 1.25; likewise "saڑhe teen" is 3.5.
+  text = text.replace(/(^|[^\p{L}\p{N}])(?:سوا|sawa)(?:\s+(\d+(?:\.\d+)?))?(?=$|[^\p{L}\p{N}])/gu,
+    (_match, prefix: string, count?: string) => `${prefix}${Number(count ?? 1) + .25}`);
+  text = text.replace(/(^|[^\p{L}\p{N}])(?:ساڑھے|sarhe|saare)\s+(\d+(?:\.\d+)?)(?=$|[^\p{L}\p{N}])/gu,
+    (_match, prefix: string, count: string) => `${prefix}${Number(count) + .5}`);
+  text = text.replace(/(^|\s)1\s+100(?=$|\s)/g, (_match, prefix: string) => `${prefix}100`);
+  return text.replace(/\s+/g, " ").trim();
 }
 
 function levenshtein(left: string, right: string): number {
@@ -232,6 +258,9 @@ export function parseVoiceTranscript(
   if (kind === "remove") return result(kind, "ready", `${product.name} is ready to remove.`, { product });
 
   const parsedQuantity = parseQuantity(text);
+  if (/(^|\s)-\d+(?:\.\d+)?/.test(text) || (!parsedQuantity && /(^|\s)0(?:\.0+)?(?=$|\s)/.test(text) && !parseBudget(text) && kind !== "price")) {
+    return result(kind, "needs-confirmation", "Please say a quantity greater than zero.", { product });
+  }
   if (kind === "quantity" && !parsedQuantity) {
     return result(kind, "needs-confirmation", "Please say the new quantity and unit.", { product });
   }
