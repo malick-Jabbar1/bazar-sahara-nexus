@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -48,6 +49,12 @@ All colors MUST be HSL.
     --ring: 262 83% 58%;
 
     --radius: 0.75rem;
+    --midnight: 214 69% 9%;
+    --gold: 41 60% 59%;
+    --gold-foreground: 214 69% 9%;
+    --royal-blue: 221 83% 53%;
+    --gradient-gold: linear-gradient(135deg, hsl(42 85% 78%), hsl(41 60% 59%) 50%, hsl(36 60% 40%));
+    --glass: 0 0% 100% / 0.7;
 
     /* Business app specific tokens */
     --business-primary: 262 83% 58%;
@@ -83,27 +90,27 @@ All colors MUST be HSL.
 
   .dark {
     /* Vibrant Dark Theme with Colorful Gradients */
-    --background: 220 25% 10%;
+    --background: 214 69% 9%;
     --foreground: 0 0% 98%;
 
-    --card: 220 20% 12%;
+    --card: 214 55% 13%;
     --card-foreground: 0 0% 98%;
 
-    --popover: 220 20% 12%;
+    --popover: 214 55% 13%;
     --popover-foreground: 0 0% 98%;
 
-    --primary: 262 90% 65%;
+    --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
-    --primary-glow: 270 95% 70%;
+    --primary-glow: 217 91% 65%;
 
-    --secondary: 220 20% 15%;
+    --secondary: 214 45% 17%;
     --secondary-foreground: 0 0% 98%;
 
-    --muted: 220 20% 15%;
-    --muted-foreground: 220 15% 70%;
+    --muted: 214 45% 17%;
+    --muted-foreground: 215 25% 72%;
 
-    --accent: 195 100% 55%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 41 60% 59%;
+    --accent-foreground: 214 69% 9%;
 
     --destructive: 0 85% 60%;
     --destructive-foreground: 0 0% 100%;
@@ -117,24 +124,24 @@ All colors MUST be HSL.
     --info: 195 100% 55%;
     --info-foreground: 0 0% 100%;
 
-    --border: 220 20% 20%;
-    --input: 220 20% 20%;
-    --ring: 262 90% 65%;
+    --border: 214 40% 22%;
+    --input: 214 40% 22%;
+    --ring: 41 60% 59%;
 
     /* Vibrant business tokens */
-    --business-primary: 262 90% 65%;
-    --business-secondary: 195 100% 55%;
+    --business-primary: 221 83% 53%;
+    --business-secondary: 41 60% 59%;
     --business-neutral: 220 15% 70%;
 
     /* Vibrant Dark Gradients with Rich Colors */
-    --gradient-primary: linear-gradient(135deg, hsl(262 90% 55% / 0.85), hsl(195 100% 50% / 0.85));
+    --gradient-primary: linear-gradient(135deg, hsl(221 83% 53%), hsl(41 60% 59%));
     --gradient-success: linear-gradient(135deg, hsl(145 80% 45% / 0.85), hsl(165 75% 50% / 0.85));
-    --gradient-business: linear-gradient(135deg, hsl(262 90% 55% / 0.85), hsl(280 85% 60% / 0.85));
-    --gradient-hero: linear-gradient(180deg, hsl(220 30% 12%), hsl(240 35% 15%));
-    --gradient-card: linear-gradient(145deg, hsl(220 25% 12% / 0.7), hsl(230 30% 15% / 0.9));
+    --gradient-business: linear-gradient(135deg, hsl(221 83% 45%), hsl(214 69% 20%));
+    --gradient-hero: radial-gradient(ellipse at top, hsl(221 70% 22%), hsl(214 69% 9%) 65%);
+    --gradient-card: linear-gradient(145deg, hsl(214 55% 15% / 0.75), hsl(214 60% 11% / 0.9));
     
     /* Feature-specific vibrant gradients - NO BLACK */
-    --gradient-dashboard: linear-gradient(135deg, hsl(262 85% 35% / 0.6), hsl(280 80% 40% / 0.7));
+    --gradient-dashboard: linear-gradient(135deg, hsl(221 75% 30% / 0.6), hsl(214 69% 14% / 0.8));
     --gradient-sales: linear-gradient(135deg, hsl(145 75% 30% / 0.6), hsl(160 70% 35% / 0.7));
     --gradient-products: linear-gradient(135deg, hsl(195 90% 35% / 0.6), hsl(210 85% 40% / 0.7));
     --gradient-customers: linear-gradient(135deg, hsl(300 80% 35% / 0.6), hsl(320 75% 40% / 0.7));
@@ -143,22 +150,28 @@ All colors MUST be HSL.
     --gradient-settings: linear-gradient(135deg, hsl(220 70% 30% / 0.6), hsl(235 65% 35% / 0.7));
 
     /* Vibrant colored shadows */
-    --shadow-elegant: 0 20px 50px -12px hsl(262 90% 40% / 0.5);
+    --shadow-elegant: 0 20px 50px -12px hsl(221 83% 30% / 0.55);
     --shadow-card: 0 8px 30px -6px hsl(220 50% 20% / 0.6);
-    --shadow-business: 0 12px 40px -10px hsl(262 90% 50% / 0.4);
-    --shadow-glow: 0 0 60px hsl(262 90% 60% / 0.3);
+    --shadow-business: 0 12px 40px -10px hsl(41 60% 59% / 0.25);
+    --shadow-glow: 0 0 50px hsl(41 60% 59% / 0.25);
     --shadow-success: 0 8px 25px -6px hsl(145 80% 45% / 0.4);
     --shadow-info: 0 8px 25px -6px hsl(195 100% 50% / 0.4);
 
     /* Professional Dark Blue Gradient Sidebar */
-    --sidebar-background: 220 50% 12%;
+    --sidebar-background: 214 69% 9%;
     --sidebar-foreground: 0 0% 100%;
-    --sidebar-primary: 220 80% 55%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 60% 18%;
+    --sidebar-primary: 41 60% 59%;
+    --sidebar-primary-foreground: 214 69% 9%;
+    --sidebar-accent: 214 50% 16%;
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 220 50% 20%;
-    --sidebar-ring: 220 80% 55%;
+    --sidebar-border: 41 40% 30%;
+    --sidebar-ring: 41 60% 59%;
+    --midnight: 214 69% 9%;
+    --gold: 41 60% 59%;
+    --gold-foreground: 214 69% 9%;
+    --royal-blue: 221 83% 53%;
+    --gradient-gold: linear-gradient(135deg, hsl(42 85% 78%), hsl(41 60% 59%) 50%, hsl(36 60% 40%));
+    --glass: 214 55% 15% / 0.55;
   }
 }
 
@@ -168,9 +181,33 @@ All colors MUST be HSL.
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans;
   }
 }
+
+@layer components {
+  .glass-panel {
+    background: hsl(var(--glass));
+    backdrop-filter: blur(16px);
+    border: 1px solid hsl(var(--gold) / 0.25);
+    box-shadow: var(--shadow-elegant);
+  }
+  .text-gold-gradient {
+    background: var(--gradient-gold);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .pbe-spin-meridians { animation: pbe-meridians 6s linear infinite; }
+  .pbe-orbit { animation: pbe-orbit 14s linear infinite; }
+  .pbe-globe-spin { animation: pbe-orbit 30s linear infinite; }
+  @media (prefers-reduced-motion: reduce) {
+    .pbe-spin-meridians, .pbe-orbit, .pbe-globe-spin { animation: none; }
+  }
+}
+
+@keyframes pbe-meridians { from { transform: translateX(0); } to { transform: translateX(17px); } }
+@keyframes pbe-orbit { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 @layer utilities {
   .animate-fade-in {

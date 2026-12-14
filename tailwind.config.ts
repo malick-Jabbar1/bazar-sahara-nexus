@@ -14,6 +14,9 @@ export default {
     },
     extend: {
       colors: {
+        gold: { DEFAULT: "hsl(var(--gold))", foreground: "hsl(var(--gold-foreground))" },
+        midnight: "hsl(var(--midnight))",
+        royal: "hsl(var(--royal-blue))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
@@ -101,6 +104,10 @@ export default {
       transitionProperty: {
         'smooth': 'var(--transition-smooth)',
         'spring': 'var(--transition-spring)',
+      },
+      fontFamily: {
+        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['Cinzel', 'Georgia', 'serif'],
       },
       borderRadius: {
         lg: "var(--radius)",

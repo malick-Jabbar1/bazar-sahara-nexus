@@ -32,6 +32,7 @@ import SuperAdmin from "./pages/SuperAdmin";
 import { useStore } from "./hooks/useStore";
 import { StoreLockScreen } from "./components/store/StoreLockScreen";
 import ConvergenceRuns from "./pages/ConvergenceRuns";
+import Contact from "./pages/Contact";
 import Profile from "./pages/Profile";
 import CustomerPortal from "./pages/CustomerPortal";
 import Auth from "./pages/Auth";
@@ -100,6 +101,7 @@ function AuthenticatedApp() {
         <Route path="/reports" element={<RoleGate path="/reports"><Reports /></RoleGate>} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/contact" element={<Contact />} />
         <Route path="/super-admin" element={<SuperAdminGate><SuperAdmin /></SuperAdminGate>} />
         <Route path="/admin" element={<RoleGate path="/admin"><AdminPanel /></RoleGate>} />
         <Route path="/admin/convergence" element={<RoleGate path="/admin"><ConvergenceRuns /></RoleGate>} />
@@ -154,7 +156,7 @@ function FirstLoginPasswordGate({ children }: { children: React.ReactNode }) {
       <div className="min-h-svh flex items-center justify-center bg-gradient-hero p-4">
         <div className="w-full max-w-xl space-y-4">
           <div className="text-center">
-            <h1 className="text-2xl font-bold">MJ Traders</h1>
+            <h1 className="font-display text-2xl font-bold">Pioneer Business Empire</h1>
             <p className="text-sm text-muted-foreground">Powered by Pioneer Digital Solutions</p>
           </div>
           <PasswordChangeForm required />
@@ -192,6 +194,7 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route path="/auth" element={<UnauthenticatedRoute />} />
+            <Route path="/support" element={<Contact />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/portal/:customerId" element={<CustomerPortal />} />
             <Route path="/*" element={<AuthenticatedApp />} />

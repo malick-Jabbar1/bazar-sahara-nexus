@@ -24,6 +24,7 @@ export function StoreLockScreen({ verdict }: { verdict: LicenseVerdict }) {
         )}
         <div className="flex flex-col gap-2">
           {wa && <Button asChild><a href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp {PLATFORM_SUPPORT.displayPhone}</a></Button>}
+          <Button asChild variant="outline"><a href={`mailto:${PLATFORM_SUPPORT.email}`}>Email {PLATFORM_SUPPORT.email}</a></Button>
           <Button variant="outline" onClick={() => window.location.reload()}>Check again</Button>
           <Button variant="ghost" onClick={signOut}>Sign out</Button>
         </div>

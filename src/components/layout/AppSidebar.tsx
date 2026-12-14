@@ -38,7 +38,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { getMenuItems, isAdminPanelUser } from "@/lib/roleAccess";
 import { useStore, useStoreBrand } from "@/hooks/useStore";
 import { moduleEnabled } from "@/lib/storeBrand";
-import { Crown } from "lucide-react";
+import { Crown, LifeBuoy } from "lucide-react";
+import { PioneerLogo } from "@/components/brand/PioneerLogo";
 
 const iconMap: Record<string, any> = {
   "/": LayoutDashboard,
@@ -60,6 +61,7 @@ const iconMap: Record<string, any> = {
   "/locations": MapPin,
   "/reports": BarChart3,
   "/settings": Settings,
+  "/contact": LifeBuoy,
 };
 
 export function AppSidebar() {
@@ -85,19 +87,18 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarContent className="bg-gradient-to-b from-[hsl(220,60%,15%)] to-[hsl(220,70%,10%)] border-r border-sidebar-border shadow-elegant">
+      <SidebarContent className="bg-gradient-to-b from-[hsl(214,60%,13%)] to-midnight border-r border-sidebar-border shadow-elegant">
         {/* App Header */}
         <div className={`${isCollapsed ? "p-2" : "p-4"} border-b border-sidebar-border/50`}>
           <button className="mb-2 flex h-8 w-full items-center justify-center rounded-md hover:bg-white/10 text-white" onClick={toggleSidebar} aria-label={isMobile ? "Close sidebar" : isCollapsed ? "Maximize sidebar" : "Minimize sidebar"} title={isCollapsed ? "Maximize sidebar" : "Minimize sidebar"}>{isCollapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}</button>
           <div className="flex items-center gap-2">
             {brand.logo_url ? <img src={brand.logo_url} alt="" className="w-8 h-8 rounded-lg bg-white object-contain" /> : (
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[hsl(220,80%,55%)] to-[hsl(240,85%,65%)] flex items-center justify-center shadow-glow">
-              <Store className="w-5 h-5 text-white drop-shadow-lg" />
-            </div>)}
+            <PioneerLogo size={36} />)}
             {!isCollapsed && (
               <div>
                 <h2 className="font-bold text-lg text-white drop-shadow-md">{brand.name}</h2>
-                <p className="text-xs text-white/80 font-medium">Powered by Pioneer Digital Solutions</p>
+                <p className="text-[10px] font-semibold tracking-[0.25em] text-gold">BUILD. MANAGE. GROW.</p>
+                <p className="text-[10px] text-white/70">Pioneer Business Empire</p>
               </div>
             )}
           </div>

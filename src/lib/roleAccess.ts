@@ -7,14 +7,14 @@ const ROLE_ROUTES: Record<AppRole, string[]> = {
     "/", "/suppliers", "/products", "/generate-barcode", "/sales", "/customers", "/returns",
     "/stock-adjustments", "/purchase-orders", "/expenses", "/coupons",
     "/employees", "/inventory-alerts", "/loyalty", "/locations",
-    "/reports", "/settings", "/profile", "/receivable-amount", "/supplier-payable",
+    "/reports", "/settings", "/profile", "/receivable-amount", "/supplier-payable", "/contact",
   ],
   cashier: [
-    "/", "/sales", "/customers", "/receivable-amount", "/returns", "/coupons", "/loyalty", "/profile", "/settings",
+    "/", "/sales", "/customers", "/receivable-amount", "/returns", "/coupons", "/loyalty", "/profile", "/settings", "/contact",
   ],
   stock_keeper: [
     "/", "/products", "/generate-barcode", "/stock-adjustments", "/purchase-orders",
-    "/inventory-alerts", "/locations", "/profile", "/settings",
+    "/inventory-alerts", "/locations", "/profile", "/settings", "/contact",
   ],
 };
 
@@ -46,6 +46,7 @@ export function getMenuItems(role: AppRole | null) {
     { title: "Locations", url: "/locations" },
     { title: "Reports", url: "/reports" },
     { title: "Settings", url: "/settings" },
+    { title: "Contact & Support", url: "/contact" },
   ];
 
   if (!role) return [];

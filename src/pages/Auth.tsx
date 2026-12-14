@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { PioneerLogo } from "@/components/brand/PioneerLogo";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -102,8 +104,8 @@ export default function Auth() {
 
   if (showForgot) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[hsl(220,60%,10%)] to-[hsl(240,50%,15%)] p-4">
-        <Card className="w-full max-w-md bg-card/90 backdrop-blur-xl border-border/50 shadow-2xl">
+      <div className="min-h-screen flex items-center justify-center bg-gradient-hero p-4">
+        <Card className="glass-panel w-full max-w-md">
           <CardHeader className="text-center">
             <CardTitle>Reset Password</CardTitle>
             <CardDescription>Enter your email to receive a reset link</CardDescription>
@@ -129,15 +131,14 @@ export default function Auth() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[hsl(220,60%,10%)] to-[hsl(240,50%,15%)] p-4">
-      <Card className="w-full max-w-md bg-card/90 backdrop-blur-xl border-border/50 shadow-2xl">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-hero p-4">
+      <Card className="glass-panel w-full max-w-md">
         <CardHeader className="text-center space-y-4">
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-primary-foreground/20 flex items-center justify-center shadow-lg">
-            <Store className="w-8 h-8 text-primary-foreground" />
-          </div>
+          <PioneerLogo size={96} className="mx-auto" />
           <div>
-            <CardTitle className="text-2xl font-bold">MJ Traders</CardTitle>
-            <CardDescription>Powered by Pioneer Digital Solutions</CardDescription>
+            <CardTitle className="font-display text-2xl font-bold">Pioneer Business Empire</CardTitle>
+            <p className="text-gold-gradient mt-1 text-xs font-bold tracking-[0.35em]">BUILD. MANAGE. GROW.</p>
+            <CardDescription className="mt-2">Powered by Pioneer Digital Solutions</CardDescription>
           </div>
         </CardHeader>
         <CardContent>
@@ -192,6 +193,7 @@ export default function Auth() {
               </form>
             </TabsContent>
           </Tabs>
+          <Link to="/support" className="mt-4 block text-center text-sm text-gold hover:underline">Need help? Contact Pioneer Support</Link>
         </CardContent>
       </Card>
     </div>
