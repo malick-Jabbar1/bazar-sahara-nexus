@@ -18,6 +18,7 @@ interface DeleteSupplierDialogProps {
   onOpenChange: (open: boolean) => void;
   supplier?: Supplier;
   onSupplierDeleted: () => void;
+  deactivate?: boolean;
 }
 
 export function DeleteSupplierDialog({
@@ -25,6 +26,7 @@ export function DeleteSupplierDialog({
   onOpenChange,
   supplier,
   onSupplierDeleted,
+  deactivate = false,
 }: DeleteSupplierDialogProps) {
   const { toast } = useToast();
 
@@ -32,12 +34,17 @@ export function DeleteSupplierDialog({
     if (!supplier) return;
 
     try {
-      if (!supplierStorage.delete(supplier.id)) throw new Error("Supplier deletion was not saved.");
+      if (deactivate) {
+        if (!supplierStorage.update(supplier.id, { isActive: false })) throw new Error("Supplier changes were not saved.");
+      } else {
+        if (!supplierStorage.delete(supplier.id)) throw new Error("Supplier deletion was not saved.");
+        syncManager.syncProducts();
+      }
       syncManager.syncSuppliers();
       
       toast({
-        title: "Supplier Deleted",
-        description: `${supplier.name} has been deleted successfully.`,
+        title: deactivate ? "Supplier Inactive" : "Supplier Deleted",
+        description: deactivate ? `${supplier.name} is inactive. Its history and balance are preserved.` : `${supplier.name} has been deleted successfully.`,
       });
       
       onSupplierDeleted();
@@ -57,17 +64,22 @@ export function DeleteSupplierDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete Supplier</AlertDialogTitle>
+          <AlertDialogTitle>{deactivate ? "Mark Supplier Inactive" : "Delete Supplier"}</AlertDialogTitle>
           <AlertDialogDescription>
-            Are you sure you want to delete <strong>{supplier.name}</strong>?
-            This action cannot be undone and will permanently remove the supplier
-            from your system.
+            {deactivate ? <>
+              Mark <strong>{supplier.name}</strong> inactive? Bills, payments, purchase history and balances remain available.
+              Use the Active only filter to hide inactive suppliers. You can reactivate it through Edit.
+            </> : <>
+              Permanently delete <strong>{supplier.name}</strong>? This cannot be undone.
+              Linked products become unassigned; their stock and prices stay unchanged.
+              Suppliers with bills, payments, purchases or expenses must be marked inactive instead.
+            </>}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-            Delete Supplier
+            {deactivate ? "Mark Inactive" : "Delete Supplier"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

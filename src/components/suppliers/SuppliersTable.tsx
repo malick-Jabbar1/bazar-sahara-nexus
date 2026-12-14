@@ -38,13 +38,15 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
   const [deletingSupplier, setDeletingSupplier] = useState<Supplier | undefined>();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [deactivate, setDeactivate] = useState(false);
 
   const handleEdit = (supplier: Supplier) => {
     setEditingSupplier(supplier);
     setIsFormOpen(true);
   };
 
-  const handleDelete = (supplier: Supplier) => {
+  const handleDelete = (supplier: Supplier, inactive = false) => {
+    setDeactivate(inactive);
     setDeletingSupplier(supplier);
     setIsDeleteOpen(true);
   };
@@ -108,7 +110,7 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
               <TableCell>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="h-8 w-8 p-0">
+                    <Button variant="ghost" className="h-8 w-8 p-0" aria-label={`Actions for ${supplier.name}`}>
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -117,6 +119,7 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
                       <Edit className="mr-2 h-4 w-4" />
                       Edit
                     </DropdownMenuItem>
+                    {supplier.isActive && <DropdownMenuItem onClick={() => handleDelete(supplier, true)}>Mark Inactive</DropdownMenuItem>}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem 
                       onClick={() => handleDelete(supplier)}
@@ -149,7 +152,7 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
+                <Button variant="ghost" className="h-8 w-8 p-0" aria-label={`Actions for ${supplier.name}`}>
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -158,6 +161,7 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
                   <Edit className="mr-2 h-4 w-4" />
                   Edit
                 </DropdownMenuItem>
+                {supplier.isActive && <DropdownMenuItem onClick={() => handleDelete(supplier, true)}>Mark Inactive</DropdownMenuItem>}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem 
                   onClick={() => handleDelete(supplier)}
@@ -218,6 +222,7 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
         open={isDeleteOpen}
         onOpenChange={setIsDeleteOpen}
         supplier={deletingSupplier}
+        deactivate={deactivate}
         onSupplierDeleted={() => {
           onSupplierUpdate();
           handleDeleteClose();

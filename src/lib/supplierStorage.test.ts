@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { supplierStorage, migrateStorage, storage } from "@/lib/storage";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { supplierStorage, migrateStorage, storage, productStorage, tombstones } from "@/lib/storage";
 import type { Supplier } from "@/types";
 
 const SUPPLIERS_KEY = "bazar-sahara-suppliers";
@@ -56,6 +56,47 @@ describe("supplierStorage", () => {
     expect(supplierStorage.delete(c.id)).toBe(true);
     expect(supplierStorage.delete(c.id)).toBe(false);
     expect(supplierStorage.getAll()).toHaveLength(0);
+  });
+
+  it("deletion unassigns products without changing inventory or prices", () => {
+    seed([{ id: "s", name: "Supplier" }]);
+    localStorage.setItem("bazar-sahara-products", JSON.stringify([{ id: "p", supplierId: "s", quantity: 12, price: 99 }, { id: "other", supplierId: "other" }]));
+    expect(supplierStorage.delete("s")).toBe(true);
+    expect(productStorage.getAll()[0]).toMatchObject({ id: "p", quantity: 12, price: 99 });
+    expect(productStorage.getAll()[0].supplierId).toBeUndefined();
+    expect(productStorage.getAll()[1].supplierId).toBe("other");
+    expect(tombstones.has("s")).toBe(true);
+  });
+
+  it.each(["bazar-sahara-purchase-orders", "bazar-sahara-expenses"])("preserves suppliers with history in %s", key => {
+    seed([{ id: "s", name: "Supplier", isActive: true }]);
+    localStorage.setItem(key, JSON.stringify([{ id: "history", supplierId: "s" }]));
+    expect(() => supplierStorage.delete("s")).toThrow("inactive");
+    expect(tombstones.has("s")).toBe(false);
+    expect(supplierStorage.update("s", { isActive: false })?.isActive).toBe(false);
+    expect(JSON.parse(localStorage.getItem(key)!)).toHaveLength(1);
+  });
+
+  it.each(["bazar-sahara-suppliers", "bazar-sahara-products", "bazar-sahara-deletions"])("does not report success or lose records when %s cannot save", key => {
+    seed([{ id: "s", name: "Supplier" }]);
+    localStorage.setItem("bazar-sahara-products", JSON.stringify([{ id: "p", supplierId: "s", quantity: 12 }]));
+    const original = storage.set;
+    const mock = vi.spyOn(storage, "set").mockImplementation((k, value) => k === key ? false : original(k, value));
+    try {
+      expect(supplierStorage.delete("s")).toBe(false);
+      expect(supplierStorage.getAll()).toHaveLength(1);
+      expect(productStorage.getAll()[0].supplierId).toBe("s");
+      expect(tombstones.has("s")).toBe(false);
+    } finally { mock.mockRestore(); }
+  });
+
+  it("reports failed inactivity saves without changing status", () => {
+    seed([{ id: "s", name: "Supplier", isActive: true }]);
+    const mock = vi.spyOn(supplierStorage, "save").mockReturnValue(false);
+    try {
+      expect(() => supplierStorage.update("s", { isActive: false })).toThrow("saved");
+      expect(supplierStorage.getAll()[0].isActive).toBe(true);
+    } finally { mock.mockRestore(); }
   });
 
   it("toggleActive flips isActive", () => {

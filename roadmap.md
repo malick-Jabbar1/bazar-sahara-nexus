@@ -139,3 +139,8 @@ Verification: 421 tests passed, including 50 new Urdu cases. Signed-in isolated 
 - [x] Add Advanced Reports-style date controls under Record Sale with requested presets
 - [x] Update revenue and order count for the selected period; preserve unrelated dashboard statistics
 - [x] Add Contact Us beside Refresh and verify desktop/phone navigation and date totals
+
+## Supplier removal
+- [x] Ensure confirmed deletion persists and safely unassigns products without changing stock
+- [x] Offer Mark Inactive while preserving supplier financial and purchase history
+- [x] Verify removal, failure handling and desktop/phone actions

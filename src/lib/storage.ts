@@ -307,19 +307,39 @@ export const supplierStorage = {
     };
     
     suppliers[index] = updatedSupplier;
-    supplierStorage.save(suppliers);
+    if (!supplierStorage.save(suppliers)) throw new Error("Supplier changes could not be saved on this device.");
     return updatedSupplier;
+  },
+
+  hasHistory: (id: string): boolean => {
+    return supplierPayableStorage.getAll().some(e => e.supplierId === id)
+      || purchaseOrderStorage.getAll().some(po => po.supplierId === id)
+      || expenseStorage.getAll().some(e => e.supplierId === id);
   },
 
   delete: (id: string): boolean => {
     const suppliers = supplierStorage.getAll();
-    if (supplierPayableStorage.getAll().some(e => e.supplierId === id)) throw new Error("This supplier has financial history. Mark it inactive instead of deleting it.");
     const filtered = suppliers.filter(s => s.id !== id);
-    
     if (filtered.length === suppliers.length) return false;
-    
-    tombstones.add(id);
-    supplierStorage.save(filtered);
+    if (supplierStorage.hasHistory(id)) throw new Error("This supplier has financial or purchase history. Mark it inactive instead of deleting it.");
+
+    const products = productStorage.getAll();
+    const linked = products.some(p => p.supplierId === id);
+    const previousTombstones = storage.get<Record<string, number>>(TOMBSTONES_KEY, {});
+    if (!tombstones.add(id)) return false;
+    if (linked && !productStorage.save(products.map(p => {
+      if (p.supplierId !== id) return p;
+      const { supplierId: _supplierId, ...rest } = p;
+      return { ...rest, updatedAt: new Date().toISOString() };
+    }))) {
+      storage.set(TOMBSTONES_KEY, previousTombstones);
+      return false;
+    }
+    if (!supplierStorage.save(filtered)) {
+      if (linked) productStorage.save(products);
+      storage.set(TOMBSTONES_KEY, previousTombstones);
+      return false;
+    }
     return true;
   },
 
