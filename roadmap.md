@@ -134,3 +134,8 @@ Verification: 421 tests passed, including 50 new Urdu cases. Signed-in isolated 
 - [x] Put glossy Imperial Gold Pioneer Business Empire first in the sidebar
 - [x] Pair the uploaded emblem with Pioneer Digital Solutions in the second row
 - [x] Verify expanded/collapsed desktop sidebar and phone layout
+
+## Dashboard revenue filters and support shortcut
+- [x] Add Advanced Reports-style date controls under Record Sale with requested presets
+- [x] Update revenue and order count for the selected period; preserve unrelated dashboard statistics
+- [x] Add Contact Us beside Refresh and verify desktop/phone navigation and date totals

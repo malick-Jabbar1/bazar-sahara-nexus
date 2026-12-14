@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Users, DollarSign, TrendingUp, Package, ShoppingCart } from "lucide-react";
 import { StatCard } from "./StatCard";
-import { supplierStorage, salesStorage, settingsStorage, productStorage, orderStorage, customerStorage } from "@/lib/storage";
+import { settingsStorage, productStorage, orderStorage, customerStorage } from "@/lib/storage";
 import { realtimeSyncManager } from "@/lib/realtimeSync";
 import { cn } from "@/lib/utils";
 
-export function DashboardStats() {
+import { dashboardRevenue, dashboardPeriodLabels, type DashboardPeriod } from "@/lib/dashboardRevenue";
+
+export function DashboardStats({ period = "month", from = "", to = "", refreshKey = 0 }: { period?: DashboardPeriod; from?: string; to?: string; refreshKey?: number }) {
   const [stats, setStats] = useState({
     totalCustomers: 0,
     totalProducts: 0,
@@ -21,31 +23,18 @@ export function DashboardStats() {
     const customers = customerStorage.getAll();
     const products = productStorage.getAll();
     const orders = orderStorage.getAll();
-    const sales = salesStorage.getAll();
     
     // Product stats
     const lowStockProducts = products.filter(p => p.stock <= p.minStock).length;
     
-    // Calculate monthly revenue
-    const now = new Date();
-    const currentMonth = now.getMonth();
-    const currentYear = now.getFullYear();
-    
-    const monthlyOrders = orders.filter(order => {
-      const orderDate = new Date(order.createdAt);
-      return orderDate.getMonth() === currentMonth && 
-             orderDate.getFullYear() === currentYear &&
-             order.status !== 'cancelled';
-    });
-
-    const monthlyRevenue = monthlyOrders.reduce((sum, order) => sum + order.total, 0);
+    const selected = dashboardRevenue(orders, period, from, to);
 
     return {
       totalCustomers: customers.length,
       totalProducts: products.length,
       lowStockProducts,
-      totalOrders: orders.length,
-      monthlyRevenue,
+      totalOrders: selected.count,
+      monthlyRevenue: selected.revenue,
     };
   };
 
@@ -69,7 +58,7 @@ export function DashboardStats() {
       unsubscribe();
       clearInterval(interval);
     };
-  }, []);
+  }, [period, from, to, refreshKey]);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -111,19 +100,15 @@ export function DashboardStats() {
         title="Total Orders"
         value={stats.totalOrders}
         icon={<ShoppingCart className="w-4 h-4" />}
-        description="All time"
+        description="Selected revenue period"
         className="shadow-success bg-gradient-to-br from-[hsl(25,100%,18%)] to-[hsl(35,95%,28%)] backdrop-blur-sm border-orange-500/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
       />
 
       <StatCard
-        title="Monthly Revenue"
+        title={dashboardPeriodLabels[period]}
         value={formatCurrency(stats.monthlyRevenue)}
-        change={{
-          value: 12.5,
-          type: 'increase'
-        }}
         icon={<DollarSign className="w-4 h-4" />}
-        description="This month's total"
+        description="Selected period’s sales total"
         className="shadow-success bg-gradient-to-br from-[hsl(0,100%,20%)] to-[hsl(10,90%,30%)] backdrop-blur-sm border-red-500/30 text-white [&_.text-muted-foreground]:text-white/70 [&_.text-foreground]:text-white"
       />
     </div>

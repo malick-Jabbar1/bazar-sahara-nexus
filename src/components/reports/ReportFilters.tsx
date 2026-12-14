@@ -20,7 +20,7 @@ export function PartyFilter({ kind, parties, extra }: { kind: 'Customer' | 'Supp
     {search && !parties.some(p => partyMatches(p, search)) && <p className="text-sm text-muted-foreground">No matching {key}s. Clear search to see all.</p>}
   </div>;
 }
-export function ReportDates() {
+export function ReportDates({ onClear }: { onClear?: () => void } = {}) {
   const { params, set, clearDates } = useReportParams(); const from = params.get('from') || ''; const to = params.get('to') || '';
-  return <div className="flex flex-wrap items-end gap-3"><label className="text-sm min-w-0">From date<Input type="date" aria-label="Report from date" value={from} onChange={e => set('from', e.target.value)} /></label><label className="text-sm min-w-0">To date<Input type="date" aria-label="Report to date" value={to} onChange={e => set('to', e.target.value)} /></label><Button variant="outline" onClick={clearDates}>All dates</Button>{from && to && from > to && <p role="alert" className="text-sm text-destructive">From date must not be after To date.</p>}</div>;
+  return <div className="flex flex-wrap items-end gap-3"><label className="text-sm min-w-0">From date<Input type="date" aria-label="Report from date" value={from} onChange={e => set('from', e.target.value)} /></label><label className="text-sm min-w-0">To date<Input type="date" aria-label="Report to date" value={to} onChange={e => set('to', e.target.value)} /></label><Button variant="outline" onClick={onClear || clearDates}>All dates</Button>{from && to && from > to && <p role="alert" className="text-sm text-destructive">From date must not be after To date.</p>}</div>;
 }

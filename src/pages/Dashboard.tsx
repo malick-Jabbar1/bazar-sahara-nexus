@@ -5,8 +5,8 @@ import { DashboardStats } from "@/components/dashboard/DashboardStats";
 import { SalesTrendChart } from "@/components/dashboard/SalesTrendChart";
 import { TopProducts } from "@/components/dashboard/TopProducts";
 import { InventoryAlertsWidget } from "@/components/dashboard/InventoryAlertsWidget";
-import { Plus, RefreshCw, Activity, TrendingUp, Package, AlertTriangle } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Plus, RefreshCw, Activity, TrendingUp, Package, AlertTriangle, LifeBuoy } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/currencies";
 import { orderStorage, settingsStorage } from "@/lib/storage";
@@ -14,6 +14,9 @@ import { useState, useEffect } from "react";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { syncManager } from "@/lib/syncManager";
 import { useStoreBrand } from "@/hooks/useStore";
+
+import { DashboardDateFilter } from "@/components/dashboard/DashboardDateFilter";
+import { dashboardPeriodLabels, type DashboardPeriod } from "@/lib/dashboardRevenue";
 
 function RecentOrders() {
   const [orders, setOrders] = useState(orderStorage.getAll().slice(-5).reverse());
@@ -58,6 +61,11 @@ function RecentOrders() {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const from = params.get("from") || "";
+  const to = params.get("to") || "";
+  const requestedPeriod = params.get("revenue-period") || "month";
+  const period: DashboardPeriod = from || to ? "custom" : Object.prototype.hasOwnProperty.call(dashboardPeriodLabels, requestedPeriod) ? requestedPeriod as DashboardPeriod : "month";
   const brand = useStoreBrand();
   const storeHeading = /^samadia\b/i.test(brand.name) ? "Samadia Salamia Departmental Store" : brand.name;
   const { toast } = useToast();
@@ -71,6 +79,7 @@ export default function Dashboard() {
   const handleRefreshData = () => {
     // Trigger a refresh via sync manager
     syncManager.requestDashboardRefresh();
+    setRefreshKey(prev => prev + 1);
 
     toast({
       title: "Dashboard Refreshed",
@@ -90,7 +99,7 @@ export default function Dashboard() {
           </p>
         </div>
         
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button 
             variant="outline" 
             onClick={handleRefreshData}
@@ -99,6 +108,7 @@ export default function Dashboard() {
             <RefreshCw className="w-4 h-4" />
             Refresh
           </Button>
+          <Button asChild variant="outline"><Link to="/contact"><LifeBuoy className="w-4 h-4 mr-2" />Contact Us</Link></Button>
           
           <Button 
             variant="business"
@@ -111,8 +121,10 @@ export default function Dashboard() {
         </div>
       </div>
 
+      <DashboardDateFilter period={period} />
+
       {/* Stats Cards */}
-      <DashboardStats />
+      <DashboardStats period={period} from={from} to={to} refreshKey={refreshKey} />
 
       {/* Sales Trend Chart */}
       <SalesTrendChart />

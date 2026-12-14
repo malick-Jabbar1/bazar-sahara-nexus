@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import type { Order } from '@/types';
+import { dashboardRevenue } from './dashboardRevenue';
+const now = new Date(2026, 11, 14, 12);
+const order = (date: string, total: number, extra = {}) => ({ createdAt: date, total, status: 'confirmed', ...extra }) as Order;
+const orders = [order('2026-12-14T12:00:00', 100), order('2026-12-13T12:00:00', 200), order('2026-12-01T12:00:00', 300), order('2026-01-01T12:00:00', 400), order('2025-12-31T12:00:00', 500)];
+describe('dashboard revenue dates', () => {
+  it('Today includes only today', () => expect(dashboardRevenue(orders, 'today', '', '', now)).toEqual({ revenue: 100, count: 1 }));
+  it('Yesterday includes only the previous day', () => expect(dashboardRevenue(orders, 'yesterday', '', '', now)).toEqual({ revenue: 200, count: 1 }));
+  it('This Month includes the current month through today', () => expect(dashboardRevenue(orders, 'month', '', '', now)).toEqual({ revenue: 600, count: 3 }));
+  it('This Year includes January through today', () => expect(dashboardRevenue(orders, 'year', '', '', now)).toEqual({ revenue: 1000, count: 4 }));
+  it('Custom dates include both boundaries like Advanced Reports', () => expect(dashboardRevenue(orders, 'custom', '2026-12-01', '2026-12-13', now)).toEqual({ revenue: 500, count: 2 }));
+  it('All dates resets date limits', () => expect(dashboardRevenue(orders, 'all', '', '', now)).toEqual({ revenue: 1500, count: 5 }));
+  it('reversed custom dates return no sales', () => expect(dashboardRevenue(orders, 'custom', '2026-12-14', '2026-12-01', now)).toEqual({ revenue: 0, count: 0 }));
+  it('allows open-ended custom dates', () => expect(dashboardRevenue(orders, 'custom', '2026-12-13', '', now)).toEqual({ revenue: 300, count: 2 }));
+  it('includes the whole local day without including tomorrow', () => expect(dashboardRevenue([order('2026-12-14T00:00:00', 1), order('2026-12-14T23:59:59', 2), order('2026-12-15T00:00:00', 4)], 'today', '', '', now)).toEqual({ revenue: 3, count: 2 }));
+  it('handles previous-year yesterday', () => expect(dashboardRevenue(orders, 'yesterday', '', '', new Date(2026, 0, 1, 12))).toEqual({ revenue: 500, count: 1 }));
+  it('preserves cancelled-order exclusion and rejects invalid dates', () => expect(dashboardRevenue([order('bad', 500), order('2026-12-14', 100, { status: 'cancelled' })], 'all', '', '', now)).toEqual({ revenue: 0, count: 0 }));
+  it('does not mutate stored orders', () => { const before = JSON.stringify(orders); dashboardRevenue(orders, 'month', '', '', now); expect(JSON.stringify(orders)).toBe(before); });
+});

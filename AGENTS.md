@@ -35,3 +35,4 @@
 - Platform name, slogan, support contacts and payment numbers live in `src/lib/platform.ts`; store printouts keep using the store brand; why: platform branding and each store's own brand must stay separate.
 
 - Dashboard headers read useStoreBrand while sidebar titles read PLATFORM_APP/PLATFORM_SUPPORT; why: store identity must not replace platform branding or leak to other stores.
+- Dashboard period filters use dashboardRevenue.ts and reuse ReportDates for explicit ranges; why: preset local-calendar boundaries and custom-report semantics stay testable without changing report revenue eligibility.
