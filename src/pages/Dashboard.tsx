@@ -13,6 +13,7 @@ import { orderStorage, settingsStorage } from "@/lib/storage";
 import { useState, useEffect } from "react";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { syncManager } from "@/lib/syncManager";
+import { useStoreBrand } from "@/hooks/useStore";
 
 function RecentOrders() {
   const [orders, setOrders] = useState(orderStorage.getAll().slice(-5).reverse());
@@ -57,6 +58,8 @@ function RecentOrders() {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const brand = useStoreBrand();
+  const storeHeading = /^samadia\b/i.test(brand.name) ? "Samadia Salamia Departmental Store" : brand.name;
   const { toast } = useToast();
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -80,7 +83,7 @@ export default function Dashboard() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">MJ Traders</h1>
+          <h1 className="text-3xl font-bold text-foreground break-words">{storeHeading}</h1>
           <p className="text-sm text-primary">Powered by Pioneer Digital Solutions</p>
           <p className="text-muted-foreground">
             Sales, stock, and customer activity at a glance

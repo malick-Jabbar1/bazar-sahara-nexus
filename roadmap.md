@@ -128,3 +128,9 @@ Report verification: all 371 regression tests passed. Isolated signed-in desktop
 - [x] Verify typed and simulated speech entry on desktop and phone; real microphone capture needs device testing
 
 Verification: 421 tests passed, including 50 new Urdu cases. Signed-in isolated invoice checks passed for the six-item sentence, oil selection, repeated-product accumulation, stock rejection, simulated final speech, pause and phone entry. Actual microphone transcription and physical printer output were not tested; no live sales or catalog records were changed.
+
+## Sidebar and Samadia dashboard branding
+- [x] Replace dashboard MJ Traders title with the active store identity and requested Samadia spelling
+- [x] Put glossy Imperial Gold Pioneer Business Empire first in the sidebar
+- [x] Pair the uploaded emblem with Pioneer Digital Solutions in the second row
+- [x] Verify expanded/collapsed desktop sidebar and phone layout

@@ -40,6 +40,8 @@ import { useStore, useStoreBrand } from "@/hooks/useStore";
 import { moduleEnabled } from "@/lib/storeBrand";
 import { Crown, LifeBuoy } from "lucide-react";
 import { PioneerLogo } from "@/components/brand/PioneerLogo";
+import { PLATFORM_APP, PLATFORM_SUPPORT } from "@/lib/platform";
+import pioneerEmblem from "@/assets/pioneer-sidebar-logo.png.asset.json";
 
 const iconMap: Record<string, any> = {
   "/": LayoutDashboard,
@@ -91,17 +93,18 @@ export function AppSidebar() {
         {/* App Header */}
         <div className={`${isCollapsed ? "p-2" : "p-4"} border-b border-sidebar-border/50`}>
           <button className="mb-2 flex h-8 w-full items-center justify-center rounded-md hover:bg-white/10 text-white" onClick={toggleSidebar} aria-label={isMobile ? "Close sidebar" : isCollapsed ? "Maximize sidebar" : "Minimize sidebar"} title={isCollapsed ? "Maximize sidebar" : "Minimize sidebar"}>{isCollapsed ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}</button>
-          <div className="flex items-center gap-2">
-            {brand.logo_url ? <img src={brand.logo_url} alt="" className="w-8 h-8 rounded-lg bg-white object-contain" /> : (
-            <PioneerLogo size={36} />)}
-            {!isCollapsed && (
-              <div>
-                <h2 className="font-bold text-lg text-white drop-shadow-md">{brand.name}</h2>
-                <p className="text-[10px] font-semibold tracking-[0.25em] text-gold">BUILD. MANAGE. GROW.</p>
-                <p className="text-[10px] text-white/70">Pioneer Business Empire</p>
+          {isCollapsed ? (
+            <div className="flex justify-center" title={PLATFORM_APP.name}><PioneerLogo size={32} /></div>
+          ) : (
+            <div className="pbe-sidebar-brand rounded-xl p-3 space-y-3">
+              <h2 className="pbe-imperial-title font-display text-[19px] font-black leading-snug tracking-wide">{PLATFORM_APP.name}</h2>
+              <div className="flex items-center gap-2 border-t border-gold/25 pt-3">
+                <img src={pioneerEmblem.url} alt="Pioneer Digital Solutions logo" className="h-12 w-12 shrink-0 rounded-full object-contain border border-gold/50 shadow-glow" />
+                <p className="min-w-0 text-sm font-bold leading-snug text-gold">{PLATFORM_SUPPORT.name}</p>
               </div>
-            )}
-          </div>
+              <p className="text-[9px] font-semibold tracking-[0.18em] text-gold">{PLATFORM_APP.slogan}</p>
+            </div>
+          )}
         </div>
 
         <SidebarGroup>

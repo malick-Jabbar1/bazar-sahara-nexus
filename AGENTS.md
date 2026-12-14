@@ -33,3 +33,5 @@
 - Reports use reportFilters.ts for customer keys, proportional supplier item totals and signed period supplier movements; supplier sales are labelled current-catalog attribution because historical lines lack supplier snapshots.
 - Report searches, parties, dates and tabs stay in URL parameters and useReportData refreshes on accounting/sync events; balances retain earlier financial history while exports follow visible filters.
 - Platform name, slogan, support contacts and payment numbers live in `src/lib/platform.ts`; store printouts keep using the store brand; why: platform branding and each store's own brand must stay separate.
+
+- Dashboard headers read useStoreBrand while sidebar titles read PLATFORM_APP/PLATFORM_SUPPORT; why: store identity must not replace platform branding or leak to other stores.
