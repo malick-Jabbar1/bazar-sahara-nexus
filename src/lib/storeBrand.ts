@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { settingsStorage } from "@/lib/storage";
 
 /** Branding allotted by the Super Admin, cached on the device so printing works offline. */
@@ -23,13 +24,13 @@ export const DEFAULT_BRAND: StoreBrand = {
 };
 
 export function getStoreBrand(): StoreBrand {
-  try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); return v ? { ...DEFAULT_BRAND, ...v } : { ...DEFAULT_BRAND, name: settingsStorage.get().businessName || DEFAULT_BRAND.name }; }
+  try { const v = JSON.parse(storeDeviceStorage.getItem(KEY) || "null"); return v ? { ...DEFAULT_BRAND, ...v } : { ...DEFAULT_BRAND, name: settingsStorage.get().businessName || DEFAULT_BRAND.name }; }
   catch { return DEFAULT_BRAND; }
 }
 
 /** Saves the allotted brand and mirrors name/contact into store settings used by every printout. */
 export function saveStoreBrand(brand: StoreBrand) {
-  localStorage.setItem(KEY, JSON.stringify(brand));
+  storeDeviceStorage.setItem(KEY, JSON.stringify(brand));
   settingsStorage.update({
     businessName: brand.name,
     ...(brand.address ? { businessAddress: brand.address } : {}),

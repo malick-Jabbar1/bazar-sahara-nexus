@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { LoyaltyTier, LoyaltyTransaction, CustomerLoyalty } from '@/types';
 
 const STORAGE_KEYS = {
@@ -17,21 +18,21 @@ const DEFAULT_TIERS: LoyaltyTier[] = [
 export const loyaltyStorage = {
   // Tiers
   getTiers: (): LoyaltyTier[] => {
-    const stored = localStorage.getItem(STORAGE_KEYS.TIERS);
+    const stored = storeDeviceStorage.getItem(STORAGE_KEYS.TIERS);
     if (!stored) {
-      localStorage.setItem(STORAGE_KEYS.TIERS, JSON.stringify(DEFAULT_TIERS));
+      storeDeviceStorage.setItem(STORAGE_KEYS.TIERS, JSON.stringify(DEFAULT_TIERS));
       return DEFAULT_TIERS;
     }
     return JSON.parse(stored);
   },
 
   saveTiers: (tiers: LoyaltyTier[]) => {
-    localStorage.setItem(STORAGE_KEYS.TIERS, JSON.stringify(tiers));
+    storeDeviceStorage.setItem(STORAGE_KEYS.TIERS, JSON.stringify(tiers));
   },
 
   // Transactions
   getTransactions: (): LoyaltyTransaction[] => {
-    const stored = localStorage.getItem(STORAGE_KEYS.TRANSACTIONS);
+    const stored = storeDeviceStorage.getItem(STORAGE_KEYS.TRANSACTIONS);
     return stored ? JSON.parse(stored) : [];
   },
 
@@ -43,7 +44,7 @@ export const loyaltyStorage = {
       createdAt: new Date().toISOString(),
     };
     transactions.push(newTransaction);
-    localStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(transactions));
+    storeDeviceStorage.setItem(STORAGE_KEYS.TRANSACTIONS, JSON.stringify(transactions));
     
     // Update customer loyalty
     loyaltyStorage.updateCustomerPoints(transaction.customerId, transaction.points, transaction.type);
@@ -57,7 +58,7 @@ export const loyaltyStorage = {
 
   // Customer Loyalty
   getCustomerLoyalty: (customerId: string): CustomerLoyalty => {
-    const stored = localStorage.getItem(STORAGE_KEYS.CUSTOMER_LOYALTY);
+    const stored = storeDeviceStorage.getItem(STORAGE_KEYS.CUSTOMER_LOYALTY);
     const loyalties: Record<string, CustomerLoyalty> = stored ? JSON.parse(stored) : {};
     
     if (!loyalties[customerId]) {
@@ -73,7 +74,7 @@ export const loyaltyStorage = {
   },
 
   updateCustomerPoints: (customerId: string, points: number, type: 'earned' | 'redeemed') => {
-    const stored = localStorage.getItem(STORAGE_KEYS.CUSTOMER_LOYALTY);
+    const stored = storeDeviceStorage.getItem(STORAGE_KEYS.CUSTOMER_LOYALTY);
     const loyalties: Record<string, CustomerLoyalty> = stored ? JSON.parse(stored) : {};
     
     if (!loyalties[customerId]) {
@@ -99,11 +100,11 @@ export const loyaltyStorage = {
       loyalties[customerId].currentTier = currentTier.id;
     }
     
-    localStorage.setItem(STORAGE_KEYS.CUSTOMER_LOYALTY, JSON.stringify(loyalties));
+    storeDeviceStorage.setItem(STORAGE_KEYS.CUSTOMER_LOYALTY, JSON.stringify(loyalties));
   },
 
   getAllCustomerLoyalties: (): CustomerLoyalty[] => {
-    const stored = localStorage.getItem(STORAGE_KEYS.CUSTOMER_LOYALTY);
+    const stored = storeDeviceStorage.getItem(STORAGE_KEYS.CUSTOMER_LOYALTY);
     const loyalties: Record<string, CustomerLoyalty> = stored ? JSON.parse(stored) : {};
     return Object.values(loyalties);
   },

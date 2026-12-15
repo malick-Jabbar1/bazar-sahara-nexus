@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 // Offline mode manager with change queuing and auto-sync on reconnection
 import { syncHistoryManager } from './syncHistory';
 
@@ -19,13 +20,14 @@ class OfflineManager {
   private isOnline: boolean = navigator.onLine;
 
   constructor() {
+    window.addEventListener("store-context-changed", () => { this.queue = []; this.loadQueue(); });
     this.loadQueue();
     this.setupNetworkListeners();
   }
 
   private loadQueue() {
     try {
-      const stored = localStorage.getItem(QUEUE_STORAGE_KEY);
+      const stored = storeDeviceStorage.getItem(QUEUE_STORAGE_KEY);
       if (stored) {
         this.queue = JSON.parse(stored);
       }
@@ -37,7 +39,7 @@ class OfflineManager {
 
   private saveQueue() {
     try {
-      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(this.queue));
+      storeDeviceStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(this.queue));
     } catch (error) {
       console.warn('Failed to save offline queue:', error);
     }

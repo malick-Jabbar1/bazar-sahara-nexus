@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { financialArchive } from "./financialArchive";
 import { orderStorage } from "@/lib/storage";
 import { allocatePayment, type ReceivablePayment } from "@/lib/receivables";
@@ -6,14 +7,14 @@ const KEY = "bazar-sahara-receivable-payments";
 export const receivableStorage = {
   getOrders() { const map = new Map(financialArchive.getAll().map(o => [o.id, o])); for (const o of orderStorage.getAll()) map.set(o.id, o); return [...map.values()]; },
   getAll(): ReceivablePayment[] {
-    const text = localStorage.getItem(KEY);
+    const text = storeDeviceStorage.getItem(KEY);
     if (!text) return [];
     const parsed = JSON.parse(text);
     if (!Array.isArray(parsed)) throw new Error("Payment history could not be read.");
     return parsed;
   },
   save(payments: ReceivablePayment[]): boolean {
-    try { localStorage.setItem(KEY, JSON.stringify(payments)); return true; } catch { return false; }
+    try { storeDeviceStorage.setItem(KEY, JSON.stringify(payments)); return true; } catch { return false; }
   },
   /** Append-only payment history: a repeated sync must never record a receipt twice. */
   merge(remote: ReceivablePayment[]) {

@@ -1,3 +1,5 @@
+import { storeDeviceStorage as localStorage, setActiveStoreId } from "@/lib/storeDeviceStorage";
+setActiveStoreId("unit-test-store");
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { receivableStorage } from './receivableStorage';
 import { orderStorage } from './storage';

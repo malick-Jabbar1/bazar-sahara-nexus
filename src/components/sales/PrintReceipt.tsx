@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { useRef, useState } from "react";
 import { useProductLanguage } from "@/lib/productLanguage";
 import { ProductLanguageSelect } from "@/components/products/ProductLanguageSelect";
@@ -27,13 +28,13 @@ export function PrintReceipt({ open, onOpenChange, order }: PrintReceiptProps) {
   const receiptRef = useRef<HTMLDivElement>(null);
   const [language] = useProductLanguage();
   const [paper, setPaper] = useState<"80mm" | "58mm" | "A4">(() => {
-    const v = localStorage.getItem("bazar-sahara-receipt-paper");
+    const v = storeDeviceStorage.getItem("bazar-sahara-receipt-paper");
     return v === "58mm" || v === "A4" ? v : "80mm";
   });
   const premium = paper === "A4";
   const choosePaper = (value: "80mm" | "58mm" | "A4") => {
     setPaper(value);
-    localStorage.setItem("bazar-sahara-receipt-paper", value);
+    storeDeviceStorage.setItem("bazar-sahara-receipt-paper", value);
   };
 
   const handlePrint = useReactToPrint({

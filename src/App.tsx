@@ -30,6 +30,7 @@ import Settings from "./pages/Settings";
 import AdminPanel from "./pages/AdminPanel";
 import SuperAdmin from "./pages/SuperAdmin";
 import { useStore } from "./hooks/useStore";
+import { StoreWorkspaceGate } from "./components/store/StoreWorkspaceGate";
 import { StoreLockScreen } from "./components/store/StoreLockScreen";
 import ConvergenceRuns from "./pages/ConvergenceRuns";
 import Contact from "./pages/Contact";
@@ -38,6 +39,8 @@ import CustomerPortal from "./pages/CustomerPortal";
 import Auth from "./pages/Auth";
 import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
+import Index from "./pages/Index";
+import RegisterStore from "./pages/RegisterStore";
 import { Loader2 } from "lucide-react";
 import { canAccessRoute } from "./lib/roleAccess";
 import { supabase } from "./integrations/supabase/client";
@@ -46,7 +49,7 @@ import { PasswordChangeForm } from "./components/auth/PasswordChangeForm";
 const queryClient = new QueryClient();
 
 // Initialize storage (no sample data)
-initializeStorage();
+
 
 function RoleGate({ path, children }: { path: string; children: React.ReactNode }) {
   const { role, loading } = useAuth();
@@ -73,12 +76,13 @@ function AuthenticatedApp() {
   }
 
   if (!user) {
-    return <Navigate to="/auth" replace />;
+    return <Index />;
   }
 
   return (
     <FirstLoginPasswordGate>
     <StoreLicenseGate>
+    <StoreWorkspaceGate>
     <AppLayout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
@@ -108,6 +112,7 @@ function AuthenticatedApp() {
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppLayout>
+    </StoreWorkspaceGate>
     </StoreLicenseGate>
     </FirstLoginPasswordGate>
   );
@@ -194,6 +199,8 @@ const App = () => (
         <BrowserRouter>
           <Routes>
             <Route path="/auth" element={<UnauthenticatedRoute />} />
+            <Route path="/welcome" element={<Index />} />
+            <Route path="/register" element={<RegisterStore />} />
             <Route path="/support" element={<Contact />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/portal/:customerId" element={<CustomerPortal />} />

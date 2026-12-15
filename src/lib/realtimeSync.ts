@@ -1,3 +1,4 @@
+import { getActiveStoreId } from "@/lib/storeDeviceStorage";
 // Supabase Realtime-based sync manager for cross-device data synchronization
 import { supabase } from '@/integrations/supabase/client';
 import { RealtimeChannel } from '@supabase/supabase-js';
@@ -62,6 +63,7 @@ interface SyncMessage {
   data: any;
   timestamp: string;
   senderId: string;
+  storeId: string;
   /** Deletion tombstones so peers drop records deleted on another device. */
   deletions?: Record<string, number>;
 }
@@ -166,10 +168,12 @@ class RealtimeSyncManager {
   };
   private pendingMessages: SyncMessage[] = [];
   private isInitialized = false;
+  private storeId: string | null = null;
+  private generation = 0;
 
   constructor() {
     this.deviceId = this.getOrCreateDeviceId();
-    this.initialize();
+
   }
 
   private getOrCreateDeviceId(): string {
@@ -181,14 +185,24 @@ class RealtimeSyncManager {
     return newId;
   }
 
+  public async connectStore(storeId: string) {
+    if(this.storeId === storeId && this.isInitialized)return;
+    await this.disconnect();
+    if(getActiveStoreId()!==storeId)return;
+    this.storeId=storeId;
+    await this.initialize();
+  }
+
   private async initialize() {
-    if (this.isInitialized) return;
+    if (this.isInitialized || !this.storeId || this.storeId !== getActiveStoreId()) return;
+    const generation = this.generation;
     this.isInitialized = true;
 
     try {
       // Create a broadcast channel for real-time sync
-      this.channel = supabase.channel('pos-sync', {
+      this.channel = supabase.channel(`pos-sync:${this.storeId}`, {
         config: {
+          private: true,
           broadcast: { self: false }, // Don't receive own messages
           presence: { key: this.deviceId },
         },
@@ -220,11 +234,13 @@ class RealtimeSyncManager {
 
       // Set up broadcast message handling
       this.channel.on('broadcast', { event: 'sync' }, ({ payload }) => {
+        if(generation!==this.generation)return;
         this.handleIncomingMessage(payload as SyncMessage);
       });
 
       // Subscribe to the channel
       const status = await this.channel.subscribe(async (status) => {
+        if(generation!==this.generation)return;
         if (status === 'SUBSCRIBED') {
           console.log('✅ Connected to real-time sync channel');
           this.status.isOnline = true;
@@ -255,7 +271,7 @@ class RealtimeSyncManager {
           this.notifyStatusChange();
           
           // Attempt reconnection after delay
-          setTimeout(() => this.reconnect(), 5000);
+          setTimeout(() => { if(generation===this.generation) this.reconnect(); }, 5000);
         }
       });
     } catch (error) {
@@ -327,7 +343,7 @@ class RealtimeSyncManager {
   }
 
   private async reconnect() {
-    if (this.status.isOnline) return;
+    if (this.status.isOnline || !this.storeId || this.storeId!==getActiveStoreId()) return;
     
     console.log('🔄 Attempting to reconnect...');
     this.isInitialized = false;
@@ -341,6 +357,7 @@ class RealtimeSyncManager {
   }
 
   private handleIncomingMessage(message: SyncMessage) {
+    if (!this.storeId || this.storeId!==getActiveStoreId() || message.storeId!==this.storeId) return;
     // Ignore own messages
     if (message.senderId === this.deviceId) return;
 
@@ -532,11 +549,13 @@ class RealtimeSyncManager {
   }
 
   private broadcast(type: SyncEventType, data: any) {
+    if(!this.storeId || this.storeId!==getActiveStoreId())return;
     const message: SyncMessage = {
       type,
       data,
       timestamp: new Date().toISOString(),
       senderId: this.deviceId,
+      storeId: this.storeId,
       deletions: tombstones.all(),
     };
 
@@ -824,6 +843,12 @@ class RealtimeSyncManager {
 
   // Cleanup
   public async disconnect() {
+    this.generation++;
+    this.storeId = null;
+    this.isInitialized = false;
+    this.pendingMessages = [];
+    this.status.connectedDevices = 0;
+    this.status.pendingChanges = 0;
     if (this.channel) {
       await supabase.removeChannel(this.channel);
       this.channel = null;

@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { useEffect, useState } from "react";
 import type { Product } from "@/types";
 
@@ -46,14 +47,14 @@ export function matchesProductSearch(product: Pick<Product, "name" | "sku" | "ca
 
 export function getProductLanguage(): ProductLanguage {
   try {
-    const value = localStorage.getItem(STORAGE_KEY);
+    const value = storeDeviceStorage.getItem(STORAGE_KEY);
     if (value && /^[a-z]{2,3}(?:-[a-z]{2})?$/.test(value)) return value;
   } catch { /* storage unavailable */ }
   return "en";
 }
 
 export function setProductLanguage(language: ProductLanguage): void {
-  try { localStorage.setItem(STORAGE_KEY, language); } catch { /* storage unavailable */ }
+  try { storeDeviceStorage.setItem(STORAGE_KEY, language); } catch { /* storage unavailable */ }
   window.dispatchEvent(new CustomEvent(EVENT, { detail: language }));
 }
 

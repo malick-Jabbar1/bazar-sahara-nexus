@@ -1,3 +1,4 @@
+import { PricingControls, ApplicationControls } from "@/components/platform/PlatformControls";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
@@ -20,7 +21,7 @@ import { PAYMENT_METHOD_OPTIONS } from "@/lib/receivables";
 import { PLATFORM_SUPPORT } from "@/lib/platform";
 
 type StoreRow = Record<string, any> & { id: string; name: string; plan_type: string; status: string; renewal_date: string | null; grace_days: number; fee: number; currency: string; modules: Record<string, boolean> };
-type Cred = { id: string; store_id: string; user_id: string; username: string; role: string; issued_password: string | null; changed_by_user: boolean };
+type Cred = { id: string; store_id: string; user_id: string; username: string; role: string; changed_by_user: boolean };
 type Payment = { id: string; store_id: string; amount: number; method: string; reference: string | null; note: string | null; paid_at: string; period_end: string | null };
 
 const MODULES = [
@@ -76,7 +77,7 @@ export default function SuperAdmin() {
     queryFn: async () => {
       const [s, c, p] = await Promise.all([
         supabase.from("stores").select("*").order("created_at"),
-        supabase.from("store_credentials").select("*"),
+        supabase.from("store_credentials").select("id,store_id,user_id,username,role,changed_by_user"),
         supabase.from("store_payments").select("*").order("paid_at", { ascending: false }),
       ]);
       if (s.error) throw s.error;
@@ -143,7 +144,7 @@ export default function SuperAdmin() {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setParam("tab", v === "stores" ? "" : v)}>
-        <TabsList><TabsTrigger value="stores">Stores</TabsTrigger><TabsTrigger value="logins">All logins</TabsTrigger><TabsTrigger value="payments">Revenue collection</TabsTrigger></TabsList>
+        <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="stores">Stores</TabsTrigger><TabsTrigger value="logins">All logins</TabsTrigger><TabsTrigger value="payments">Revenue collection</TabsTrigger><TabsTrigger value="pricing">Public pricing</TabsTrigger><TabsTrigger value="applications">Store requests</TabsTrigger></TabsList>
 
         <TabsContent value="stores" className="space-y-3">
           <div className="relative max-w-sm"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search stores" value={search} onChange={(e) => setParam("q", e.target.value)} /></div>
@@ -187,6 +188,8 @@ export default function SuperAdmin() {
           )}
         </TabsContent>
 
+        <TabsContent value="pricing"><PricingControls /></TabsContent>
+        <TabsContent value="applications"><ApplicationControls /></TabsContent>
         <TabsContent value="logins"><CredentialsTable creds={data?.creds ?? []} stores={stores} onChanged={refresh} /></TabsContent>
 
         <TabsContent value="payments">
@@ -257,7 +260,7 @@ function StoreDialog({ editing, setEditing, busy, onSave }: any) {
             <div className="sm:col-span-2 grid gap-3 rounded-lg border border-primary/40 p-3 sm:grid-cols-3">
               <div className="sm:col-span-3 font-medium">Store Admin login</div>
               <div className="space-y-1"><Label htmlFor="f-user">Username</Label><Input id="f-user" value={editing.username} onChange={(e) => setEditing({ ...editing, username: e.target.value })} /></div>
-              <div className="space-y-1"><Label htmlFor="f-pass">Password</Label><Input id="f-pass" value={editing.password} onChange={(e) => setEditing({ ...editing, password: e.target.value })} placeholder="At least 8 characters" /></div>
+              <div className="space-y-1"><Label htmlFor="f-pass">Password</Label><Input id="f-pass" type="password" autoComplete="new-password" value={editing.password} onChange={(e) => setEditing({ ...editing, password: e.target.value })} placeholder="At least 8 characters" /></div>
               <div className="space-y-1"><Label htmlFor="f-lemail">Login email (optional)</Label><Input id="f-lemail" type="email" value={editing.email} onChange={(e) => setEditing({ ...editing, email: e.target.value })} /></div>
             </div>
           )}
@@ -302,9 +305,7 @@ function PaymentDialog({ store, onClose, onDone }: { store: StoreRow; onClose: (
 }
 
 function PasswordCell({ c }: { c: Cred }) {
-  const [show, setShow] = useState(false);
-  if (!c.issued_password) return <span className="text-xs text-muted-foreground">{c.changed_by_user ? "Changed by store" : "—"}</span>;
-  return <span className="inline-flex items-center gap-2 font-mono">{show ? c.issued_password : "••••••••"}<Button size="icon" variant="ghost" className="h-7 w-7" aria-label={show ? "Hide password" : "Show password"} onClick={() => setShow(!show)}>{show ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}</Button></span>;
+  return <span className="text-xs text-muted-foreground">{c.changed_by_user ? "Changed by store" : "Private — reset only"}</span>;
 }
 
 function useResetPassword(onChanged: () => void) {
@@ -351,7 +352,7 @@ function LoginsDialog({ store, creds, onClose, onChanged }: { store: StoreRow; c
           <div className="sm:col-span-4 flex items-center gap-2 font-medium"><UserPlus className="h-4 w-4" />Add login</div>
           <Input aria-label="Display name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
           <Input aria-label="New username" placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
-          <Input aria-label="New password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Input aria-label="New password" type="password" autoComplete="new-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
           <Select value={role} onValueChange={setRole}><SelectTrigger aria-label="Role"><SelectValue /></SelectTrigger>
             <SelectContent>{Object.entries(ROLE_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}</SelectContent></Select>
           <Button className="sm:col-span-4" disabled={busy} onClick={add}>Add login</Button>

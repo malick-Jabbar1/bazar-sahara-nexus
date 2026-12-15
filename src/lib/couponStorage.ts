@@ -1,14 +1,15 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { Coupon } from "@/types";
 
 const STORAGE_KEY = 'bazar-sahara-coupons';
 
 const getStorage = (): Coupon[] => {
-  const data = localStorage.getItem(STORAGE_KEY);
+  const data = storeDeviceStorage.getItem(STORAGE_KEY);
   return data ? JSON.parse(data) : [];
 };
 
 const saveStorage = (data: Coupon[]) => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  storeDeviceStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 };
 
 export const couponStorage = {

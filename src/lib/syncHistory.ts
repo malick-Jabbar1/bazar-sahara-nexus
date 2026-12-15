@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 // Sync history tracking for cross-device synchronization
 export interface SyncHistoryEntry {
   id: string;
@@ -28,16 +29,17 @@ class SyncHistoryManager {
   private listeners: Set<() => void> = new Set();
 
   constructor() {
+    window.addEventListener("store-context-changed", () => { this.history = []; this.recentlySynced = []; this.loadFromStorage(); });
     this.loadFromStorage();
   }
 
   private loadFromStorage() {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      const stored = storeDeviceStorage.getItem(STORAGE_KEY);
       if (stored) {
         this.history = JSON.parse(stored);
       }
-      const recentStored = localStorage.getItem(RECENT_SYNCED_KEY);
+      const recentStored = storeDeviceStorage.getItem(RECENT_SYNCED_KEY);
       if (recentStored) {
         this.recentlySynced = JSON.parse(recentStored);
       }
@@ -48,8 +50,8 @@ class SyncHistoryManager {
 
   private saveToStorage() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.history.slice(0, MAX_HISTORY_ENTRIES)));
-      localStorage.setItem(RECENT_SYNCED_KEY, JSON.stringify(this.recentlySynced.slice(0, MAX_RECENT_RECORDS)));
+      storeDeviceStorage.setItem(STORAGE_KEY, JSON.stringify(this.history.slice(0, MAX_HISTORY_ENTRIES)));
+      storeDeviceStorage.setItem(RECENT_SYNCED_KEY, JSON.stringify(this.recentlySynced.slice(0, MAX_RECENT_RECORDS)));
     } catch (error) {
       console.warn('Failed to save sync history:', error);
     }

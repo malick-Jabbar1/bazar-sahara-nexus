@@ -1,8 +1,9 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { mergeSupplierEntries, planSupplierEntries, validateSupplierEntry, type SupplierEntry } from "./supplierPayables";
 export const SUPPLIER_LEDGER_KEY = "bazar-sahara-supplier-ledger";
 export const supplierPayableStorage = {
   getAll(): SupplierEntry[] {
-    const raw = localStorage.getItem(SUPPLIER_LEDGER_KEY);
+    const raw = storeDeviceStorage.getItem(SUPPLIER_LEDGER_KEY);
     if (!raw) return [];
     const data = JSON.parse(raw);
     if (!Array.isArray(data)) throw new Error("Supplier ledger could not be read. Restore a valid backup.");
@@ -10,7 +11,7 @@ export const supplierPayableStorage = {
     return data;
   },
   save(entries: SupplierEntry[]) {
-    try { localStorage.setItem(SUPPLIER_LEDGER_KEY, JSON.stringify(entries)); return true; } catch { return false; }
+    try { storeDeviceStorage.setItem(SUPPLIER_LEDGER_KEY, JSON.stringify(entries)); return true; } catch { return false; }
   },
   post(additions: SupplierEntry[]) {
     const next = planSupplierEntries(supplierPayableStorage.getAll(), additions);

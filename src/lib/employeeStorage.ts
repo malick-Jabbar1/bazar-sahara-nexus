@@ -1,14 +1,15 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { Employee } from "@/types";
 
 const STORAGE_KEY = "bazar_employees";
 
 const getStorage = (): Employee[] => {
-  const data = localStorage.getItem(STORAGE_KEY);
+  const data = storeDeviceStorage.getItem(STORAGE_KEY);
   return data ? JSON.parse(data) : [];
 };
 
 const saveStorage = (data: Employee[]): void => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  storeDeviceStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 };
 
 export const employeeStorage = {

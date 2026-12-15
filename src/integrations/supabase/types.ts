@@ -262,6 +262,49 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_plans: {
+        Row: {
+          auto_convert: boolean
+          description: string
+          duration_months: number | null
+          enabled: boolean
+          exchange_rate: number | null
+          id: string
+          name: string
+          pkr_price: number
+          terms: string
+          updated_at: string
+          usd_price: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          auto_convert?: boolean
+          description: string
+          duration_months?: number | null
+          enabled?: boolean
+          exchange_rate?: number | null
+          id: string
+          name: string
+          pkr_price: number
+          terms?: string
+          updated_at?: string
+          usd_price?: number | null
+        }
+        Update: {
+          auto_convert?: boolean
+          description?: string
+          duration_months?: number | null
+          enabled?: boolean
+          exchange_rate?: number | null
+          id?: string
+          name?: string
+          pkr_price?: number
+          terms?: string
+          updated_at?: string
+          usd_price?: number | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -301,6 +344,82 @@ export type Database = {
           username?: string | null
         }
         Relationships: []
+      }
+      store_applications: {
+        Row: {
+          country: string
+          created_at: string
+          currency: string
+          email: string
+          id: string
+          owner_name: string
+          payment_method: string
+          payment_reference: string
+          phone: string
+          plan_id: string
+          quoted_amount: number
+          review_note: string | null
+          reviewed_at: string | null
+          status: string
+          store_id: string | null
+          store_name: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          country: string
+          created_at?: string
+          currency: string
+          email: string
+          id?: string
+          owner_name: string
+          payment_method: string
+          payment_reference: string
+          phone: string
+          plan_id: string
+          quoted_amount: number
+          review_note?: string | null
+          reviewed_at?: string | null
+          status?: string
+          store_id?: string | null
+          store_name: string
+          user_id: string
+        }
+        Update: {
+          country?: string
+          created_at?: string
+          currency?: string
+          email?: string
+          id?: string
+          owner_name?: string
+          payment_method?: string
+          payment_reference?: string
+          phone?: string
+          plan_id?: string
+          quoted_amount?: number
+          review_note?: string | null
+          reviewed_at?: string | null
+          status?: string
+          store_id?: string | null
+          store_name?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "store_applications_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "platform_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "store_applications_store_id_fkey"
+            columns: ["store_id"]
+            isOneToOne: false
+            referencedRelation: "stores"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       store_credentials: {
         Row: {
@@ -533,7 +652,38 @@ export type Database = {
         Returns: boolean
       }
       is_platform_admin: { Args: { _user_id: string }; Returns: boolean }
+      review_store_application: {
+        Args: { _approve: boolean; _id: string; _note: string }
+        Returns: string
+      }
+      save_platform_plan: {
+        Args: {
+          _auto: boolean
+          _description: string
+          _enabled: boolean
+          _id: string
+          _name: string
+          _pkr: number
+          _rate: number
+          _terms: string
+          _usd: number
+        }
+        Returns: undefined
+      }
       store_license: { Args: { _store_id: string }; Returns: Json }
+      submit_store_application: {
+        Args: {
+          _country: string
+          _currency: string
+          _method: string
+          _owner: string
+          _phone: string
+          _plan: string
+          _reference: string
+          _store: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "admin" | "manager" | "cashier" | "stock_keeper"

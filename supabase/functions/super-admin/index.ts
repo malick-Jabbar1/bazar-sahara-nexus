@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     await admin.from("user_roles").delete().eq("user_id", id);
     await admin.from("user_roles").insert({ user_id: id, role });
     await admin.from("store_members").insert({ store_id: storeId, user_id: id });
-    await admin.from("store_credentials").insert({ store_id: storeId, user_id: id, username, role, issued_password: password });
+    await admin.from("store_credentials").insert({ store_id: storeId, user_id: id, username, role, issued_password: null });
     return id;
   }
 
@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
         if (!cred) throw new Error("Login not found");
         const { error } = await admin.auth.admin.updateUserById(body.user_id, { password: pw });
         if (error) throw new Error("Password could not be reset");
-        await admin.from("store_credentials").update({ issued_password: pw, changed_by_user: false, updated_at: new Date().toISOString() }).eq("user_id", body.user_id);
+        await admin.from("store_credentials").update({ issued_password: null, changed_by_user: false, updated_at: new Date().toISOString() }).eq("user_id", body.user_id);
         return json({ ok: true });
       }
       case "record_payment": {

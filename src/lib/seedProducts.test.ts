@@ -1,3 +1,5 @@
+import { storeDeviceStorage as localStorage, setActiveStoreId } from "@/lib/storeDeviceStorage";
+setActiveStoreId("unit-test-store");
 import { beforeEach, describe, expect, it } from "vitest";
 import { productStorage } from "@/lib/storage";
 import { seedKaryanaProducts } from "@/lib/seedProducts";

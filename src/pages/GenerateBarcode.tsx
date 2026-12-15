@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -37,7 +38,7 @@ export default function GenerateBarcode() {
   const [exp, setExp] = useState('');
   const [layout, setLayout] = useState<'roll' | 'a4'>('roll');
   const [showQr, setShowQr] = useState(true);
-  const [gs1, setGs1] = useState(() => localStorage.getItem('gs1CompanyPrefix') ?? '');
+  const [gs1, setGs1] = useState(() => storeDeviceStorage.getItem('gs1CompanyPrefix') ?? '');
   const gs1Ok = !gs1 || validGs1Prefix(gs1);
   const dateText = (d: string) => d ? format(new Date(d + 'T00:00:00'), 'dd/MM/yyyy') : undefined;
   const dateError = mfg && exp && exp < mfg ? 'Expiry date must be after manufacturing date.' : '';
@@ -105,7 +106,7 @@ export default function GenerateBarcode() {
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </CardContent></Card>
     </div>
-    <Card><CardContent className="space-y-2 pt-6"><Label htmlFor="gs1-prefix">GS1 company prefix (optional)</Label><Input id="gs1-prefix" inputMode="numeric" className="max-w-xs font-mono" placeholder="e.g. 896123456" value={gs1} onChange={e => {const v = e.target.value.replace(/\D/g,''); setGs1(v); localStorage.setItem('gs1CompanyPrefix', v);}} />
+    <Card><CardContent className="space-y-2 pt-6"><Label htmlFor="gs1-prefix">GS1 company prefix (optional)</Label><Input id="gs1-prefix" inputMode="numeric" className="max-w-xs font-mono" placeholder="e.g. 896123456" value={gs1} onChange={e => {const v = e.target.value.replace(/\D/g,''); setGs1(v); storeDeviceStorage.setItem('gs1CompanyPrefix', v);}} />
       {!gs1Ok ? <p role="alert" className="text-sm text-destructive">Enter the 6–11 digit prefix from your GS1 membership certificate.</p> : <p className="text-xs text-muted-foreground">{gs1 ? 'New barcodes will be worldwide GTINs under your GS1 prefix. Codes made earlier stay store-only.' : 'Without a prefix, codes start with 20 and work in your store only. Get a prefix from GS1 Pakistan to make worldwide codes.'}</p>}
     </CardContent></Card>
     <p className="rounded-lg border p-3 text-sm text-muted-foreground">EAN-13 format with a calculated check digit. Generated numbers are for your store only—not GS1-registered worldwide retail codes. Each pack size gets its own barcode; scanning bills that weight at the current sale rate. Generating labels does not change stock.</p>

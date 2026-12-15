@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 // Push notifications for sync events
 type NotificationCallback = (notification: SyncNotification) => void;
 
@@ -19,13 +20,14 @@ class PushNotificationManager {
   private permissionGranted: boolean = false;
 
   constructor() {
+    window.addEventListener("store-context-changed", () => { this.notifications = []; this.loadNotifications(); });
     this.loadNotifications();
     this.requestPermission();
   }
 
   private loadNotifications() {
     try {
-      const stored = localStorage.getItem(NOTIFICATIONS_KEY);
+      const stored = storeDeviceStorage.getItem(NOTIFICATIONS_KEY);
       if (stored) {
         this.notifications = JSON.parse(stored);
       }
@@ -37,7 +39,7 @@ class PushNotificationManager {
 
   private saveNotifications() {
     try {
-      localStorage.setItem(
+      storeDeviceStorage.setItem(
         NOTIFICATIONS_KEY,
         JSON.stringify(this.notifications.slice(0, MAX_NOTIFICATIONS))
       );

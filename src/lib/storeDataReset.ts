@@ -1,3 +1,4 @@
+import { storeDeviceStorage, isStoreOwnedKey } from "@/lib/storeDeviceStorage";
 // Clears all store business records kept in this browser (products, sales,
 // customers, stock, sync queues…) while keeping settings and device identity.
 
@@ -15,17 +16,17 @@ const EXTRA_KEYS = [
   "customer_loyalty",
 ];
 
-export function listStoreDataKeys(store: Storage = localStorage): string[] {
+export function listStoreDataKeys(store: Storage = storeDeviceStorage): string[] {
   const keys: string[] = [];
   for (let i = 0; i < store.length; i++) {
     const key = store.key(i);
     if (!key) continue;
-    if ((key.startsWith(PREFIX) && !KEEP.has(key)) || EXTRA_KEYS.includes(key)) keys.push(key);
+    if (isStoreOwnedKey(key) && !KEEP.has(key)) keys.push(key);
   }
   return keys;
 }
 
-export function clearStoreBusinessData(store: Storage = localStorage): number {
+export function clearStoreBusinessData(store: Storage = storeDeviceStorage): number {
   const keys = listStoreDataKeys(store);
   keys.forEach((key) => store.removeItem(key));
   return keys.length;

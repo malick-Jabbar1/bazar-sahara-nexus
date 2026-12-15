@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { financialArchive } from "./financialArchive";
 import { supplierPayableStorage } from "./supplierPayableStorage";
 // localStorage utilities with graceful migration support
@@ -30,7 +31,7 @@ export const storage = {
   // Get data with type safety
   get: <T>(key: string, defaultValue: T): T => {
     try {
-      const item = localStorage.getItem(key);
+      const item = storeDeviceStorage.getItem(key);
       return item ? JSON.parse(item) : defaultValue;
     } catch (error) {
       console.warn(`Failed to parse localStorage item ${key}:`, error);
@@ -41,7 +42,7 @@ export const storage = {
   // Set data with error handling
   set: <T>(key: string, value: T): boolean => {
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      storeDeviceStorage.setItem(key, JSON.stringify(value));
       return true;
     } catch (error) {
       console.error(`Failed to save to localStorage ${key}:`, error);
@@ -52,7 +53,7 @@ export const storage = {
   // Remove data
   remove: (key: string): void => {
     try {
-      localStorage.removeItem(key);
+      storeDeviceStorage.removeItem(key);
     } catch (error) {
       console.error(`Failed to remove from localStorage ${key}:`, error);
     }

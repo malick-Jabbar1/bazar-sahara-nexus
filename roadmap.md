@@ -144,3 +144,13 @@ Verification: 421 tests passed, including 50 new Urdu cases. Signed-in isolated 
 - [x] Ensure confirmed deletion persists and safely unassigns products without changing stock
 - [x] Offer Mark Inactive while preserving supplier financial and purchase history
 - [x] Verify removal, failure handling and desktop/phone actions
+
+## PBE full platform staged delivery
+- [ ] Bright premium public homepage with genuine product preview and mobile navigation
+- [ ] Public PKR/USD plans and secure Super Admin pricing controls
+- [ ] Verified-account store onboarding and independently verified payment approval
+- [ ] Remove readable issued passwords without changing existing login passwords
+- [ ] Store-scoped device records and private authorized sync; owner assignment for legacy records
+- [ ] Genuine home-screen installation metadata and platform-specific instructions
+- [ ] Regression tests and desktop/phone verification
+- [ ] Live payments and real phone offline/installation checks (requires published app and owner verification)

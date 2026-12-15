@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 // Conflict management for cross-device synchronization
 export interface ConflictRecord {
   id: string;
@@ -40,13 +41,14 @@ class ConflictManager {
   private settings: AutoResolveSettings = DEFAULT_SETTINGS;
 
   constructor() {
+    window.addEventListener("store-context-changed", () => { this.conflicts = []; this.settings = { ...DEFAULT_SETTINGS }; this.loadFromStorage(); this.loadSettings(); });
     this.loadFromStorage();
     this.loadSettings();
   }
 
   private loadFromStorage() {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
+      const stored = storeDeviceStorage.getItem(STORAGE_KEY);
       if (stored) {
         this.conflicts = JSON.parse(stored);
       }
@@ -57,7 +59,7 @@ class ConflictManager {
 
   private saveToStorage() {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.conflicts.slice(0, MAX_CONFLICTS)));
+      storeDeviceStorage.setItem(STORAGE_KEY, JSON.stringify(this.conflicts.slice(0, MAX_CONFLICTS)));
     } catch (error) {
       console.warn('Failed to save conflicts:', error);
     }
@@ -65,7 +67,7 @@ class ConflictManager {
 
   private loadSettings() {
     try {
-      const stored = localStorage.getItem(SETTINGS_KEY);
+      const stored = storeDeviceStorage.getItem(SETTINGS_KEY);
       if (stored) {
         this.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(stored) };
       }
@@ -76,7 +78,7 @@ class ConflictManager {
 
   private saveSettings() {
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
+      storeDeviceStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
     } catch (error) {
       console.warn('Failed to save conflict settings:', error);
     }

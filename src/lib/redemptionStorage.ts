@@ -1,3 +1,4 @@
+import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { RedemptionRequest } from "@/types";
 import { loyaltyStorage } from "./loyaltyStorage";
 
@@ -6,7 +7,7 @@ const POINTS_TO_CURRENCY_RATE = 100; // 100 points = $1
 
 export const redemptionStorage = {
   getAll(): RedemptionRequest[] {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    const stored = storeDeviceStorage.getItem(STORAGE_KEY);
     return stored ? JSON.parse(stored) : [];
   },
 
@@ -37,7 +38,7 @@ export const redemptionStorage = {
 
     const all = this.getAll();
     all.push(request);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+    storeDeviceStorage.setItem(STORAGE_KEY, JSON.stringify(all));
     return request;
   },
 
@@ -65,7 +66,7 @@ export const redemptionStorage = {
       processedBy,
     };
     
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+    storeDeviceStorage.setItem(STORAGE_KEY, JSON.stringify(all));
     return true;
   },
 
@@ -86,7 +87,7 @@ export const redemptionStorage = {
       processedBy,
     };
     
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+    storeDeviceStorage.setItem(STORAGE_KEY, JSON.stringify(all));
     return true;
   },
 };
