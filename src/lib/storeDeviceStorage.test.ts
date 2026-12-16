@@ -1,5 +1,5 @@
 import { beforeEach,describe,it,expect } from 'vitest';
-import { createStoreStorage,storeStoragePrefix,assignLegacyRecords,setActiveStoreId,storeDeviceStorage } from './storeDeviceStorage';
+import { createStoreStorage,storeStoragePrefix,assignLegacyRecords,setActiveStoreId,storeDeviceStorage, legacyStoreKeys } from './storeDeviceStorage';
 import { buildBackup,restoreBackup } from './storeBackup';
 const raw=window.localStorage;
 beforeEach(()=>{raw.clear();setActiveStoreId(null);});
@@ -11,3 +11,5 @@ describe('store device isolation',()=>{
  it('refuses to overwrite an already populated store during assignment',()=>{raw.setItem('bazar-sahara-products','old');setActiveStoreId('A');storeDeviceStorage.setItem('bazar-sahara-products','existing');expect(()=>assignLegacyRecords('A')).toThrow('already');expect(storeDeviceStorage.getItem('bazar-sahara-products')).toBe('existing');});
  it('backs up staff and loyalty but not another store, and rejects another store restore',async()=>{setActiveStoreId('A');storeDeviceStorage.setItem('bazar_employees','staff');storeDeviceStorage.setItem('loyalty_transactions','loyalty');const file=await buildBackup('Store A');expect(Object.keys(file.data)).toEqual(['bazar_employees','loyalty_transactions']);setActiveStoreId('B');storeDeviceStorage.setItem('bazar-sahara-products','keep');await expect(restoreBackup(JSON.stringify(file))).rejects.toThrow('another store');expect(storeDeviceStorage.getItem('bazar-sahara-products')).toBe('keep');});
 });
+
+it("does not treat per-user licence caches as unassigned business records",()=>{window.localStorage.setItem("bazar-sahara-store-license:account","cached");window.localStorage.setItem("bazar-sahara-license-seen:account","100");expect(legacyStoreKeys()).toEqual([]);});

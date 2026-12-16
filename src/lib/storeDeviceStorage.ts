@@ -4,7 +4,7 @@ const PREFIX = 'pbe-store:';
 export const STORE_CONTEXT_EVENT = 'store-context-changed';
 const GLOBAL_KEYS = new Set(['bazar-sahara-device-id','bazar-sahara-store-license','bazar-sahara-license-seen']);
 const LEGACY_KEYS = new Set(['bazar_employees','bazar_redemption_requests','loyalty_transactions','customer_loyalty','loyalty_tiers','gs1CompanyPrefix','suppliers','sales','products','orders','customers','returns','stock_adjustments','purchase_orders','expenses']);
-export function isStoreOwnedKey(key: string) { return (key.startsWith('bazar-sahara-') && !GLOBAL_KEYS.has(key)) || LEGACY_KEYS.has(key); }
+export function isStoreOwnedKey(key: string) { return (key.startsWith('bazar-sahara-') && ![...GLOBAL_KEYS].some(global => key === global || key.startsWith(global + ':'))) || LEGACY_KEYS.has(key); }
 export function getActiveStoreId() { return activeStore; }
 export function setActiveStoreId(id: string | null) { if(activeStore===id)return; activeStore=id; window.dispatchEvent(new Event(STORE_CONTEXT_EVENT)); }
 export function storeStoragePrefix(id: string) { return `${PREFIX}${encodeURIComponent(id)}:`; }
