@@ -38,3 +38,4 @@
 - Dashboard period filters use dashboardRevenue.ts and reuse ReportDates for explicit ranges; why: preset local-calendar boundaries and custom-report semantics stay testable without changing report revenue eligibility.
 
 - Supplier removal preserves ledger, purchase and expense history by requiring inactivity; history-free deletion unassigns products with rollback on failed writes, because removal must not erase debts or change inventory.
+- Store business storage uses storeDeviceStorage after StoreWorkspaceGate selects an authenticated store; realtime joins private pos-sync:<storeId> channels and rejects mismatched payloads, because switching stores must never reuse another store's records.

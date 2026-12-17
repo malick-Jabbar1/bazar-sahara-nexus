@@ -1,10 +1,5 @@
-/** App-shell caching is forbidden in previews. Only published, top-level production pages register. */
-export function isOfflineRegistrationAllowed(production:boolean,hostname:string,framed:boolean,search:string) {
- const host=hostname.toLowerCase();const first=host.split('.')[0];
- return production&&!framed&&!new URLSearchParams(search).has('sw')&&
- !((host.endsWith('.lovable.app')||host.endsWith('.gpt-eng.com')||host.endsWith('.gptengineer.run'))&&(/^(?:id-preview|preview)(?:-[a-z0-9]+)?--.+$/.test(first)||/^project--.+-dev$/.test(first)))&&
- !['lovableproject.com','lovableproject-dev.com','beta.lovable.dev'].some(d=>host===d||host.endsWith('.'+d));
-}
+import { isOfflineRegistrationAllowed } from './pwaPolicy';
+export { isOfflineRegistrationAllowed } from './pwaPolicy';
 export async function registerPublishedOfflineApp(){
  if(!('serviceWorker' in navigator))return;
  const allowed=isOfflineRegistrationAllowed(import.meta.env.PROD,window.location.hostname,window.self!==window.top,window.location.search);

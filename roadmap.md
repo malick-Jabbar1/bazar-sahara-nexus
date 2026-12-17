@@ -80,7 +80,7 @@
 
 ## Super Admin platform
 - [x] Client stores with allotted branding, colours, logo, terms and module switches
-- [x] Allotted usernames/passwords visible to Super Admin, password reset, extra staff logins
+- [x] Allotted usernames, private password resets and extra staff logins; readable issued passwords removed
 - [x] Monthly / Yearly / Forever plans, block/unblock, auto-lock after grace, offline and clock-rollback checks, lock screen
 - [x] Subscription payment ledger that extends renewal and unblocks; WhatsApp renewal reminders
 - [x] Device backup download / WhatsApp share / restore
@@ -146,11 +146,13 @@ Verification: 421 tests passed, including 50 new Urdu cases. Signed-in isolated 
 - [x] Verify removal, failure handling and desktop/phone actions
 
 ## PBE full platform staged delivery
-- [ ] Bright premium public homepage with genuine product preview and mobile navigation
-- [ ] Public PKR/USD plans and secure Super Admin pricing controls
-- [ ] Verified-account store onboarding and independently verified payment approval
-- [ ] Remove readable issued passwords without changing existing login passwords
-- [ ] Store-scoped device records and private authorized sync; owner assignment for legacy records
-- [ ] Genuine home-screen installation metadata and platform-specific instructions
-- [ ] Regression tests and desktop/phone verification
+- [x] Bright premium public homepage with labelled illustrative workflow and mobile navigation
+- [x] Public PKR/USD plans and secure Super Admin pricing controls; USD awaits owner-configured price or exchange rate
+- [x] Verified-account store onboarding and manual independently verified payment approval; tested with a temporary simulated payment, now removed
+- [x] Remove readable issued passwords without changing existing login passwords
+- [x] Store-scoped device records and private authorized sync; owner assignment for legacy records
+- [x] Genuine home-screen installation metadata and platform-specific instructions
+- [x] Regression tests and desktop/phone browser verification
+- [x] Two-browser private synchronization with valid customer records, rejected cross-store messages, unauthorized-channel refusal and scoped role visibility; temporary test store removed
 - [ ] Live payments and real phone offline/installation checks (requires published app and owner verification)
+- [ ] Confirm international prices/exchange rate, published legal terms and any subscription promotions with the owner before enabling them
