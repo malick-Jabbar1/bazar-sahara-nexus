@@ -50,6 +50,20 @@
       "when": 1797315954546,
       "tag": "0006_pbe_public_plans_and_verified_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797491021512,
+      "tag": "0007_scope_staff_role_access_to_stores",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797491038621,
+      "tag": "0008_allow_store_admin_staff_membership_reads",
+      "breakpoints": true
     }
   ]
 }

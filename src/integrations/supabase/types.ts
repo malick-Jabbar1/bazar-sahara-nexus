@@ -652,6 +652,7 @@ export type Database = {
         Returns: boolean
       }
       is_platform_admin: { Args: { _user_id: string }; Returns: boolean }
+      my_store_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       review_store_application: {
         Args: { _approve: boolean; _id: string; _note: string }
         Returns: string
