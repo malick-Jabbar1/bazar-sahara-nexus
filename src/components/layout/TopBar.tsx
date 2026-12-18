@@ -1,4 +1,4 @@
-import { Search, User, Wifi, WifiOff, RefreshCw, History, LogOut, Shield, Settings } from "lucide-react";
+import { Search, User, Wifi, WifiOff, RefreshCw, History, LogOut, Shield, Settings, Globe2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
@@ -22,7 +22,7 @@ import { NotificationBell } from "@/components/sync/NotificationBell";
 import { OfflineIndicator } from "@/components/sync/OfflineIndicator";
 import { ConflictIndicator } from "@/components/sync/ConflictIndicator";
 import { useAuth } from "@/hooks/useAuth";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 export function TopBar() {
   const [isOnline, setIsOnline] = useState(false);
@@ -66,7 +66,10 @@ export function TopBar() {
         </div>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <Button asChild variant="outline" className="pbe-website-link shrink-0 gap-2 px-3">
+          <Link to="/welcome" aria-label="View Public Website"><Globe2 className="h-5 w-5" /><span className="sm:hidden">Website</span><span className="hidden sm:inline">View Public Website</span></Link>
+        </Button>
         <div className="hidden sm:flex items-center gap-2">
           <OfflineIndicator />
           <ConflictIndicator />

@@ -156,3 +156,11 @@ Verification: 421 tests passed, including 50 new Urdu cases. Signed-in isolated 
 - [x] Two-browser private synchronization with valid customer records, rejected cross-store messages, unauthorized-channel refusal and scoped role visibility; temporary test store removed
 - [ ] Live payments and real phone offline/installation checks (requires published app and owner verification)
 - [ ] Confirm international prices/exchange rate, published legal terms and any subscription promotions with the owner before enabling them
+
+## App-wide mobile readability and gold fields
+- [x] Enlarge phone typography and touch controls throughout the app, including dialogs and reports
+- [x] Apply deep midnight navy fields with readable gold text and metallic accents, without changing printed documents
+- [x] Add visible public website shortcuts and improve landing-page text readability
+- [x] Verify mobile/desktop navigation, form styling and billing presentation
+
+Verification: 454 regression tests passed. Signed-in phone checks covered Sales, Products, Customers, Suppliers, Reports and Settings, mobile invoice quantity edits, and website/dashboard navigation; desktop appearance was checked. Real phone viewing remains an owner device check.

@@ -19,6 +19,7 @@ import {
   MapPin,
   Shield,
   Wallet,
+  Globe2,
   Barcode,
   ChevronLeft, ChevronRight,
 } from "lucide-react";
@@ -112,6 +113,14 @@ export function AppSidebar() {
 
           <SidebarGroupContent>
             <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="View Public Website">
+                  <NavLink to="/welcome" className="pbe-website-link" onClick={() => { if (isMobile) setOpenMobile(false); }}>
+                    <Globe2 className="h-5 w-5" />
+                    {!isCollapsed && <span>View Public Website</span>}
+                  </NavLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             {menuItems.map((item) => {
                 const isItemActive = isActive(item.url);
                 const Icon = iconMap[item.url] || LayoutDashboard;
