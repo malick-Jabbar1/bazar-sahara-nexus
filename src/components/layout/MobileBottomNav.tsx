@@ -20,6 +20,7 @@ const icons: Record<string, typeof LayoutDashboard> = {
   "/supplier-payable": Wallet,
   "/products": Package,
   "/generate-barcode": Barcode,
+  "/camera-pack-counter": Barcode,
   "/sales": ShoppingCart,
   "/customers": UserCircle,
   "/receivable-amount": Wallet,

@@ -4,16 +4,16 @@ import type { AppRole } from "@/hooks/useAuth";
 const ROLE_ROUTES: Record<AppRole, string[]> = {
   admin: ["*"],
   manager: [
-    "/", "/suppliers", "/products", "/generate-barcode", "/sales", "/customers", "/returns",
+    "/", "/suppliers", "/products", "/generate-barcode", "/camera-pack-counter", "/sales", "/customers", "/returns",
     "/stock-adjustments", "/purchase-orders", "/expenses", "/coupons",
     "/employees", "/inventory-alerts", "/loyalty", "/locations",
     "/reports", "/settings", "/profile", "/receivable-amount", "/supplier-payable", "/contact",
   ],
   cashier: [
-    "/", "/sales", "/customers", "/receivable-amount", "/returns", "/coupons", "/loyalty", "/profile", "/settings", "/contact",
+    "/", "/camera-pack-counter", "/sales", "/customers", "/receivable-amount", "/returns", "/coupons", "/loyalty", "/profile", "/settings", "/contact",
   ],
   stock_keeper: [
-    "/", "/products", "/generate-barcode", "/stock-adjustments", "/purchase-orders",
+    "/", "/products", "/generate-barcode", "/camera-pack-counter", "/stock-adjustments", "/purchase-orders",
     "/inventory-alerts", "/locations", "/profile", "/settings", "/contact",
   ],
 };
@@ -32,6 +32,7 @@ export function getMenuItems(role: AppRole | null) {
     { title: "Supplier Payable", url: "/supplier-payable" },
     { title: "Products", url: "/products" },
     { title: "Generate Barcode", url: "/generate-barcode" },
+    { title: "Camera Pack Counter", url: "/camera-pack-counter" },
     { title: "Sales", url: "/sales" },
     { title: "Customers", url: "/customers" },
     { title: "Receivable Amount", url: "/receivable-amount" },

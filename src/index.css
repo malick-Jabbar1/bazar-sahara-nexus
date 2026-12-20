@@ -439,14 +439,17 @@ All colors MUST be HSL.
   .app-main-content :is(h2,h3) { line-height: 1.35; }
   .pbe-invoice-table, .pbe-invoice-table tbody, .pbe-invoice-table tfoot { display: block; width: 100%; min-width: 0; }
   .pbe-invoice-table thead { display: none; }
-  .pbe-invoice-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; position: relative; margin-bottom: 14px; padding: 14px; border: 1px solid hsl(var(--gold) / .3); border-radius: 12px; background: var(--gradient-card); }
+  .pbe-invoice-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; position: relative; margin-bottom: 7px; padding: 8px; border: 1px solid hsl(var(--gold) / .3); border-radius: 12px; background: var(--gradient-card); }
   .pbe-invoice-row td { display: block; min-width: 0; padding: 0; }
   .pbe-invoice-row td::before { content: attr(data-label); display: block; color: hsl(var(--muted-foreground)); font-size: 15px; text-align: start; margin-bottom: 5px; }
   .pbe-invoice-row td:first-child { grid-column: 1 / -1; }
   .pbe-invoice-row td:first-child::before, .pbe-invoice-name::before, .pbe-invoice-action::before { display: none !important; }
   .pbe-invoice-row .pbe-invoice-name { grid-column: 1 / -1; padding-inline-end: 44px; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
-  .pbe-invoice-row td[data-label="Qty/Unit"] { grid-column: 1 / -1; }
-  .pbe-invoice-row .pbe-invoice-action { position: absolute; top: 12px; right: 10px; }
+  .pbe-invoice-row td[data-label="Qty/Unit"] { grid-column: 1; }
+  .pbe-invoice-row td[data-label^="Amount"] { grid-column: 1 / -1; }
+  .pbe-invoice-row td[data-label="Qty/Unit"] > div { flex-wrap: wrap; gap: 2px; }
+  .pbe-invoice-row td[data-label="Qty/Unit"] button { padding-inline: 4px; flex: 1 1 auto; }
+  .pbe-invoice-row .pbe-invoice-action { position: absolute; top: 5px; right: 4px; }
   .pbe-invoice-row input { min-width: 0; width: 100%; }
   .pbe-invoice-table tfoot tr { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; font-size: 18px; }
   .pbe-invoice-error, .pbe-invoice-error td { display: block; }

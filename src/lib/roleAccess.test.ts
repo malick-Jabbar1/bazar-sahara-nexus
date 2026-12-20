@@ -35,3 +35,11 @@ describe('Generate Barcode access', () => {
 describe('Supplier Payable access', () => {
   it('allows only administrators and managers', () => { expect(canAccessRoute('admin', '/supplier-payable')).toBe(true); expect(canAccessRoute('manager', '/supplier-payable')).toBe(true); for (const role of ['cashier', 'stock_keeper', null] as const) expect(canAccessRoute(role, '/supplier-payable')).toBe(false); });
 });
+
+describe('Camera Pack Counter access', () => {
+  it('allows existing store roles to count packs but does not grant stock keepers sales', () => {
+    for (const role of ['admin', 'manager', 'cashier', 'stock_keeper'] as const) expect(canAccessRoute(role, '/camera-pack-counter')).toBe(true);
+    expect(canAccessRoute('stock_keeper', '/sales')).toBe(false);
+    expect(canAccessRoute(null, '/camera-pack-counter')).toBe(false);
+  });
+});

@@ -50,6 +50,7 @@ const iconMap: Record<string, any> = {
   "/supplier-payable": Wallet,
   "/products": Package,
   "/generate-barcode": Barcode,
+  "/camera-pack-counter": Barcode,
   "/sales": ShoppingCart,
   "/customers": UserCircle,
   "/receivable-amount": Wallet,

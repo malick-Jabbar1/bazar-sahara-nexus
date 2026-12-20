@@ -13,6 +13,7 @@ import Suppliers from "./pages/Suppliers";
 import SupplierPayables from "./pages/SupplierPayables";
 import Products from "./pages/Products";
 import GenerateBarcode from "./pages/GenerateBarcode";
+import CameraPackCounter from "./pages/CameraPackCounter";
 import Sales from "./pages/Sales";
 import Customers from "./pages/Customers";
 import ReceivableAmount from "./pages/ReceivableAmount";
@@ -89,6 +90,7 @@ function AuthenticatedApp() {
         <Route path="/supplier-payable" element={<RoleGate path="/supplier-payable"><SupplierPayables /></RoleGate>} />
         <Route path="/suppliers" element={<RoleGate path="/suppliers"><Suppliers /></RoleGate>} />
         <Route path="/products" element={<RoleGate path="/products"><Products /></RoleGate>} />
+        <Route path="/camera-pack-counter" element={<RoleGate path="/camera-pack-counter"><CameraPackCounter /></RoleGate>} />
         <Route path="/generate-barcode" element={<RoleGate path="/generate-barcode"><GenerateBarcode /></RoleGate>} />
         <Route path="/sales" element={<RoleGate path="/sales"><Sales /></RoleGate>} />
         <Route path="/customers" element={<RoleGate path="/customers"><Customers /></RoleGate>} />

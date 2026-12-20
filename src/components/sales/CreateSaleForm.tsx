@@ -1,3 +1,4 @@
+import { packLine } from "@/lib/packCounter";
 import {
   Dialog,
   DialogContent,
@@ -43,9 +44,10 @@ interface CreateSaleFormProps {
   onOpenChange: (open: boolean) => void;
   onSaleCreated: () => void;
   startVoice?: boolean;
+  initialPack?: { productId: string; count: number; packQuantity: number; pricePerPack: number };
 }
 
-export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice = false }: CreateSaleFormProps) {
+export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice = false, initialPack }: CreateSaleFormProps) {
   const { toast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -110,6 +112,14 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
       setUseSplitPayment(false);
       setPaymentSplits([]);
       setPointsToRedeem(0);
+      if (initialPack) {
+        const p = productStorage.getById(initialPack.productId);
+        if (p?.isActive) {
+          const line = packLine({ ...initialPack, stock: p.stock, unit: p.unit });
+          if (line.ok) setSelectedProducts([{ productId: p.id, productName: p.name, nameTranslations: p.translations, unit: p.unit, quantity: line.quantity, price: line.unitPrice, total: line.amount, soldAs: `${initialPack.count} packs (${initialPack.packQuantity} ${p.unit} each)` }]);
+          else toast({ title: "Pack count not added", description: line.error, variant: "destructive" });
+        } else toast({ title: "Product no longer available", variant: "destructive" });
+      }
     }
   }, [open]);
 

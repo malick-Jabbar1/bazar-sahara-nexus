@@ -164,3 +164,9 @@ Verification: 421 tests passed, including 50 new Urdu cases. Signed-in isolated 
 - [x] Verify mobile/desktop navigation, form styling and billing presentation
 
 Verification: 454 regression tests passed. Signed-in phone checks covered Sales, Products, Customers, Suppliers, Reports and Settings, mobile invoice quantity edits, and website/dashboard navigation; desktop appearance was checked. Real phone viewing remains an owner device check.
+
+## Compact mobile sales and Camera Pack Counter
+- [ ] Compact selected-item rows and make Qty/Unit half-width on phones
+- [ ] Select and delete several catalog products with confirmation and honest failure reporting
+- [ ] Add Camera Pack Counter sidebar page: on-device photo suggestions, correction, pack price and confirmed bill transfer
+- [ ] Verify counting/calculation rules and phone workflows
