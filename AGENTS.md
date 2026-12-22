@@ -39,3 +39,4 @@
 
 - Supplier removal preserves ledger, purchase and expense history by requiring inactivity; history-free deletion unassigns products with rollback on failed writes, because removal must not erase debts or change inventory.
 - Store business storage uses storeDeviceStorage after StoreWorkspaceGate selects an authenticated store; realtime joins private pos-sync:<storeId> channels and rejects mismatched payloads, because switching stores must never reuse another store's records.
+- Camera Pack Counter uses local pixel analysis and pure packCounter calculations; the cashier must confirm suggestions and sales revalidates current stock and pack sizes, because a photo must never charge a customer automatically.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { Camera, ScanLine, ShieldCheck, ArrowRight, RotateCcw } from "lucide-react";
@@ -13,10 +13,13 @@ import { detectPacks, packLine, tapMark, type PackMark } from "@/lib/packCounter
 import { formatQuantity, roundMoney } from "@/lib/unitConversions";
 import { useAuth } from "@/hooks/useAuth";
 import { canAccessRoute } from "@/lib/roleAccess";
+import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
 export default function CameraPackCounter() {
   const [params, setParams] = useSearchParams();
-  const { data: products = [], isLoading, error } = useQuery({ queryKey: ["pack-counter-products"], queryFn: () => productStorage.getAll() });
+  const { data: products = [], isLoading, error, refetch } = useQuery({ queryKey: ["pack-counter-products"], queryFn: () => productStorage.getAll() });
+  const refreshProducts = useCallback(() => { void refetch(); }, [refetch]);
+  useRealtimeSync("products", refreshProducts);
   const [language] = useProductLanguage();
   const { role } = useAuth();
   const photoRef = useRef<HTMLCanvasElement>(null);
@@ -39,8 +42,11 @@ export default function CameraPackCounter() {
   useEffect(() => {
     setPack("1"); setPrice(product ? String(product.price) : ""); setConfirmed(false);
   }, [product?.id]);
+  const packDefinitions = JSON.stringify(knownPacks);
+  useEffect(() => { setConfirmed(false); }, [product?.stock, product?.unit, product?.isActive, packDefinitions]);
   const changePack = (value: string) => { setPack(value); setPrice(product ? String(roundMoney(Number(value) * product.price)) : ""); setConfirmed(false); };
-  const result = product ? packLine({ count: Number(count), pricePerPack: Number(price), packQuantity, stock: product.stock, unit: product.unit }) : undefined;
+  const validPack = packQuantity === 1 || knownPacks.some(p => p.quantity === packQuantity);
+  const result = product?.isActive && validPack ? packLine({ count: Number(count), pricePerPack: Number(price), packQuantity, stock: product.stock, unit: product.unit }) : undefined;
   const revise = (next: PackMark[]) => { setMarks(next); setCount(String(next.length)); setConfirmed(false); };
   const analyse = () => {
     const canvas = photoRef.current;
@@ -92,10 +98,10 @@ export default function CameraPackCounter() {
         <Button type="button" disabled={busy} className="w-full" onClick={() => fileRef.current?.click()}><Camera className="mr-2 h-5 w-5" />{busy ? "Reading photo…" : "Take or choose pack photo"}</Button>
         <canvas ref={photoRef} className="hidden" />
         {photo && <><div className="relative w-full overflow-hidden rounded-lg border border-primary/40" role="button" tabIndex={0} aria-label="Pack photo: tap packs to correct count" onClick={e => {const r = e.currentTarget.getBoundingClientRect(); revise(tapMark(marks, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height));}}><img src={photo} alt="Your pack photo with suggested count marks" className="w-full block" />{marks.map((m, i) => <span key={i} className={`pointer-events-none absolute grid h-8 w-8 place-items-center rounded-full border-2 font-bold text-white ${m.touching ? "border-yellow-300 bg-amber-700" : "border-white bg-emerald-700"}`} style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%`, transform: "translate(-50%, -50%)" }}>{i + 1}</span>)}</div><p>Tap an unmarked pack to add it. Tap a numbered mark to remove it. You can also type the real count below.</p><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={analyse}><ScanLine className="mr-2 h-4 w-4" />Count again</Button><Button variant="outline" onClick={() => revise([])}><RotateCcw className="mr-2 h-4 w-4" />Clear marks</Button></div></>}
-        {note && <p role="status" className="text-primary">{note}</p>}{photoError && <p role="alert" className="text-destructive">{photoError}</p>}
+        {note && <p role="status" className="text-gold">{note}</p>}{photoError && <p role="alert" className="text-destructive">{photoError}</p>}
         <Label htmlFor="counter-count">Actual number of packs</Label><Input id="counter-count" inputMode="numeric" value={count} onChange={e => { setCount(e.target.value); setConfirmed(false); }} />
       </CardContent></Card>
     </div>
-    <Card className="border-gold/40"><CardHeader><CardTitle>3. Confirm & add to bill</CardTitle></CardHeader><CardContent className="space-y-4"><p className="text-xl font-bold text-primary">{result?.ok ? `${count} packs × ${currency} ${Number(price).toFixed(2)} = ${currency} ${result.amount.toFixed(2)}` : "Choose a product and enter the pack count and price."}</p>{product && count && !result?.ok && <p role="alert" className="text-destructive">{result?.error}</p>}<label className="flex items-center gap-3 cursor-pointer"><Checkbox aria-label="I checked the pack count and price" checked={confirmed} onCheckedChange={v => setConfirmed(v === true)} disabled={!result?.ok} /><span>I checked the actual pack count, pack size and price.</span></label>{canAccessRoute(role, "/sales") ? <Button asChild={!!ready} disabled={!ready}>{ready ? <Link to={billUrl}>Add confirmed packs to bill <ArrowRight className="ml-2 h-4 w-4" /></Link> : <span>Add confirmed packs to bill</span>}</Button> : <p>Counting only: your role cannot open sales.</p>}<p className="text-muted-foreground">This opens a new sale for review. Nothing is charged or deducted from stock until checkout.</p></CardContent></Card>
+    <Card className="border-gold/40"><CardHeader><CardTitle>3. Confirm & add to bill</CardTitle></CardHeader><CardContent className="space-y-4"><p className="text-xl font-bold text-gold">{result?.ok ? `${count} packs × ${currency} ${Number(price).toFixed(2)} = ${currency} ${result.amount.toFixed(2)}` : "Choose a product and enter the pack count and price."}</p>{product && count && !result?.ok && <p role="alert" className="text-destructive">{result?.error}</p>}<label className="flex items-center gap-3 cursor-pointer"><Checkbox aria-label="I checked the pack count and price" checked={confirmed} onCheckedChange={v => setConfirmed(v === true)} disabled={!result?.ok} /><span>I checked the actual pack count, pack size and price.</span></label>{canAccessRoute(role, "/sales") ? <Button asChild={!!ready} disabled={!ready}>{ready ? <Link to={billUrl}>Add confirmed packs to bill <ArrowRight className="ml-2 h-4 w-4" /></Link> : <span>Add confirmed packs to bill</span>}</Button> : <p>Counting only: your role cannot open sales.</p>}<p className="text-muted-foreground">This opens a new sale for review. Nothing is charged or deducted from stock until checkout.</p></CardContent></Card>
   </div>;
 }

@@ -114,7 +114,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
       setPointsToRedeem(0);
       if (initialPack) {
         const p = productStorage.getById(initialPack.productId);
-        if (p?.isActive) {
+        if (p?.isActive && (initialPack.packQuantity === 1 || p.barcodePacks?.some(pack => pack.quantity === initialPack.packQuantity))) {
           const line = packLine({ ...initialPack, stock: p.stock, unit: p.unit });
           if (line.ok) setSelectedProducts([{ productId: p.id, productName: p.name, nameTranslations: p.translations, unit: p.unit, quantity: line.quantity, price: line.unitPrice, total: line.amount, soldAs: `${initialPack.count} packs (${initialPack.packQuantity} ${p.unit} each)` }]);
           else toast({ title: "Pack count not added", description: line.error, variant: "destructive" });
