@@ -1,3 +1,4 @@
+import { SaleShareActions } from "./SaleShareActions";
 import { Link } from "react-router-dom";
 import { customerKey, orderDue, orderPaid, paymentMethodLabel } from "@/lib/receivables";
 import { useState, useEffect } from "react";
@@ -392,6 +393,7 @@ export function SalesHistory() {
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex flex-wrap items-center justify-end gap-1">
+                            <SaleShareActions order={order} />
                             {orderDue(order) > 0 && <Button asChild size="sm" variant="outline"><Link to={`/receivable-amount?customer=${encodeURIComponent(customerKey(order) ?? '')}`}>Receive</Link></Button>}
                             <Button
                               variant="ghost"
@@ -475,6 +477,7 @@ export function SalesHistory() {
                       <div className="mb-2 text-sm">Paid: {formatCurrency(orderPaid(order))} · Receivable Amount: {formatCurrency(orderDue(order))} · {order.paymentStatus}</div>
                       {orderDue(order) > 0 && <Button asChild variant="outline" size="sm" className="mb-2"><Link to={`/receivable-amount?customer=${encodeURIComponent(customerKey(order) ?? '')}`}>Receive Payment</Link></Button>}
                       <div className="flex flex-wrap gap-2">
+                        <SaleShareActions order={order} />
                         <Button
                           variant="outline"
                           size="sm"

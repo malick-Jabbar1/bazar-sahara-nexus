@@ -64,6 +64,13 @@
       "when": 1797491038621,
       "tag": "0008_allow_store_admin_staff_membership_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798000622831,
+      "tag": "0009_paid_software_marketplace",
+      "breakpoints": true
     }
   ]
 }

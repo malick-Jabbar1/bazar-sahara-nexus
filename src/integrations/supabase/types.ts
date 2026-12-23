@@ -345,6 +345,160 @@ export type Database = {
         }
         Relationships: []
       }
+      software_products: {
+        Row: {
+          access_days: number | null
+          category: string
+          created_at: string
+          currency: string
+          delivery: string
+          description: string
+          id: string
+          name: string
+          price: number | null
+          published: boolean
+          terms: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_days?: number | null
+          category?: string
+          created_at?: string
+          currency?: string
+          delivery?: string
+          description?: string
+          id?: string
+          name: string
+          price?: number | null
+          published?: boolean
+          terms?: string
+        }
+        Update: {
+          access_days?: number | null
+          category?: string
+          created_at?: string
+          currency?: string
+          delivery?: string
+          description?: string
+          id?: string
+          name?: string
+          price?: number | null
+          published?: boolean
+          terms?: string
+        }
+        Relationships: []
+      }
+      software_purchases: {
+        Row: {
+          access_days: number | null
+          amount: number
+          created_at: string
+          currency: string
+          expires_at: string | null
+          id: string
+          license_key: string | null
+          payment_method: string
+          payment_reference: string
+          product_id: string
+          product_name: string
+          review_note: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          terms: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_days?: number | null
+          amount: number
+          created_at?: string
+          currency: string
+          expires_at?: string | null
+          id?: string
+          license_key?: string | null
+          payment_method: string
+          payment_reference: string
+          product_id: string
+          product_name: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          terms?: string
+          user_id: string
+        }
+        Update: {
+          access_days?: number | null
+          amount?: number
+          created_at?: string
+          currency?: string
+          expires_at?: string | null
+          id?: string
+          license_key?: string | null
+          payment_method?: string
+          payment_reference?: string
+          product_id?: string
+          product_name?: string
+          review_note?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          terms?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "software_purchases_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "software_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      software_releases: {
+        Row: {
+          file_name: string
+          file_path: string
+          file_size: number
+          platform: string
+          product_id: string
+          sha256: string
+          updated_at: string
+          version: string
+        }
+        ComputedFields: never
+        Insert: {
+          file_name: string
+          file_path: string
+          file_size: number
+          platform: string
+          product_id: string
+          sha256: string
+          updated_at?: string
+          version: string
+        }
+        Update: {
+          file_name?: string
+          file_path?: string
+          file_size?: number
+          platform?: string
+          product_id?: string
+          sha256?: string
+          updated_at?: string
+          version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "software_releases_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "software_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_applications: {
         Row: {
           country: string
