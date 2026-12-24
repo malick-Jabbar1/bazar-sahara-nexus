@@ -1,3 +1,4 @@
+import { SoftwareControls, SoftwarePaymentControls } from "@/components/platform/SoftwareControls";
 import { PricingControls, ApplicationControls } from "@/components/platform/PlatformControls";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -144,7 +145,7 @@ export default function SuperAdmin() {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setParam("tab", v === "stores" ? "" : v)}>
-        <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="stores">Stores</TabsTrigger><TabsTrigger value="logins">All logins</TabsTrigger><TabsTrigger value="payments">Revenue collection</TabsTrigger><TabsTrigger value="pricing">Public pricing</TabsTrigger><TabsTrigger value="applications">Store requests</TabsTrigger></TabsList>
+        <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="stores">Stores</TabsTrigger><TabsTrigger value="logins">All logins</TabsTrigger><TabsTrigger value="payments">Revenue collection</TabsTrigger><TabsTrigger value="pricing">Public pricing</TabsTrigger><TabsTrigger value="applications">Store requests</TabsTrigger><TabsTrigger value="software">Software catalog</TabsTrigger><TabsTrigger value="software-payments">Software payments</TabsTrigger></TabsList>
 
         <TabsContent value="stores" className="space-y-3">
           <div className="relative max-w-sm"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search stores" value={search} onChange={(e) => setParam("q", e.target.value)} /></div>
@@ -188,6 +189,8 @@ export default function SuperAdmin() {
           )}
         </TabsContent>
 
+        <TabsContent value="software"><SoftwareControls /></TabsContent>
+        <TabsContent value="software-payments"><SoftwarePaymentControls /></TabsContent>
         <TabsContent value="pricing"><PricingControls /></TabsContent>
         <TabsContent value="applications"><ApplicationControls /></TabsContent>
         <TabsContent value="logins"><CredentialsTable creds={data?.creds ?? []} stores={stores} onChanged={refresh} /></TabsContent>

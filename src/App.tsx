@@ -42,6 +42,9 @@ import ResetPassword from "./pages/ResetPassword";
 import NotFound from "./pages/NotFound";
 import Index from "./pages/Index";
 import RegisterStore from "./pages/RegisterStore";
+import SoftwareMarketplace from "./pages/SoftwareMarketplace";
+import SoftwarePurchases from "./pages/SoftwarePurchases";
+import { SoftwareLayout } from "./components/platform/SoftwareLayout";
 import { Loader2 } from "lucide-react";
 import { canAccessRoute } from "./lib/roleAccess";
 import { supabase } from "./integrations/supabase/client";
@@ -203,6 +206,7 @@ const App = () => (
             <Route path="/auth" element={<UnauthenticatedRoute />} />
             <Route path="/welcome" element={<Index />} />
             <Route path="/register" element={<RegisterStore />} />
+            <Route path="/software" element={<SoftwareLayout />}><Route index element={<SoftwareMarketplace />} /><Route path="purchases" element={<SoftwarePurchases />} /></Route>
             <Route path="/support" element={<Contact />} />
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/portal/:customerId" element={<CustomerPortal />} />
