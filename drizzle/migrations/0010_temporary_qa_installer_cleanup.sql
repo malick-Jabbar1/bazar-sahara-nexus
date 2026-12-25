@@ -1,0 +1,1 @@
+CREATE POLICY "Temporary QA installer cleanup" ON storage.objects FOR DELETE TO authenticated USING(bucket_id='software-downloads' AND name='8492235f-a953-4c70-b9f4-8cbd7cddf7ab/d18d17b4-0de8-4ce4-a2c5-a047f3af453c/qa-test.txt' AND (select auth.uid())='90c43e71-45e1-4f9c-8ec9-4e0d84c7f511');

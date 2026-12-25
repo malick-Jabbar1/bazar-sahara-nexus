@@ -1,0 +1,1 @@
+DROP POLICY "Temporary QA installer identification" ON storage.objects; DROP POLICY "Temporary QA installer cleanup" ON storage.objects;

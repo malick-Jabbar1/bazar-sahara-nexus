@@ -71,6 +71,27 @@
       "when": 1798000622831,
       "tag": "0009_paid_software_marketplace",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798194404923,
+      "tag": "0010_temporary_qa_installer_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798194439588,
+      "tag": "0011_temporary_qa_cleanup_read_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798194456274,
+      "tag": "0012_remove_temporary_qa_storage_permissions",
+      "breakpoints": true
     }
   ]
 }

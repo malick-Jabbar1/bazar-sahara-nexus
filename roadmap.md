@@ -174,9 +174,11 @@ Verification: 454 regression tests passed. Signed-in phone checks covered Sales,
 Verification: 465 tests passed. Temporary-store browser checks covered six separate photographed packs, manual correction, confirmation reset, confirmed bill transfer without checkout, half-width phone quantity, deletion cancellation and persistence, and the desktop sidebar. Temporary test store removed. Actual phone camera capture and difficult real packaging need owner device checks; suggestions never replace cashier confirmation.
 
 ## Sales sharing and owner-managed software marketplace
-- [ ] Add sale Actions sharing for WhatsApp, Telegram and Imo with preview/copy fallback
-- [ ] Public software marketplace linked from the homepage; owner adds required products and prices
-- [ ] Super Admin private installer uploads, manual wallet verification and revocation
-- [ ] Authenticated paid downloads with expiry and private buyer history
-- [ ] Verify access rules, sharing and desktop/phone workflows
+- [x] Add sale Actions sharing for WhatsApp, Telegram and Imo with preview/copy fallback
+- [x] Public software marketplace linked from the homepage; owner adds required products and prices
+- [x] Super Admin private installer uploads, manual wallet verification and revocation
+- [x] Authenticated paid downloads with expiry and private buyer history
+- [x] Verify access rules, sharing and desktop/phone workflows
 - [ ] Real installer files, software-specific licence enforcement and live payment/device checks (owner supplied)
+
+Verification: 471 regression tests passed. Public desktop/phone checks, sale sharing previews and encoded links, private test upload, pending/approved/revoked download flow, independent buyer privacy and ordinary-store-admin denials passed. Temporary software, file, store and permissions removed. Actual Imo share-menu availability, real payments and each supplied installer require owner/device checks.
