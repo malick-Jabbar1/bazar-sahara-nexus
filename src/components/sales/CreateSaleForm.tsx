@@ -1,4 +1,5 @@
 import { packLine } from "@/lib/packCounter";
+import { transferredStack } from "@/lib/stackCounter";
 import {
   Dialog,
   DialogContent,
@@ -44,7 +45,7 @@ interface CreateSaleFormProps {
   onOpenChange: (open: boolean) => void;
   onSaleCreated: () => void;
   startVoice?: boolean;
-  initialPack?: { productId: string; count: number; packQuantity: number; pricePerPack: number };
+  initialPack?: { productId: string; count: number; packQuantity: number; pricePerPack: number; stack?: string };
 }
 
 export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice = false, initialPack }: CreateSaleFormProps) {
@@ -115,8 +116,10 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
       if (initialPack) {
         const p = productStorage.getById(initialPack.productId);
         if (p?.isActive && (initialPack.packQuantity === 1 || p.barcodePacks?.some(pack => pack.quantity === initialPack.packQuantity))) {
+          const proof = transferredStack(initialPack.stack, initialPack.count);
+          if (proof && !proof.ok) { toast({ title: "Pack count not added", description: "error" in proof ? proof.error : "Recheck stack measurements.", variant: "destructive" }); return; }
           const line = packLine({ ...initialPack, stock: p.stock, unit: p.unit });
-          if (line.ok) setSelectedProducts([{ productId: p.id, productName: p.name, nameTranslations: p.translations, unit: p.unit, quantity: line.quantity, price: line.unitPrice, total: line.amount, soldAs: `${initialPack.count} packs (${initialPack.packQuantity} ${p.unit} each)` }]);
+          if (line.ok) setSelectedProducts([{ productId: p.id, productName: p.name, nameTranslations: p.translations, unit: p.unit, quantity: line.quantity, price: line.unitPrice, total: line.amount, soldAs: `${proof?.ok ? proof.breakdown : `${initialPack.count} packs`} (${initialPack.packQuantity} ${p.unit} each)` }]);
           else toast({ title: "Pack count not added", description: line.error, variant: "destructive" });
         } else toast({ title: "Product no longer available", variant: "destructive" });
       }

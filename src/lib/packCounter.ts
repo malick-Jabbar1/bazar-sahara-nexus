@@ -100,10 +100,12 @@ export interface PackLine { ok: boolean; error?: string; quantity: number; unitP
 export function packLine(input: { count: number; pricePerPack: number; packQuantity: number; stock: number; unit: string }): PackLine {
   const fail = (error: string): PackLine => ({ ok: false, error, quantity: 0, unitPrice: 0, amount: 0 });
   const { count, pricePerPack, packQuantity, stock, unit } = input;
-  if (!Number.isInteger(count) || count < 1) return fail("Enter a whole number of packs, at least 1.");
+  if (!Number.isSafeInteger(count) || count < 1 || count > 1_000_000) return fail("Enter a whole number of packs, from 1 to 1,000,000.");
   if (!Number.isFinite(pricePerPack) || pricePerPack <= 0) return fail("Enter a price per pack greater than zero.");
   if (!Number.isFinite(packQuantity) || packQuantity <= 0) return fail("Choose a valid pack size.");
+  if (!Number.isFinite(stock) || stock < 0) return fail("Stock is unavailable. Refresh the product before billing.");
   const quantity = Math.round(count * packQuantity * 1e6) / 1e6;
+  if (!Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(count * pricePerPack)) return fail("The pack quantity or amount is outside the supported range.");
   if (quantity > stock) return fail(`Only ${stock} ${unit} in stock.`);
   return { ok: true, quantity, unitPrice: pricePerPack / packQuantity, amount: roundMoney(count * pricePerPack) };
 }

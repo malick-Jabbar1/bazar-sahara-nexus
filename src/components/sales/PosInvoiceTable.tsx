@@ -14,13 +14,15 @@ function InvoiceRow({ item, product, index, settings, language, onChange, onRate
   onRemove: (id: string) => boolean;
   onValidity: (id: string, valid: boolean) => void;
 }) {
-  const [qty, setQty] = useState((item.soldAs && !/^Rs /i.test(item.soldAs) ? item.soldAs : undefined) ?? `${formatQuantity(item.quantity)} ${item.unit ?? "piece"}`);
+  const stackNote = /^(Front grid:|Truck block:|Layers:)/.test(item.soldAs ?? "");
+  const displayQuantity = () => (item.soldAs && !stackNote && !/^Rs /i.test(item.soldAs) ? item.soldAs : undefined) ?? `${formatQuantity(item.quantity)} ${item.unit ?? "piece"}`;
+  const [qty, setQty] = useState(displayQuantity);
   const [amount, setAmount] = useState(item.total.toFixed(2));
   const [error, setError] = useState("");
   const [rate, setRate] = useState(item.price.toFixed(2));
   useEffect(() => { setRate(item.price.toFixed(2)); }, [item.price]);
   // Voice edits also refresh the displayed values. User drafts are retained until valid.
-  useEffect(() => { setQty((item.soldAs && !/^Rs /i.test(item.soldAs) ? item.soldAs : undefined) ?? `${formatQuantity(item.quantity)} ${item.unit ?? "piece"}`); setAmount(item.total.toFixed(2)); setError(""); }, [item.quantity, item.total, item.soldAs]);
+  useEffect(() => { setQty(displayQuantity()); setAmount(item.total.toFixed(2)); setError(""); }, [item.quantity, item.total, item.soldAs]);
   useEffect(() => { onValidity(item.productId, !error); }, [error, item.productId]);
   const apply = (raw: string, isAmount: boolean) => {
     if (!product) { setError("This product is no longer available."); return; }
@@ -49,7 +51,7 @@ function InvoiceRow({ item, product, index, settings, language, onChange, onRate
   return <>
     <tr className="pbe-invoice-row border-b border-border">
       <td data-label="Item" className="p-2 text-muted-foreground">{index + 1}</td>
-      <td data-label="Product" className="pbe-invoice-name p-2 font-medium" dir={isRtl(language) ? "rtl" : undefined}>{localizedName(item, language)}</td>
+      <td data-label="Product" className="pbe-invoice-name p-2 font-medium" dir={isRtl(language) ? "rtl" : undefined}>{localizedName(item, language)}{stackNote && <p className="text-sm text-gold break-words mt-1" dir="ltr">{item.soldAs}</p>}</td>
       <td data-label="Qty/Unit" className="p-2"><Input aria-label={`Qty/Unit ${item.productName}`} value={qty} onChange={e => { setQty(e.target.value); apply(e.target.value, false); }} className="min-w-32" />
         <div className="flex gap-1 pt-1">{(isDivisibleUnit(item.unit ?? "piece") ? ["100 g", "1 pao", "1 kg"] : ["1", "3 pcs", "1 dozen"]).map(q => <Button key={q} type="button" size="sm" variant="ghost" className="h-11 px-3 text-sm md:h-6 md:px-1 md:text-[10px]" onClick={() => { setQty(q); apply(q, false); }}>{q}</Button>)}</div>
       </td>

@@ -31,7 +31,7 @@ export default function Sales() {
       const next = new URLSearchParams(searchParams);
       next.delete("new");
       next.delete("voice");
-      for (const key of ["packProduct", "packCount", "packQuantity", "packPrice"]) next.delete(key);
+      for (const key of ["packProduct", "packCount", "packQuantity", "packPrice", "packStack"]) next.delete(key);
       setSearchParams(next, { replace: true });
     }
   };
@@ -84,7 +84,7 @@ export default function Sales() {
         onOpenChange={handleSaleDialogChange}
         onSaleCreated={handleSaleCreated}
         startVoice={startVoice}
-        initialPack={searchParams.has("packProduct") ? { productId: searchParams.get("packProduct")!, count: Number(searchParams.get("packCount")), packQuantity: Number(searchParams.get("packQuantity")), pricePerPack: Number(searchParams.get("packPrice")) } : undefined}
+        initialPack={searchParams.has("packProduct") ? { productId: searchParams.get("packProduct")!, count: Number(searchParams.get("packCount")), packQuantity: Number(searchParams.get("packQuantity")), pricePerPack: Number(searchParams.get("packPrice")), stack: searchParams.get("packStack") ?? undefined } : undefined}
       />
       <ManualSaleForm open={isManualOpen} onOpenChange={setIsManualOpen} onSaleCreated={handleSaleCreated} />
     </div>
