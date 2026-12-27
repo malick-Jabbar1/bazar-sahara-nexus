@@ -184,6 +184,8 @@ Verification: 465 tests passed. Temporary-store browser checks covered six separ
 Verification: 471 regression tests passed. Public desktop/phone checks, sale sharing previews and encoded links, private test upload, pending/approved/revoked download flow, independent buyer privacy and ordinary-store-admin denials passed. Temporary software, file, store and permissions removed. Actual Imo share-menu availability, real payments and each supplied installer require owner/device checks.
 
 ## Verified stack and truck counting
-- [ ] Add grid, complete truck-block and irregular layer calculations with honest camera limits
-- [ ] Require fresh confirmation and revalidate stack breakdown at bill transfer
-- [ ] Test owner examples (24, 62 and 15), invalid inputs, stock limits and phone layout
+- [x] Add grid, complete truck-block and irregular layer calculations with honest camera limits
+- [x] Require fresh confirmation and revalidate stack breakdown at bill transfer
+- [x] Test owner examples (24, 62 and 15), invalid inputs, stock limits and phone layout
+
+Verification: 480 tests passed. Temporary-account phone/desktop checks verified all three totals, a reference truck photo without hidden-bag guesses, fresh confirmation after changes, invalid and over-stock counts, and transfer of 62 packs with recomputed breakdown and amount without posting a sale. Temporary store and roles removed. Photos are not saved as invoice evidence; real phone capture and actual warehouse measurements still require operator checks.
