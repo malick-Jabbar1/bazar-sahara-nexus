@@ -189,3 +189,10 @@ Verification: 471 regression tests passed. Public desktop/phone checks, sale sha
 - [x] Test owner examples (24, 62 and 15), invalid inputs, stock limits and phone layout
 
 Verification: 480 tests passed. Temporary-account phone/desktop checks verified all three totals, a reference truck photo without hidden-bag guesses, fresh confirmation after changes, invalid and over-stock counts, and transfer of 62 packs with recomputed breakdown and amount without posting a sale. Temporary store and roles removed. Photos are not saved as invoice evidence; real phone capture and actual warehouse measurements still require operator checks.
+
+## Sharing symbols, voice products and wholesale switch
+- [ ] Replace Sales sharing labels with accessible WhatsApp, Imo and Telegram symbols
+- [ ] Share supplier/customer balances, statements, payment vouchers, purchase orders and checkout receipts
+- [ ] Add reviewed English/Urdu voice product drafts without automatic saves
+- [ ] Add Retail / Wholesale quantity presets using existing unit calculations without automatic discounts
+- [ ] Verify arithmetic, drafts, sharing previews and desktop/phone workflows

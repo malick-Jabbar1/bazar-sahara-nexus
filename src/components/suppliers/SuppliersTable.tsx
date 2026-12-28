@@ -1,3 +1,6 @@
+import { ShareActions } from "@/components/sharing/ShareActions";
+import { supplierShareText } from "@/lib/documentSharing";
+import { getStoreBrand } from "@/lib/storeBrand";
 import { Link } from "react-router-dom";
 import { useSupplierLedger } from "@/hooks/useSupplierLedger";
 import { supplierAccount } from "@/lib/supplierPayables";
@@ -33,6 +36,7 @@ interface SuppliersTableProps {
 export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTableProps) {
   const ledger = useSupplierLedger();
   const balance = (id: string) => supplierAccount(ledger.data ?? [], id).balance;
+  const sharing = (s: Supplier) => <ShareActions title={`supplier ${s.name}`} text={supplierShareText(s, ledger.isLoading || ledger.error ? undefined : balance(s.id), getStoreBrand().name)} phone={s.phone} currency={s.currency} />;
   const payable = (s: Supplier) => <div className="space-y-1"><Badge variant={balance(s.id) > 0 ? "secondary" : "default"}>{s.currency} {balance(s.id).toFixed(2)} remaining</Badge><Link className="block text-primary underline text-sm" to={`/supplier-payable?supplier=${encodeURIComponent(s.id)}`}>Pay Supplier / Ledger</Link></div>;
   const [editingSupplier, setEditingSupplier] = useState<Supplier | undefined>();
   const [deletingSupplier, setDeletingSupplier] = useState<Supplier | undefined>();
@@ -74,7 +78,7 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
             <TableHead>Payment Method</TableHead>
             <TableHead>Payable Balance</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead className="w-[70px]">Actions</TableHead>
+            <TableHead className="min-w-[160px]">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -108,6 +112,7 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
                 </Badge>
               </TableCell>
               <TableCell>
+                {sharing(supplier)}
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="h-8 w-8 p-0" aria-label={`Actions for ${supplier.name}`}>
@@ -189,6 +194,7 @@ export function SuppliersTable({ suppliers, onSupplierUpdate }: SuppliersTablePr
             </div>
           </div>
           
+          <div className="mt-3">{sharing(supplier)}</div>
           <div className="mt-3">{ledger.error ? "Ledger unavailable" : payable(supplier)}</div>
           <div className="flex justify-between mt-3 pt-3 border-t text-sm">
             <span className="text-muted-foreground">Currency:</span>

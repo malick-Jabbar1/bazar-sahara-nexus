@@ -1,3 +1,4 @@
+import { SaleShareActions } from "./SaleShareActions";
 import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { useRef, useState } from "react";
 import { useProductLanguage } from "@/lib/productLanguage";
@@ -91,7 +92,8 @@ export function PrintReceipt({ open, onOpenChange, order }: PrintReceiptProps) {
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="flex-wrap gap-2">
+          <SaleShareActions order={order}/>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>

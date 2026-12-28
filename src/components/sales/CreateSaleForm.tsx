@@ -1,3 +1,6 @@
+import { Switch } from "@/components/ui/switch";
+import { defaultSaleQuantity, type SaleMode } from "@/lib/saleMode";
+import { getUnitConversions } from "@/lib/unitConversions";
 import { packLine } from "@/lib/packCounter";
 import { transferredStack } from "@/lib/stackCounter";
 import {
@@ -50,6 +53,7 @@ interface CreateSaleFormProps {
 
 export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice = false, initialPack }: CreateSaleFormProps) {
   const { toast } = useToast();
+  const [saleMode, setSaleMode] = useState<SaleMode>("retail");
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedProducts, setSelectedProductsState] = useState<OrderItem[]>([]);
@@ -97,7 +101,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
       setProducts(productStorage.getAll().filter(p => p.isActive));
       setCustomers(customerStorage.getAll());
       // Reset form
-      setSelectedProducts([]); setInvalidItems([]);
+      setSelectedProducts([]); setInvalidItems([]); setSaleMode(initialPack ? "wholesale" : "retail");
       setCustomerInfo({
         customerId: '',
         customerName: '',
@@ -160,7 +164,9 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
   };
 
   const addProduct = (product: Product) => {
-    addProductWithDetails(product, 1, product.price);
+    const parsed = defaultSaleQuantity(product, saleMode, getUnitConversions(settings));
+    if (!parsed.ok || !parsed.value) { toast({ title: "Quantity not added", description: parsed.error, variant: "destructive" }); return; }
+    addProductWithDetails(product, parsed.value.quantity, product.price, parsed.value.soldAs, parsed.value.total);
   };
 
   const updateQuantity = (productId: string, newQuantity: number): boolean => {
@@ -492,6 +498,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
           </DialogDescription>
         </DialogHeader>
 
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2"><div className="flex items-center gap-3"><span className={saleMode === "retail" ? "font-bold text-gold" : "text-muted-foreground"}>Retail</span><Switch aria-label="Wholesale mode" checked={saleMode === "wholesale"} onCheckedChange={v => setSaleMode(v ? "wholesale" : "retail")} /><span className={saleMode === "wholesale" ? "font-bold text-gold" : "text-muted-foreground"}>Wholesale</span></div><p className="text-sm text-muted-foreground">{saleMode === "wholesale" ? "New product additions use pack or bulk quantities. Check Qty/Unit before checkout." : "New product additions use one base unit."} Switching modes keeps existing bill quantities and rates. Rates are per base unit; no automatic discount.</p></div>
         <div className="grid grid-cols-1 gap-6">
           {/* Product Selection */}
           <div className="space-y-4">
@@ -702,7 +709,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
                     <p>No products selected</p>
                   </div>
                 ) : (
-                  <PosInvoiceTable items={selectedProducts} products={products} settings={settings} language={productLanguage}
+                  <PosInvoiceTable saleMode={saleMode} items={selectedProducts} products={products} settings={settings} language={productLanguage}
                     onValidity={(id, valid) => setInvalidItems(prev => valid ? prev.filter(x => x !== id) : prev.includes(id) ? prev : [...prev, id])}
                     onRateChange={updateLinePrice} onRemove={removeProduct} onChange={(id, changes) => {
                       const product = products.find(p => p.id === id);

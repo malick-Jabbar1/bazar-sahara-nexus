@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";  
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Plus, Search, Download, Upload, DatabaseBackup, ShoppingBasket } from "lucide-react";
+import { Plus, Search, Download, Upload, DatabaseBackup, ShoppingBasket, Mic } from "lucide-react";
 import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { ProductsTable } from "@/components/products/ProductsTable";
@@ -25,6 +25,7 @@ export default function Products() {
   const [products, setProducts] = useState<Product[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [startVoice, setStartVoice] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isUpdateOpen, setIsUpdateOpen] = useState(false);
@@ -185,7 +186,8 @@ export default function Products() {
             <ShoppingBasket className="h-4 w-4" />
             Add Urdu list (with prices)
           </Button>
-          <Button onClick={() => setIsFormOpen(true)} className="bg-gradient-primary hover:opacity-90 hover-scale shadow-info">
+          <Button variant="outline" className="gap-2" onClick={() => { setStartVoice(true); setIsFormOpen(true); }}><Mic className="h-4 w-4"/>Voice Add</Button>
+          <Button onClick={() => { setStartVoice(false); setIsFormOpen(true); }} className="bg-gradient-primary hover:opacity-90 hover-scale shadow-info">
             <Plus className="mr-2 h-4 w-4" />
             Add Product
           </Button>
@@ -226,6 +228,7 @@ export default function Products() {
       </Tabs>
 
       <AddProductForm
+        startVoice={startVoice}
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
         onProductSaved={loadData}

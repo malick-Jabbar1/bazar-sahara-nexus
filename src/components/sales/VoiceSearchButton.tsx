@@ -9,7 +9,7 @@ interface Rec { continuous: boolean; interimResults: boolean; lang: string; star
 type W = Window & { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec };
 
 /** Mic button that turns speech into text; interim text streams through onInterim, final phrases through onFinal. */
-export function VoiceSearchButton({ lang, onInterim, onFinal, onError }: { lang: string; onInterim: (t: string) => void; onFinal: (t: string) => void; onError: (m: string) => void }) {
+export function VoiceSearchButton({ lang, onInterim, onFinal, onError, label }: { label?: string; lang: string; onInterim: (t: string) => void; onFinal: (t: string) => void; onError: (m: string) => void }) {
   const [listening, setListening] = useState(false);
   const ref = useRef<Rec | null>(null);
   useEffect(() => () => ref.current?.stop(), []);
@@ -32,7 +32,7 @@ export function VoiceSearchButton({ lang, onInterim, onFinal, onError }: { lang:
   };
   return (
     <Button type="button" size="icon" variant={listening ? 'destructive' : 'secondary'} onClick={toggle}
-      aria-label={listening ? 'Stop voice search' : 'Voice search'} aria-pressed={listening} className={cn('shrink-0', listening && 'animate-pulse')}>
+      aria-label={listening ? (label ? `Stop ${label}` : 'Stop voice search') : (label ?? 'Voice search')} aria-pressed={listening} className={cn('shrink-0', listening && 'animate-pulse')}>
       {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
     </Button>
   );

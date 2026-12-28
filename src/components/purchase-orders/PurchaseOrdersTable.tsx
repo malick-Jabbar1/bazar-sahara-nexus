@@ -1,3 +1,6 @@
+import { ShareActions } from "@/components/sharing/ShareActions";
+import { purchaseShareText } from "@/lib/documentSharing";
+import { getStoreBrand } from "@/lib/storeBrand";
 import { Link } from "react-router-dom";
 import { receivePurchase } from "@/lib/purchaseReceipt";
 import { useSupplierLedger } from "@/hooks/useSupplierLedger";
@@ -13,7 +16,7 @@ import { Search, Eye, CheckCircle, Truck, Printer } from "lucide-react";
 import { PrintPurchaseOrderButton } from "@/components/print/PrintPurchaseOrder";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card } from "@/components/ui/card";
-import { purchaseOrderStorage, productStorage } from "@/lib/storage";
+import { purchaseOrderStorage, productStorage, supplierStorage, settingsStorage } from "@/lib/storage";
 import { syncManager } from "@/lib/syncManager";
 import { useToast } from "@/hooks/use-toast";
 
@@ -155,6 +158,7 @@ export const PurchaseOrdersTable = ({ purchaseOrders, onPurchaseOrderUpdated }: 
                       {new Date(po.createdAt).toLocaleDateString()}
                     </TableCell>
                     <TableCell className="text-right">
+                      <ShareActions title={`purchase ${po.poNumber}`} text={purchaseShareText(po, getStoreBrand().name, supplierStorage.getAll().find(s => s.id === po.supplierId)?.currency ?? settingsStorage.get().currency, productStorage.getAll())} phone={supplierStorage.getAll().find(s => s.id === po.supplierId)?.phone} currency={supplierStorage.getAll().find(s => s.id === po.supplierId)?.currency ?? settingsStorage.get().currency}/>
                       <Button
                         variant="ghost"
                         size="sm"

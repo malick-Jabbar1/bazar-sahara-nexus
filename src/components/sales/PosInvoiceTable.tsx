@@ -1,3 +1,4 @@
+import { saleQuantityPresets, type SaleMode } from "@/lib/saleMode";
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { AppSettings, OrderItem, Product } from "@/types";
@@ -7,8 +8,8 @@ import { localizedName, isRtl, type ProductLanguage } from "@/lib/productLanguag
 import { parseManualQuantity } from "@/lib/manualQuantityParser";
 import { formatQuantity, getUnitConversions, isDivisibleUnit } from "@/lib/unitConversions";
 
-function InvoiceRow({ item, product, index, settings, language, onChange, onRateChange, onRemove, onValidity }: {
-  item: OrderItem; product?: Product; index: number; settings: AppSettings; language: ProductLanguage;
+function InvoiceRow({ item, product, saleMode = "retail", index, settings, language, onChange, onRateChange, onRemove, onValidity }: {
+  item: OrderItem; product?: Product; saleMode?: SaleMode; index: number; settings: AppSettings; language: ProductLanguage;
   onChange: (id: string, changes: Pick<OrderItem, "quantity" | "total" | "soldAs">) => boolean;
   onRateChange: (id: string, price: number) => boolean;
   onRemove: (id: string) => boolean;
@@ -53,7 +54,7 @@ function InvoiceRow({ item, product, index, settings, language, onChange, onRate
       <td data-label="Item" className="p-2 text-muted-foreground">{index + 1}</td>
       <td data-label="Product" className="pbe-invoice-name p-2 font-medium" dir={isRtl(language) ? "rtl" : undefined}>{localizedName(item, language)}{stackNote && <p className="text-sm text-gold break-words mt-1" dir="ltr">{item.soldAs}</p>}</td>
       <td data-label="Qty/Unit" className="p-2"><Input aria-label={`Qty/Unit ${item.productName}`} value={qty} onChange={e => { setQty(e.target.value); apply(e.target.value, false); }} className="min-w-32" />
-        <div className="flex gap-1 pt-1">{(isDivisibleUnit(item.unit ?? "piece") ? ["100 g", "1 pao", "1 kg"] : ["1", "3 pcs", "1 dozen"]).map(q => <Button key={q} type="button" size="sm" variant="ghost" className="h-11 px-3 text-sm md:h-6 md:px-1 md:text-[10px]" onClick={() => { setQty(q); apply(q, false); }}>{q}</Button>)}</div>
+        <div className="flex gap-1 pt-1">{saleQuantityPresets(product ?? { unit: item.unit ?? "piece" }, saleMode).map(q => <Button key={q} type="button" size="sm" variant="ghost" className="h-11 px-3 text-sm md:h-6 md:px-1 md:text-[10px]" onClick={() => { setQty(q); apply(q, false); }}>{q}</Button>)}</div>
       </td>
       <td data-label={`Rate (${settings.currency})`} className="p-2 text-right tabular-nums"><Input aria-label={`Rate ${item.productName}`} inputMode="decimal" value={rate} onChange={e => {
         setRate(e.target.value);
@@ -70,7 +71,7 @@ function InvoiceRow({ item, product, index, settings, language, onChange, onRate
 }
 
 export function PosInvoiceTable(props: {
-  items: OrderItem[]; products: Product[]; settings: AppSettings; language: ProductLanguage;
+  saleMode?: SaleMode; items: OrderItem[]; products: Product[]; settings: AppSettings; language: ProductLanguage;
   onChange: (id: string, changes: Pick<OrderItem, "quantity" | "total" | "soldAs">) => boolean;
   onRateChange: (id: string, price: number) => boolean;
   onRemove: (id: string) => boolean;

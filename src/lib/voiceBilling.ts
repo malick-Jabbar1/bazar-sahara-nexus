@@ -95,6 +95,9 @@ function canonicalize(input: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/** Reuse Urdu/English number normalization for reviewed product-field drafts. */
+export function normalizeVoiceNumbers(input: string): string { return canonicalize(input); }
+
 function levenshtein(left: string, right: string): number {
   const row = Array.from({ length: right.length + 1 }, (_value, index) => index);
   for (let i = 1; i <= left.length; i++) {

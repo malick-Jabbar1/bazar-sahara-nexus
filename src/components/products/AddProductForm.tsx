@@ -1,3 +1,4 @@
+import { VoiceProductPanel } from "./VoiceProductPanel";
 import {
   Dialog,
   DialogContent,
@@ -55,6 +56,7 @@ interface AddProductFormProps {
   onOpenChange: (open: boolean) => void;
   product?: Product;
   onProductSaved: () => void;
+  startVoice?: boolean;
 }
 
 const KARYANA_UNITS: Array<{ value: Product["unit"]; label: string }> = [
@@ -88,8 +90,10 @@ const LEGACY_UNIT_LABELS: Record<Product["unit"], string> = {
   service: 'Service',
 };
 
-export function AddProductForm({ open, onOpenChange, product, onProductSaved }: AddProductFormProps) {
+export function AddProductForm({ open, onOpenChange, product, onProductSaved, startVoice = false }: AddProductFormProps) {
   const { toast } = useToast();
+  const [voiceOpen, setVoiceOpen] = useState(startVoice);
+  useEffect(() => { if (open) setVoiceOpen(startVoice); }, [open, startVoice]);
   const [pageLanguage] = useProductLanguage();
   const [nameLanguage, setNameLanguage] = useState<string>(pageLanguage);
   const [extraNames, setExtraNames] = useState<Record<string, string>>({});
@@ -267,6 +271,13 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved }: 
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          <Button type="button" variant="outline" onClick={() => setVoiceOpen(v => !v)}>{voiceOpen ? "Hide voice entry" : "Add by voice"}</Button>
+          {voiceOpen && <VoiceProductPanel categories={categoryOptions} onApply={draft => {
+            for (const [key, value] of Object.entries(draft)) setValue(key as keyof ProductFormData, value as never, { shouldDirty: true, shouldValidate: true });
+            if (draft.nameUr && !draft.name) setValue('name', draft.nameUr, { shouldDirty: true });
+            toast({ title: "Voice draft applied", description: "Review all fields before saving. No product has been saved yet." });
+          }}/>}
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2 space-y-2">
               <Label htmlFor="edit-name-language">Edit name in</Label>
