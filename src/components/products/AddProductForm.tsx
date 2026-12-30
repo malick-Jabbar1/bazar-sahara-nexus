@@ -1,3 +1,4 @@
+import { voiceProductPatch } from "@/lib/voiceProductDraft";
 import { VoiceProductPanel } from "./VoiceProductPanel";
 import {
   Dialog,
@@ -16,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { X, Camera } from "lucide-react";
 import { useForm, Controller } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
+import { productFormResolver } from "@/lib/productFormResolver";
 import { z } from "zod";
 import { useEffect, useState } from "react";
 import { Product, Supplier } from "@/types";
@@ -110,7 +111,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved, st
   const [newTag, setNewTag] = useState('');
 
   const { control, handleSubmit, reset, setValue, watch, formState: { errors, isSubmitting } } = useForm<ProductFormData>({
-    resolver: zodResolver(productSchema),
+    resolver: productFormResolver(productSchema),
     defaultValues: {
       name: '',
       description: '',
@@ -273,8 +274,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved, st
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <Button type="button" variant="outline" onClick={() => setVoiceOpen(v => !v)}>{voiceOpen ? "Hide voice entry" : "Add by voice"}</Button>
           {voiceOpen && <VoiceProductPanel categories={categoryOptions} onApply={draft => {
-            for (const [key, value] of Object.entries(draft)) setValue(key as keyof ProductFormData, value as never, { shouldDirty: true, shouldValidate: true });
-            if (draft.nameUr && !draft.name) setValue('name', draft.nameUr, { shouldDirty: true });
+            for (const [key, value] of Object.entries(voiceProductPatch(draft, watch('name')))) setValue(key as keyof ProductFormData, value as never, { shouldDirty: true, shouldValidate: true });
             toast({ title: "Voice draft applied", description: "Review all fields before saving. No product has been saved yet." });
           }}/>}
 

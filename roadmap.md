@@ -191,8 +191,10 @@ Verification: 471 regression tests passed. Public desktop/phone checks, sale sha
 Verification: 480 tests passed. Temporary-account phone/desktop checks verified all three totals, a reference truck photo without hidden-bag guesses, fresh confirmation after changes, invalid and over-stock counts, and transfer of 62 packs with recomputed breakdown and amount without posting a sale. Temporary store and roles removed. Photos are not saved as invoice evidence; real phone capture and actual warehouse measurements still require operator checks.
 
 ## Sharing symbols, voice products and wholesale switch
-- [ ] Replace Sales sharing labels with accessible WhatsApp, Imo and Telegram symbols
-- [ ] Share supplier/customer balances, statements, payment vouchers, purchase orders and checkout receipts
-- [ ] Add reviewed English/Urdu voice product drafts without automatic saves
-- [ ] Add Retail / Wholesale quantity presets using existing unit calculations without automatic discounts
-- [ ] Verify arithmetic, drafts, sharing previews and desktop/phone workflows
+- [x] Replace Sales sharing labels with accessible WhatsApp, Imo and Telegram symbols
+- [x] Share supplier/customer balances, statements, payment vouchers, purchase orders and checkout receipts
+- [x] Add reviewed English/Urdu voice product drafts without automatic saves
+- [x] Add Retail / Wholesale quantity presets using existing unit calculations without automatic discounts
+- [x] Verify arithmetic, drafts, sharing previews and desktop/phone workflows
+
+Verification: 503 tests passed; build OK. Temporary-store desktop/phone checks covered all three platform previews in Sales, Suppliers, Supplier Payables, Receivable Amount, collections, purchase orders, customer reports and receipts; explicit voice saves, missing-category validation, simulated Urdu speech, translation preservation, reload persistence, wholesale pack totals, unchanged lines on mode switch and over-stock rejection passed. Physical microphone transcription and actual WhatsApp/Imo/Telegram delivery require phone testing; no wholesale discount or separate wholesale price was assumed.

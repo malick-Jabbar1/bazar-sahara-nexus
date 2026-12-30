@@ -56,3 +56,7 @@ export function parseVoiceProductDraft(text: string, categories: string[]): { dr
   if (Object.keys(draft).length === 0) warnings.push('No usable fields found. Edit the transcript or fill the form manually.');
   return { draft, warnings };
 }
+/** A translation-only draft must not replace an existing primary name. */
+export function voiceProductPatch(draft: VoiceProductDraft, primaryName: string): VoiceProductDraft {
+  return draft.nameUr && !draft.name && !primaryName.trim() ? { ...draft, name: draft.nameUr } : { ...draft };
+}
