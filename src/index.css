@@ -432,7 +432,7 @@ All colors MUST be HSL.
   body { font-size: 16px; line-height: 1.55; }
   :is(.text-sm,.text-xs,[class~="text-[9px]"],[class~="text-[10px]"],[class~="text-[11px]"],[class~="text-[12px]"],[class~="text-[13px]"],[class~="text-[14px]"]):not(:where(.receipt-print,.receipt-print *, .premium-invoice,.premium-invoice *, .payment-voucher,.payment-voucher *)) { font-size: 15px; line-height: 1.5; }
   :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select,[role="combobox"]) { font-size: 16px; min-height: 44px; }
-  :is(button,[role="button"],[role="tab"],[data-sidebar="menu-button"]):not(:where(.receipt-print *, .premium-invoice *, .payment-voucher *)) { min-height: 44px; }
+  :is(button:not([role="checkbox"]):not([role="switch"]):not([role="radio"]),[role="button"],[role="tab"],[data-sidebar="menu-button"]):not(:where(.receipt-print *, .premium-invoice *, .payment-voucher *)) { min-height: 44px; }
   :is([role="option"],[role="menuitem"]) { font-size: 16px; min-height: 44px; }
   h1 { overflow-wrap: anywhere; }
   .app-main-content h1 { font-size: 26px; line-height: 1.25; }

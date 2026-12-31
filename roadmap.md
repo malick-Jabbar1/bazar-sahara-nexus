@@ -198,3 +198,9 @@ Verification: 480 tests passed. Temporary-account phone/desktop checks verified 
 - [x] Verify arithmetic, drafts, sharing previews and desktop/phone workflows
 
 Verification: 503 tests passed; build OK. Temporary-store desktop/phone checks covered all three platform previews in Sales, Suppliers, Supplier Payables, Receivable Amount, collections, purchase orders, customer reports and receipts; explicit voice saves, missing-category validation, simulated Urdu speech, translation preservation, reload persistence, wholesale pack totals, unchanged lines on mode switch and over-stock rejection passed. Physical microphone transcription and actual WhatsApp/Imo/Telegram delivery require phone testing; no wholesale discount or separate wholesale price was assumed.
+
+## Multi-select supplier removal
+- [x] Select several or all listed suppliers and delete them after a confirmation that lists what goes and what stays
+- [x] Keep suppliers with bills, payments, purchases or expenses; unassign products without changing stock or prices
+
+Verification: supplier removal tests passed; signed-in desktop/phone check with live sync disconnected removed 2 of 3 test suppliers, kept the billed one and its bill, and survived reload. No supplier records are built into the app; listed suppliers exist only on the owner's devices.
