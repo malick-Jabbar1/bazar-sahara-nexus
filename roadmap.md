@@ -204,3 +204,8 @@ Verification: 503 tests passed; build OK. Temporary-store desktop/phone checks c
 - [x] Keep suppliers with bills, payments, purchases or expenses; unassign products without changing stock or prices
 
 Verification: supplier removal tests passed; signed-in desktop/phone check with live sync disconnected removed 2 of 3 test suppliers, kept the billed one and its bill, and survived reload. No supplier records are built into the app; listed suppliers exist only on the owner's devices.
+
+## Landing skyline and integrated brand title
+- [ ] Make illuminated buildings clearer and remove the separate upper-text panel
+- [ ] Add prominent glossy neon-gradient Pioneer Business Empire above the existing tagline
+- [ ] Verify light/dark desktop and phone appearance
