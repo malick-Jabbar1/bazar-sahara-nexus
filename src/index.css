@@ -491,3 +491,36 @@ All colors MUST be HSL.
     .pbe-public[data-public-theme] .pbe-globe-badge { right:50%; transform:translateX(50%); bottom:22px; width:max-content; max-width:calc(100% - 36px); }
   }
 }
+
+@layer components {
+  .pbe-public[data-public-theme] { position:relative; isolation:isolate; }
+  .pbe-city-backdrop { position:fixed; inset:0; z-index:-1; pointer-events:none; background:hsl(var(--background)); }
+  .pbe-city-backdrop>img { width:100%; height:100%; object-fit:cover; object-position:center bottom; opacity:.32; }
+  .pbe-public[data-public-theme="dark"] .pbe-city-backdrop>img { opacity:.72; }
+  .pbe-city-backdrop::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,hsl(var(--background)/.2),hsl(var(--background)/.1) 65%,hsl(var(--background)/.35)); }
+  .pbe-city-lights { position:absolute; inset:0; background:radial-gradient(ellipse at 73% 66%,hsl(var(--gold)/.23),transparent 38%),radial-gradient(ellipse at 16% 72%,hsl(var(--pbe-blue)/.22),transparent 35%); animation:pbe-city-shimmer 7s ease-in-out infinite alternate; }
+  .pbe-public[data-public-theme] .pbe-hero { background:transparent; }
+  .pbe-public[data-public-theme] :is(.pbe-solution,.pbe-pricing,.pbe-footer,.pbe-capability-strip) { background:hsl(var(--card)/.8); backdrop-filter:blur(8px); }
+  .pbe-public[data-public-theme] :is(.pbe-section-heading,.pbe-about,.pbe-tech>div:first-child,.pbe-two-col>div:first-child) { background:hsl(var(--background)/.85); border-radius:18px; padding:24px; }
+  .pbe-public[data-public-theme] .pbe-hero-content { background:linear-gradient(90deg,hsl(var(--background)/.94),hsl(var(--background)/.83) 57%,transparent 67%); border-radius:24px; }
+  .pbe-earth-scene { position:relative; padding:28px 12px; }
+  .pbe-earth-scene .pbe-globe-frame { border:0; box-shadow:0 0 45px hsl(var(--pbe-blue)/.3); background:transparent; }
+  .pbe-earth-scene .pbe-earth-rotation { width:120%; height:120%; max-width:none; margin:-10%; object-fit:cover; object-position:center; border-radius:50%; animation:pbe-earth-turn 90s linear infinite; }
+  .pbe-country-labels { position:absolute; inset:0; pointer-events:none; }
+  .pbe-country-labels span { position:absolute; font-size:12px; font-weight:700; line-height:1.4; padding:6px 10px; border-radius:20px; border:1px solid hsl(var(--gold)/.7); background:hsl(var(--card)/.96); color:hsl(var(--foreground)); box-shadow:0 4px 18px hsl(var(--midnight)/.18); white-space:nowrap; }
+  .pbe-country-labels span:nth-child(1) { top:2%; left:6%; }
+  .pbe-country-labels span:nth-child(2) { top:15%; right:0; }
+  .pbe-country-labels span:nth-child(3) { top:40%; right:-3%; }
+  .pbe-country-labels span:nth-child(4) { top:57%; left:-2%; }
+  .pbe-country-labels span:nth-child(5) { bottom:20%; right:0; }
+  .pbe-country-labels span:nth-child(6) { bottom:1%; left:12%; }
+  @keyframes pbe-earth-turn { to { transform:rotate(360deg); } }
+  @keyframes pbe-city-shimmer { to { opacity:.45; } }
+  @media(max-width:767px) {
+    .pbe-public[data-public-theme] .pbe-hero-content { background:hsl(var(--background)/.88); padding:30px 18px; margin-top:18px; }
+    .pbe-market-globe { width:min(88%,360px); }
+    .pbe-country-labels span { font-size:11px; padding:5px 8px; }
+    .pbe-public[data-public-theme] :is(.pbe-section-heading,.pbe-about,.pbe-tech>div:first-child,.pbe-two-col>div:first-child) { padding:18px; }
+  }
+  @media(prefers-reduced-motion:reduce) { .pbe-earth-rotation,.pbe-city-lights { animation:none!important; } }
+}
