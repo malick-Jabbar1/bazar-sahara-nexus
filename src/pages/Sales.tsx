@@ -5,7 +5,8 @@ import { ManualSaleForm } from "@/components/sales/ManualSaleForm";
 import { SalesHistory } from "@/components/sales/SalesHistory";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ShoppingCart, Plus, FilePenLine } from "lucide-react";
+import { ShoppingCart, Plus, FilePenLine, PauseCircle } from "lucide-react";
+import { heldBillStorage } from "@/lib/heldBills";
 
 export default function Sales() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -13,6 +14,8 @@ export default function Sales() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
+  // Re-read whenever the sale window opens or closes, since bills are held and resumed inside it.
+  const heldCount = (() => { void isDialogOpen; try { return heldBillStorage.getAll().length; } catch { return 0; } })();
   const startVoice = searchParams.get("voice") === "1";
 
   useEffect(() => {
@@ -51,6 +54,9 @@ export default function Sales() {
           <Button variant="outline" onClick={() => setIsManualOpen(true)} className="gap-2">
             <FilePenLine className="h-4 w-4" />Manual Sale
           </Button>
+          {heldCount > 0 && <Button variant="outline" onClick={() => setIsDialogOpen(true)} className="gap-2 border-primary/50 text-gold">
+            <PauseCircle className="h-4 w-4" />Held Bills ({heldCount})
+          </Button>}
           <Button onClick={() => setIsDialogOpen(true)} className="gap-2 bg-gradient-success shadow-success">
             <Plus className="h-4 w-4" />New Sale
           </Button>

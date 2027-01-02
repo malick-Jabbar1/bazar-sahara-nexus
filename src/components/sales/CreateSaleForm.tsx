@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Plus, Minus, X, ShoppingCart, User, Printer, CreditCard, ScanLine } from "lucide-react";
+import { Plus, Minus, X, ShoppingCart, User, Printer, CreditCard, ScanLine, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { Product, Order, OrderItem, Customer, PaymentSplit } from "@/types";
 import { productStorage, orderStorage, customerStorage, settingsStorage } from "@/lib/storage";
@@ -43,6 +43,8 @@ import { resolveBarcode } from "@/lib/barcodeLabels";
 import { PosInvoiceTable } from "./PosInvoiceTable";
 import { PaymentMethodSelect } from "./PaymentMethodSelect";
 import { broadMethod, settlePayment } from "@/lib/receivables";
+import { buildHeldBill, heldBillStorage, resumeHeldBill, type HeldBill } from "@/lib/heldBills";
+import { useAuth } from "@/hooks/useAuth";
 
 interface CreateSaleFormProps {
   open: boolean;
@@ -91,6 +93,11 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
   const [useSplitPayment, setUseSplitPayment] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
   const [pointsToRedeem, setPointsToRedeem] = useState(0);
+  const { displayName, user } = useAuth();
+  const [heldBills, setHeldBills] = useState<HeldBill[]>([]);
+  const [holdLabel, setHoldLabel] = useState("");
+  const [discardId, setDiscardId] = useState<string | null>(null);
+  const loadHeldBills = () => { try { setHeldBills(heldBillStorage.getAll()); } catch (e) { setHeldBills([]); toast({ title: "Held bills", description: e instanceof Error ? e.message : "Could not read held bills.", variant: "destructive" }); } };
   
   const settings = settingsStorage.get();
   const taxRate = settings.taxRate / 100;
@@ -119,6 +126,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
       setUseSplitPayment(false);
       setPaymentSplits([]);
       setPointsToRedeem(0);
+      setHoldLabel(""); setDiscardId(null); loadHeldBills();
       if (initialPack) {
         const p = productStorage.getById(initialPack.productId);
         if (p?.isActive && (initialPack.packQuantity === 1 || p.barcodePacks?.some(pack => pack.quantity === initialPack.packQuantity))) {
@@ -330,6 +338,42 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
     return accepted;
   };
 
+  const holdBill = () => {
+    if (invalidItems.length) { toast({ title: "Check items", description: "Correct the quantity or amount highlighted in the invoice.", variant: "destructive" }); return; }
+    try {
+      const bill = buildHeldBill({ label: holdLabel, items: selectedProducts, customer: customerInfo, saleMode, discount: appliedCoupon ? 0 : discount, notes, heldBy: displayName || user?.email || undefined }, crypto.randomUUID(), new Date().toISOString());
+      heldBillStorage.add(bill);
+      setSelectedProducts([]); setInvalidItems([]);
+      setCustomerInfo({ customerId: '', customerName: '', customerEmail: '', customerPhone: '' });
+      setDiscount(0); setCouponCode(''); setAppliedCoupon(null); setNotes(''); setPointsToRedeem(0);
+      setReceivedText(''); setReference(''); setUseSplitPayment(false); setPaymentSplits([]);
+      setHoldLabel(""); loadHeldBills();
+      toast({ title: "Bill on hold", description: `${bill.label} is saved. Serve the next customer.` });
+    } catch (e) { toast({ title: "Bill not held", description: e instanceof Error ? e.message : "Could not hold this bill.", variant: "destructive" }); }
+  };
+
+  const resumeBill = (bill: HeldBill) => {
+    if (itemsRef.current.length) { toast({ title: "Finish or hold the current bill first", description: "A held bill opens only into an empty bill.", variant: "destructive" }); return; }
+    const fresh = productStorage.getAll().filter(p => p.isActive);
+    const result = resumeHeldBill(bill, fresh);
+    if (!result.items.length) { toast({ title: "Bill not resumed", description: `${result.problems.join("; ")}. The bill is still on hold.`, variant: "destructive" }); return; }
+    try { heldBillStorage.remove(bill.id); } catch (e) { toast({ title: "Bill not resumed", description: e instanceof Error ? e.message : "Could not update held bills.", variant: "destructive" }); return; }
+    setProducts(fresh);
+    setSelectedProducts(result.items); setInvalidItems([]); setSaleMode(bill.saleMode);
+    const known = bill.customer.customerId && customerStorage.getAll().some(c => c.id === bill.customer.customerId);
+    setCustomerInfo({ ...bill.customer, customerId: known ? bill.customer.customerId : '' });
+    setDiscount(bill.discount); setCouponCode(''); setAppliedCoupon(null); setNotes(bill.notes); setPointsToRedeem(0);
+    loadHeldBills();
+    toast(result.problems.length
+      ? { title: "Bill resumed with changes", description: `Not added: ${result.problems.join("; ")}.`, variant: "destructive" }
+      : { title: "Bill resumed", description: `${bill.label} is open again.` });
+  };
+
+  const discardBill = (id: string) => {
+    try { heldBillStorage.remove(id); setDiscardId(null); loadHeldBills(); toast({ title: "Held bill discarded" }); }
+    catch (e) { toast({ title: "Not discarded", description: e instanceof Error ? e.message : "Could not update held bills.", variant: "destructive" }); }
+  };
+
   const handleCreateSale = () => {
     if (invalidItems.length) { toast({ title: "Check items", description: "Correct the quantity or amount highlighted in the invoice.", variant: "destructive" }); return; }
     if (selectedProducts.length === 0) {
@@ -501,6 +545,26 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
         </DialogHeader>
 
         <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2"><div className="flex items-center gap-3"><span className={saleMode === "retail" ? "font-bold text-gold" : "text-muted-foreground"}>Retail</span><Switch aria-label="Wholesale mode" checked={saleMode === "wholesale"} onCheckedChange={v => setSaleMode(v ? "wholesale" : "retail")} /><span className={saleMode === "wholesale" ? "font-bold text-gold" : "text-muted-foreground"}>Wholesale</span></div><p className="text-sm text-muted-foreground">{saleMode === "wholesale" ? "New product additions use pack or bulk quantities. Check Qty/Unit before checkout." : "New product additions use one base unit."} Switching modes keeps existing bill quantities and rates. Rates are per base unit; no automatic discount.</p></div>
+        <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-3" data-testid="hold-bill-panel">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="flex-1"><Label htmlFor="hold-label">Hold label (optional)</Label><Input id="hold-label" value={holdLabel} maxLength={60} onChange={e => setHoldLabel(e.target.value)} placeholder="Customer name or counter note" /></div>
+            <Button type="button" variant="outline" className="min-h-11 gap-2" disabled={selectedProducts.length === 0 || invalidItems.length > 0} onClick={holdBill}><PauseCircle className="h-4 w-4" />Hold Bill</Button>
+          </div>
+          <p className="text-sm text-muted-foreground">Held bills stay on this device and do not reserve stock. Coupons, loyalty points and payment are entered again at checkout.</p>
+          {heldBills.length > 0 && <div className="space-y-2">
+            <p className="font-semibold text-gold">Held Bills ({heldBills.length})</p>
+            {heldBills.map(bill => <div key={bill.id} className="flex flex-col gap-2 rounded-md border border-border/60 p-2 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0"><p className="truncate font-medium">{bill.label}</p><p className="text-sm text-muted-foreground">{bill.items.length} items · {formatCurrency(bill.subtotal)} before discount and tax · {new Date(bill.heldAt).toLocaleString([], { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</p></div>
+              <div className="flex shrink-0 gap-2">
+                <Button type="button" size="sm" className="min-h-11 gap-2" disabled={selectedProducts.length > 0} aria-label={`Resume ${bill.label}`} onClick={() => resumeBill(bill)}><PlayCircle className="h-4 w-4" />Resume</Button>
+                {discardId === bill.id
+                  ? <><Button type="button" size="sm" variant="destructive" className="min-h-11" aria-label={`Confirm discard ${bill.label}`} onClick={() => discardBill(bill.id)}>Confirm discard</Button><Button type="button" size="sm" variant="outline" className="min-h-11" onClick={() => setDiscardId(null)}>Keep</Button></>
+                  : <Button type="button" size="sm" variant="outline" className="min-h-11 gap-2" aria-label={`Discard ${bill.label}`} onClick={() => setDiscardId(bill.id)}><Trash2 className="h-4 w-4" />Discard</Button>}
+              </div>
+            </div>)}
+            {selectedProducts.length > 0 && <p className="text-sm text-muted-foreground">Finish or hold the current bill to resume another.</p>}
+          </div>}
+        </div>
         <div className="grid grid-cols-1 gap-6">
           {/* Product Selection */}
           <div className="space-y-4">

@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { getMenuItems, isAdminPanelUser } from "@/lib/roleAccess";
 import { useStore, useStoreBrand } from "@/hooks/useStore";
 import { moduleEnabled } from "@/lib/storeBrand";
-import { Crown } from "lucide-react";
+import { Crown, Calculator } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const icons: Record<string, typeof LayoutDashboard> = {
@@ -22,6 +22,7 @@ const icons: Record<string, typeof LayoutDashboard> = {
   "/generate-barcode": Barcode,
   "/camera-pack-counter": Barcode,
   "/sales": ShoppingCart,
+  "/shift-close": Calculator,
   "/customers": UserCircle,
   "/receivable-amount": Wallet,
   "/returns": RotateCcw,

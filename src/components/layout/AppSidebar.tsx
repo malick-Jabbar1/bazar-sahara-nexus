@@ -39,7 +39,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { getMenuItems, isAdminPanelUser } from "@/lib/roleAccess";
 import { useStore, useStoreBrand } from "@/hooks/useStore";
 import { moduleEnabled } from "@/lib/storeBrand";
-import { Crown, LifeBuoy } from "lucide-react";
+import { Crown, LifeBuoy, Calculator } from "lucide-react";
 import { PioneerLogo } from "@/components/brand/PioneerLogo";
 import { PLATFORM_APP, PLATFORM_SUPPORT } from "@/lib/platform";
 import pioneerEmblem from "@/assets/pioneer-sidebar-logo.png.asset.json";
@@ -52,6 +52,7 @@ const iconMap: Record<string, any> = {
   "/generate-barcode": Barcode,
   "/camera-pack-counter": Barcode,
   "/sales": ShoppingCart,
+  "/shift-close": Calculator,
   "/customers": UserCircle,
   "/receivable-amount": Wallet,
   "/returns": RotateCcw,

@@ -224,3 +224,10 @@ Verification: 519 tests passed; signed-in desktop/phone check showed Karyana and
 - [x] Verify validation, persistence and desktop/phone workflows
 
 Verification: 533 regression tests passed. Isolated signed-in desktop/phone checks verified Garments-only suggestions, required real values, cancel/reset, exact saved prices and stock, duplicate prevention, reload persistence and storage-failure retry. Test products stayed in temporary browser storage with sync blocked; no live store records were changed. Suggested names/categories are starting examples, not the owner's actual catalog.
+
+## Hold / Park Bill and Shift Close
+- [x] Hold, resume and discard bills in New Sale with stock rechecked on resume
+- [x] Shift Close screen: opening cash, live expected cash, cash in/out, counted cash with Short / Over, saved reports with print and share
+- [x] Tests for the cash rules and a signed-in desktop/phone check
+
+Verification: signed-in desktop/phone check in a private test browser with sync blocked held a bill, served another customer, resumed after reload, discarded with confirmation, and closed a shift (1000 opening, 660.80 + 118 cash sales, 50 cash expense, 500 taken out, counted 1200 = Short 28.80 with required reason; report survived reload). Not exercised: printing on a real printer, the expense entered through the Expenses form (a paid cash expense record was placed directly), cash refunds and supplier cash payments on screen (covered by tests only). Shift totals include records synced from other devices of the same store.

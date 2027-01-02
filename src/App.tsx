@@ -21,6 +21,7 @@ import Returns from "./pages/Returns";
 import StockAdjustments from "./pages/StockAdjustments";
 import PurchaseOrders from "./pages/PurchaseOrders";
 import Expenses from "./pages/Expenses";
+import ShiftClose from "./pages/ShiftClose";
 import Coupons from "./pages/Coupons";
 import Employees from "./pages/Employees";
 import InventoryAlerts from "./pages/InventoryAlerts";
@@ -101,6 +102,7 @@ function AuthenticatedApp() {
         <Route path="/returns" element={<RoleGate path="/returns"><Returns /></RoleGate>} />
         <Route path="/stock-adjustments" element={<RoleGate path="/stock-adjustments"><StockAdjustments /></RoleGate>} />
         <Route path="/purchase-orders" element={<RoleGate path="/purchase-orders"><PurchaseOrders /></RoleGate>} />
+        <Route path="/shift-close" element={<RoleGate path="/shift-close"><ShiftClose /></RoleGate>} />
         <Route path="/expenses" element={<RoleGate path="/expenses"><Expenses /></RoleGate>} />
         <Route path="/coupons" element={<RoleGate path="/coupons"><Coupons /></RoleGate>} />
         <Route path="/employees" element={<RoleGate path="/employees"><Employees /></RoleGate>} />

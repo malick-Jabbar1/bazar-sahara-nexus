@@ -7,10 +7,10 @@ const ROLE_ROUTES: Record<AppRole, string[]> = {
     "/", "/suppliers", "/products", "/generate-barcode", "/camera-pack-counter", "/sales", "/customers", "/returns",
     "/stock-adjustments", "/purchase-orders", "/expenses", "/coupons",
     "/employees", "/inventory-alerts", "/loyalty", "/locations",
-    "/reports", "/settings", "/profile", "/receivable-amount", "/supplier-payable", "/contact",
+    "/reports", "/settings", "/profile", "/receivable-amount", "/supplier-payable", "/contact", "/shift-close",
   ],
   cashier: [
-    "/", "/camera-pack-counter", "/sales", "/customers", "/receivable-amount", "/returns", "/coupons", "/loyalty", "/profile", "/settings", "/contact",
+    "/", "/camera-pack-counter", "/sales", "/shift-close", "/customers", "/receivable-amount", "/returns", "/coupons", "/loyalty", "/profile", "/settings", "/contact",
   ],
   stock_keeper: [
     "/", "/products", "/generate-barcode", "/camera-pack-counter", "/stock-adjustments", "/purchase-orders",
@@ -34,6 +34,7 @@ export function getMenuItems(role: AppRole | null) {
     { title: "Generate Barcode", url: "/generate-barcode" },
     { title: "Camera Pack Counter", url: "/camera-pack-counter" },
     { title: "Sales", url: "/sales" },
+    { title: "Shift Close", url: "/shift-close" },
     { title: "Customers", url: "/customers" },
     { title: "Receivable Amount", url: "/receivable-amount" },
     { title: "Returns", url: "/returns" },
