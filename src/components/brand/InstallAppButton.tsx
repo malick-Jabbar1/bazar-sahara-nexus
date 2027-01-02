@@ -12,6 +12,17 @@ export function InstallAppButton() {
     window.addEventListener('beforeinstallprompt', onPrompt); window.addEventListener('appinstalled', onInstalled);
     return () => { window.removeEventListener('beforeinstallprompt', onPrompt); window.removeEventListener('appinstalled', onInstalled); };
   }, []);
-  const install = async () => { if(!prompt) { setHelp(!help); return; } await prompt.prompt(); await prompt.userChoice; setPrompt(null); };
-  return <div><button type="button" className="pbe-btn pbe-btn-outline" disabled={installed} onClick={install}>{installed ? <Check size={17}/> : <Download size={17}/>} {installed ? 'App installed' : prompt ? 'Install App' : 'How to install'}</button>{help && <div className="pbe-install-help" role="status"><strong>Add PBE to your home screen</strong><p>Android / desktop Chrome: open the browser menu and choose Install app or Add to Home screen, when available.</p><p>iPhone: open this site in Safari, tap Share, then Add to Home Screen. Installation is available on the published website; this preview may not offer it.</p><button type="button" onClick={()=>setHelp(false)}>Close instructions</button></div>}</div>;
+  const install = async () => {
+    if (!prompt) { setHelp(!help); return; }
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      setHelp(choice.outcome !== 'accepted');
+    } catch {
+      setHelp(true);
+    } finally {
+      setPrompt(null);
+    }
+  };
+  return <div><button type="button" className="pbe-btn pbe-btn-outline" disabled={installed} onClick={install}>{installed ? <Check size={17}/> : <Download size={17}/>} {installed ? 'App installed' : 'Install App'}</button>{help && <div className="pbe-install-help" role="status"><strong>Add PBE to your home screen</strong><p>Android / desktop Chrome or Edge: open the browser menu and choose Install app or Add to Home screen, when available. Your browser decides whether installation is offered.</p><p>Local computer: run the local app, open http://localhost:4173/welcome in Chrome or Edge, then choose Install App. Keep the local app running when using the installed app online.</p><p>Local development can offer a home-screen shortcut, but offline caching is disabled. Use the local production app for offline support.</p><p>A phone's localhost refers to that phone, not your computer. To install on a phone from your computer, use a trusted HTTPS address; a plain HTTP network address is not enough.</p><p>iPhone: open the HTTPS site in Safari, tap Share, then Add to Home Screen. The embedded Lovable preview may not offer installation.</p><p>This installs the web app, not an APK or Windows installer. Sign-in and licence checks still need internet when required. Existing records are not moved between website addresses.</p><button type="button" onClick={()=>setHelp(false)}>Close instructions</button></div>}</div>;
 }

@@ -37,6 +37,22 @@ bun run build
 
 The E2E suite lives under `e2e/` and its workflow is in `.github/workflows/e2e.yml`. A connected GitHub repository and the CI provisioning token are still required to verify a real Actions run.
 
+## Install and run on localhost
+
+After installing dependencies and keeping the project's existing Cloud configuration, run:
+
+```bash
+bun run start:local
+```
+
+This creates a production build and serves it at **http://localhost:4173**. Open **http://localhost:4173/welcome** in Chrome or Edge and select **Install App**. If the browser does not show its install prompt, use its menu's **Install app** / **Add to Home screen** option when available. Installation eligibility is controlled by the browser; the app never claims success without an installed-app signal.
+
+- This installs the web app, not an APK or EXE, and does not bundle a background localhost server. Keep the command running for online use. Stop it with Ctrl+C; restart with the same command and address.
+- Local production builds retain the existing guarded offline support. Visit the pages you need while the server is running first. Sign-in, licence renewal checks, synchronization and other Cloud requests still require internet when applicable.
+- `bun run dev` remains a development server: manifest-based home-screen support may be available, but its offline worker is deliberately disabled to avoid stale development screens. The Lovable embedded preview also never registers an app-shell worker.
+- A phone's `localhost` is the phone itself. Opening `http://<computer-IP>:4173` on a phone is not a secure installation origin; use a trusted HTTPS deployment or trusted HTTPS local hosting instead. This command intentionally binds to the local computer only.
+- Browser records belong to each origin. The published site, `localhost`, `127.0.0.1`, and different ports have separate records. Keep the same address and port; use **Backup & Restore** for supported store records when moving devices or addresses. Installing does not transfer records or remove existing sign-in and store-licence rules.
+
 ## Professional-readiness priorities
 
 ### P0 — before real multi-device store use

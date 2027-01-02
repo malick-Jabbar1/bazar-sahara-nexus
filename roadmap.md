@@ -264,3 +264,11 @@ Verification: 578 tests passed; build OK. Signed-in desktop/phone check in a pri
 - [x] Tests and on-screen check with a simulated printer
 
 Verification: 12 new tests for the print bytes and printer handling. Desktop/phone check in a private test browser with a simulated Epson printer and a temporary store (since removed): 80 mm job 576 dots wide with cut, 58 mm job 384 dots wide without cut, Urdu customer name drawn correctly, printer remembered after the first choice, unplugged printer explained, no USB button for A4. Not exercised: a real Epson printer on a real Android phone. Only sales receipts have the USB button; payslips, vouchers, Shift Close and barcode stickers still use the print window.
+
+## Localhost app installation
+- [x] Add one command to serve the production app on a stable localhost address
+- [x] Keep Install App visible with honest localhost, phone and development instructions
+- [x] Preserve development/preview worker guards and test local production eligibility
+- [x] Check localhost manifest eligibility and installation-help behaviour in the running app
+
+Verification: 3 policy tests passed; build OK. A production copy on localhost:4173 returned no Chromium manifest or installability errors in a normal profile. Desktop/phone checks exercised the prompt, fallback instructions, close action and installed-event state; accepting the prompt alone never claims success. Development/preview caching remains disabled. Not exercised: an actual OS installation, a physical phone, or offline reopening with the local server stopped.
