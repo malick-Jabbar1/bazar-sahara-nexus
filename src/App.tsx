@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AppSplash } from "./components/brand/AppSplash";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -73,11 +74,7 @@ function AuthenticatedApp() {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+    return <AppSplash />;
   }
 
   if (!user) {
@@ -183,11 +180,7 @@ function UnauthenticatedRoute() {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
+    return <AppSplash />;
   }
 
   if (user) {

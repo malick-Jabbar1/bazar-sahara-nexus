@@ -272,3 +272,11 @@ Verification: 12 new tests for the print bytes and printer handling. Desktop/pho
 - [x] Check localhost manifest eligibility and installation-help behaviour in the running app
 
 Verification: 3 policy tests passed; build OK. A production copy on localhost:4173 returned no Chromium manifest or installability errors in a normal profile. Desktop/phone checks exercised the prompt, fallback instructions, close action and installed-event state; accepting the prompt alone never claims success. Development/preview caching remains disabled. Not exercised: an actual OS installation, a physical phone, or offline reopening with the local server stopped.
+
+## Uploaded app icon and splash
+- [x] Use the first uploaded image for square app, Apple and browser icons, without cropping
+- [x] Use the second uploaded image for startup and initial sign-in loading, with no artificial delay
+- [x] Include splash artwork in production offline assets and localhost serving
+- [x] Check desktop/phone startup, icon sizes and transition into the app
+
+Verification: build OK; desktop/phone browser checks showed the second image during initial loading and normal app startup afterwards. All four icon dimensions and manifest links checked; production precache includes the splash. First image is padded to square without cropping. Not exercised: a physical phone's installed icon or the browser-controlled launch screen, which can require reinstalling an existing app.

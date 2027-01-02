@@ -9,6 +9,13 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#071426" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/pbe-startup-splash.webp" as="image" />
+    <style>
+      .pbe-startup-splash { min-height:100vh; min-height:100svh; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; box-sizing:border-box; padding:24px; background:#071426; color:#fff; font:14px system-ui,sans-serif; }
+      .pbe-startup-splash img { display:block; width:100%; max-width:1100px; max-height:80vh; max-height:80svh; object-fit:contain; }
+      .pbe-startup-splash p { margin:0; }
+      body { margin:0; }
+    </style>
     <meta name="author" content="Pioneer Digital Solutions" />
 
     <meta property="og:title" content="Pioneer Business Empire | Build. Manage. Grow." />
@@ -23,7 +30,7 @@
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="pbe-startup-splash" role="status" aria-label="Loading Pioneer Business Empire"><img src="/pbe-startup-splash.webp" alt="Pioneer Business Empire — Build. Manage. Grow." fetchpriority="high" /><p>Loading app…</p></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
