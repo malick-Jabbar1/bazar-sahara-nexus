@@ -15,6 +15,7 @@ import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { syncManager } from "@/lib/syncManager";
 import { useStoreBrand } from "@/hooks/useStore";
 
+import { DashboardPromotions } from "@/components/dashboard/PromotionCard";
 import { DashboardDateFilter } from "@/components/dashboard/DashboardDateFilter";
 import { dashboardPeriodLabels, type DashboardPeriod } from "@/lib/dashboardRevenue";
 
@@ -120,6 +121,8 @@ export default function Dashboard() {
           </Button>
         </div>
       </div>
+
+      <DashboardPromotions />
 
       <DashboardDateFilter period={period} />
 

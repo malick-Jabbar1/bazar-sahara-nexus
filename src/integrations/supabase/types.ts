@@ -647,6 +647,49 @@ export type Database = {
           },
         ]
       }
+      store_payment_archive: {
+        Row: {
+          amount: number
+          currency: string
+          id: string
+          method: string
+          note: string | null
+          paid_at: string
+          period_end: string | null
+          period_start: string | null
+          reference: string | null
+          removed_at: string
+          store_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          currency: string
+          id: string
+          method: string
+          note?: string | null
+          paid_at: string
+          period_end?: string | null
+          period_start?: string | null
+          reference?: string | null
+          removed_at?: string
+          store_name: string
+        }
+        Update: {
+          amount?: number
+          currency?: string
+          id?: string
+          method?: string
+          note?: string | null
+          paid_at?: string
+          period_end?: string | null
+          period_start?: string | null
+          reference?: string | null
+          removed_at?: string
+          store_name?: string
+        }
+        Relationships: []
+      }
       store_payments: {
         Row: {
           amount: number
@@ -694,6 +737,73 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      store_promotions: {
+        Row: {
+          active: boolean
+          audience: string
+          button_label: string | null
+          button_url: string | null
+          created_at: string
+          ends_at: string | null
+          id: string
+          image_path: string | null
+          message: string
+          priority: number
+          starts_at: string | null
+          target_business_types: string[]
+          target_plans: string[]
+          target_store_ids: string[]
+          title: string
+          updated_at: string
+          video_kind: string
+          video_path: string | null
+          youtube_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          audience?: string
+          button_label?: string | null
+          button_url?: string | null
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          image_path?: string | null
+          message?: string
+          priority?: number
+          starts_at?: string | null
+          target_business_types?: string[]
+          target_plans?: string[]
+          target_store_ids?: string[]
+          title: string
+          updated_at?: string
+          video_kind?: string
+          video_path?: string | null
+          youtube_id?: string | null
+        }
+        Update: {
+          active?: boolean
+          audience?: string
+          button_label?: string | null
+          button_url?: string | null
+          created_at?: string
+          ends_at?: string | null
+          id?: string
+          image_path?: string | null
+          message?: string
+          priority?: number
+          starts_at?: string | null
+          target_business_types?: string[]
+          target_plans?: string[]
+          target_store_ids?: string[]
+          title?: string
+          updated_at?: string
+          video_kind?: string
+          video_path?: string | null
+          youtube_id?: string | null
+        }
+        Relationships: []
       }
       stores: {
         Row: {
@@ -804,6 +914,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      delete_store_records: {
+        Args: { _confirm_name: string; _store_id: string }
+        Returns: Json
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -813,6 +927,24 @@ export type Database = {
       }
       is_platform_admin: { Args: { _user_id: string }; Returns: boolean }
       my_store_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      my_store_promotions: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          button_label: string
+          button_url: string
+          ends_at: string
+          id: string
+          image_path: string
+          message: string
+          priority: number
+          starts_at: string
+          title: string
+          updated_at: string
+          video_kind: string
+          video_path: string
+          youtube_id: string
+        }[]
+      }
       review_store_application: {
         Args: { _approve: boolean; _id: string; _note: string }
         Returns: string

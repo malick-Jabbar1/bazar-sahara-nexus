@@ -231,3 +231,12 @@ Verification: 533 regression tests passed. Isolated signed-in desktop/phone chec
 - [x] Tests for the cash rules and a signed-in desktop/phone check
 
 Verification: signed-in desktop/phone check in a private test browser with sync blocked held a bill, served another customer, resumed after reload, discarded with confirmation, and closed a shift (1000 opening, 660.80 + 118 cash sales, 50 cash expense, 500 taken out, counted 1200 = Short 28.80 with required reason; report survived reload). Not exercised: printing on a real printer, the expense entered through the Expenses form (a paid cash expense record was placed directly), cash refunds and supplier cash payments on screen (covered by tests only). Shift totals include records synced from other devices of the same store.
+
+## Super Admin Promotions and Delete Store
+- [x] Promotions tab in Super Admin: text, image, uploaded video or YouTube link, button, schedule, priority, pause
+- [x] Targeting: all stores, chosen stores, Business Type or plan
+- [x] Dashboard promotion card: play on tap, cached for offline, "Don't show again"; never on New Sale or receipts
+- [x] Delete Store in Super Admin with typed store-name confirmation, keeping payment history
+- [x] Tests and signed-in browser check
+
+Verification: 555 tests passed; independent code review clean. Live check with a temporary store and login (since removed): invalid YouTube link refused; image + uploaded video + button promotion targeted at one store appeared on that store's phone Dashboard only, video loaded only after Play, absent on Sales, hidden when paused, dismissed state survived reload; promotion delete removed its files; Delete Store refused a wrong name, removed the store and its login, and kept its payment in Revenue collection. Not exercised: YouTube playback, Business Type / plan / all-stores targeting on a live store, schedule dates on a live store, offline display from cache, view/click counts (not built).

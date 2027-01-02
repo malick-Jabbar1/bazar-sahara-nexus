@@ -17,13 +17,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Crown, Eye, EyeOff, KeyRound, Loader2, MessageCircle, Plus, Search, Store, UserPlus, Wallet } from "lucide-react";
+import { Crown, Eye, EyeOff, KeyRound, Loader2, MessageCircle, Plus, Search, Store, Trash2, UserPlus, Wallet } from "lucide-react";
 import { evaluateLicense, type LicenseInfo } from "@/lib/storeLicense";
 import { PAYMENT_METHOD_OPTIONS } from "@/lib/receivables";
 import { PLATFORM_SUPPORT } from "@/lib/platform";
+import { superAdminCall } from "@/lib/superAdminApi";
+import { deleteStoreConfirmed } from "@/lib/promotions";
+import { PromotionControls } from "@/components/platform/PromotionControls";
 
 type StoreRow = Record<string, any> & { id: string; name: string; plan_type: string; status: string; renewal_date: string | null; grace_days: number; fee: number; currency: string; modules: Record<string, boolean> };
 type Cred = { id: string; store_id: string; user_id: string; username: string; role: string; changed_by_user: boolean };
+type ArchivedPayment = { id: string; store_name: string; currency: string; amount: number; method: string; reference: string | null; paid_at: string; period_end: string | null };
 type Payment = { id: string; store_id: string; amount: number; method: string; reference: string | null; note: string | null; paid_at: string; period_end: string | null };
 
 const MODULES = [
@@ -36,16 +40,7 @@ const ROLE_LABEL: Record<string, string> = { admin: "Store Admin", manager: "Man
 const money = (n: number, cur = "PKR") => `${cur} ${Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 const methods = PAYMENT_METHOD_OPTIONS;
 
-async function call(body: Record<string, unknown>) {
-  const { data, error } = await supabase.functions.invoke("super-admin", { body });
-  if (error) {
-    let msg = "Something went wrong";
-    try { msg = (await (error as any).context?.json())?.error ?? msg; } catch { /* ignore */ }
-    throw new Error(msg);
-  }
-  if (data?.error) throw new Error(data.error);
-  return data;
-}
+const call = superAdminCall;
 
 function verdictOf(s: StoreRow) {
   const lic: LicenseInfo = { status: s.status, plan_type: s.plan_type, renewal_date: s.renewal_date, grace_days: s.grace_days, server_time: new Date().toISOString() };
@@ -77,13 +72,14 @@ export default function SuperAdmin() {
   const { data, isLoading } = useQuery({
     queryKey: ["super-admin"],
     queryFn: async () => {
-      const [s, c, p] = await Promise.all([
+      const [s, c, p, a] = await Promise.all([
         supabase.from("stores").select("*").order("created_at"),
         supabase.from("store_credentials").select("id,store_id,user_id,username,role,changed_by_user"),
         supabase.from("store_payments").select("*").order("paid_at", { ascending: false }),
+        supabase.from("store_payment_archive").select("id,store_name,currency,amount,method,reference,paid_at,period_end").order("paid_at", { ascending: false }),
       ]);
       if (s.error) throw s.error;
-      return { stores: (s.data ?? []) as StoreRow[], creds: (c.data ?? []) as Cred[], payments: (p.data ?? []) as Payment[] };
+      return { stores: (s.data ?? []) as StoreRow[], creds: (c.data ?? []) as Cred[], payments: (p.data ?? []) as Payment[], archived: (a.data ?? []) as ArchivedPayment[] };
     },
   });
   const refresh = () => qc.invalidateQueries({ queryKey: ["super-admin"] });
@@ -93,17 +89,18 @@ export default function SuperAdmin() {
   const [editing, setEditing] = useState<{ id?: string; form: typeof emptyStore; username: string; password: string; email: string } | null>(null);
   const [paying, setPaying] = useState<StoreRow | null>(null);
   const [logins, setLogins] = useState<StoreRow | null>(null);
+  const [deleting, setDeleting] = useState<StoreRow | null>(null);
   const [busy, setBusy] = useState(false);
 
   const totals = useMemo(() => {
     const vs = stores.map(verdictOf);
     return {
-      revenue: (data?.payments ?? []).reduce((a, p) => a + Number(p.amount), 0),
+      revenue: [...(data?.payments ?? []), ...(data?.archived ?? [])].reduce((a, p) => a + Number(p.amount), 0),
       active: vs.filter((v) => !v.locked).length,
       overdue: vs.filter((v) => v.state === "grace" || v.state === "expired" || v.state === "due_soon").length,
       blocked: vs.filter((v) => v.state === "blocked").length,
     };
-  }, [stores, data?.payments]);
+  }, [stores, data?.payments, data?.archived]);
 
   const save = async () => {
     if (!editing) return;
@@ -146,7 +143,7 @@ export default function SuperAdmin() {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setParam("tab", v === "stores" ? "" : v)}>
-        <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="stores">Stores</TabsTrigger><TabsTrigger value="logins">All logins</TabsTrigger><TabsTrigger value="payments">Revenue collection</TabsTrigger><TabsTrigger value="pricing">Public pricing</TabsTrigger><TabsTrigger value="applications">Store requests</TabsTrigger><TabsTrigger value="software">Software catalog</TabsTrigger><TabsTrigger value="software-payments">Software payments</TabsTrigger></TabsList>
+        <TabsList className="h-auto flex flex-wrap justify-start"><TabsTrigger value="stores">Stores</TabsTrigger><TabsTrigger value="logins">All logins</TabsTrigger><TabsTrigger value="payments">Revenue collection</TabsTrigger><TabsTrigger value="pricing">Public pricing</TabsTrigger><TabsTrigger value="applications">Store requests</TabsTrigger><TabsTrigger value="software">Software catalog</TabsTrigger><TabsTrigger value="software-payments">Software payments</TabsTrigger><TabsTrigger value="promotions">Promotions</TabsTrigger></TabsList>
 
         <TabsContent value="stores" className="space-y-3">
           <div className="relative max-w-sm"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input className="pl-9" placeholder="Search stores" value={search} onChange={(e) => setParam("q", e.target.value)} /></div>
@@ -181,6 +178,7 @@ export default function SuperAdmin() {
                         {s.plan_type !== "forever" && <Button size="sm" className="gap-1" onClick={() => setPaying(s)}><Wallet className="h-3 w-3" />Record payment</Button>}
                         {s.plan_type !== "forever" && <Button size="sm" variant="secondary" className="gap-1" onClick={() => remind(s)}><MessageCircle className="h-3 w-3" />Remind</Button>}
                         <Button size="sm" variant={s.status === "blocked" ? "default" : "destructive"} onClick={() => toggleBlock(s)}>{s.status === "blocked" ? "Unblock" : "Block"}</Button>
+                        <Button size="sm" variant="outline" className="gap-1 border-destructive/60 text-destructive hover:bg-destructive hover:text-destructive-foreground" onClick={() => setDeleting(s)}><Trash2 className="h-3 w-3" />Delete store</Button>
                       </div>
                     </CardContent>
                   </Card>
@@ -191,6 +189,7 @@ export default function SuperAdmin() {
           )}
         </TabsContent>
 
+        <TabsContent value="promotions"><PromotionControls stores={stores.map((x) => ({ id: x.id, name: x.name }))} /></TabsContent>
         <TabsContent value="software"><SoftwareControls /></TabsContent>
         <TabsContent value="software-payments"><SoftwarePaymentControls /></TabsContent>
         <TabsContent value="pricing"><PricingControls /></TabsContent>
@@ -206,7 +205,10 @@ export default function SuperAdmin() {
                   const s = stores.find((x) => x.id === p.store_id);
                   return <TableRow key={p.id}><TableCell>{new Date(p.paid_at).toLocaleDateString("en-GB")}</TableCell><TableCell>{s?.name}</TableCell><TableCell>{money(p.amount, s?.currency)}</TableCell><TableCell>{methods.find((m: any) => m.value === p.method)?.label ?? p.method}</TableCell><TableCell>{p.reference || "—"}</TableCell><TableCell>{p.period_end ? new Date(p.period_end).toLocaleDateString("en-GB") : "—"}</TableCell></TableRow>;
                 })}
-                {!data?.payments?.length && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">No payments recorded yet.</TableCell></TableRow>}
+                {(data?.archived ?? []).map((p) => (
+                  <TableRow key={p.id}><TableCell>{new Date(p.paid_at).toLocaleDateString("en-GB")}</TableCell><TableCell>{p.store_name} <span className="text-muted-foreground">(deleted store)</span></TableCell><TableCell>{money(p.amount, p.currency)}</TableCell><TableCell>{methods.find((m: any) => m.value === p.method)?.label ?? p.method}</TableCell><TableCell>{p.reference || "—"}</TableCell><TableCell>{p.period_end ? new Date(p.period_end).toLocaleDateString("en-GB") : "—"}</TableCell></TableRow>
+                ))}
+                {!data?.payments?.length && !data?.archived?.length && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">No payments recorded yet.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </CardContent></Card>
@@ -214,9 +216,46 @@ export default function SuperAdmin() {
       </Tabs>
 
       {editing && <StoreDialog editing={editing} setEditing={setEditing} busy={busy} onSave={save} />}
+      {deleting && <DeleteStoreDialog store={deleting} logins={(data?.creds ?? []).filter((c) => c.store_id === deleting.id).length} onClose={() => setDeleting(null)} onDone={refresh} />}
       {paying && <PaymentDialog store={paying} onClose={() => setPaying(null)} onDone={refresh} />}
       {logins && <LoginsDialog store={logins} creds={(data?.creds ?? []).filter((c) => c.store_id === logins.id)} onClose={() => setLogins(null)} onChanged={refresh} />}
     </div>
+  );
+}
+
+function DeleteStoreDialog({ store, logins, onClose, onDone }: { store: StoreRow; logins: number; onClose: () => void; onDone: () => void }) {
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ready = deleteStoreConfirmed(store.name, typed);
+  const remove = async () => {
+    if (!ready) return;
+    setBusy(true);
+    try {
+      const r = await call({ action: "delete_store", store_id: store.id, confirm_name: typed.trim() });
+      if (r?.logins_failed) toast.warning(`${store.name} was deleted, but ${r.logins_failed} login(s) could not be removed. They no longer belong to any store.`);
+      else toast.success(`${store.name} deleted with ${r?.logins_removed ?? 0} login(s)`);
+      onDone(); onClose();
+    } catch (e) { toast.error((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <Dialog open onOpenChange={(v) => !v && !busy && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Delete {store.name}?</DialogTitle><DialogDescription>This permanently removes the store. It cannot be undone.</DialogDescription></DialogHeader>
+        <div className="space-y-3 text-sm">
+          <ul className="list-disc space-y-1 pl-5">
+            <li><strong>Removed:</strong> the store, its branding and its {logins} login(s). Staff can no longer sign in.</li>
+            <li><strong>Kept:</strong> payments already collected stay in Revenue collection, marked as a deleted store.</li>
+            <li><strong>Not affected:</strong> sales, stock and customer records saved on the store's own phones and computers cannot be erased from here.</li>
+          </ul>
+          <p className="text-muted-foreground">To pause a store without erasing anything, use Block instead.</p>
+          <div className="space-y-1"><Label htmlFor="delete-store-name">Type <strong>{store.name}</strong> to confirm</Label><Input id="delete-store-name" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} /></div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" disabled={busy} onClick={onClose}>Keep store</Button>
+          <Button variant="destructive" disabled={!ready || busy} onClick={remove}>{busy ? "Deleting…" : "Delete store permanently"}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

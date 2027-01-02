@@ -1,5 +1,6 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { z } from "npm:zod@3";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -11,6 +12,50 @@ const STORE_FIELDS = ["name", "tagline", "logo_url", "owner_name", "phone", "wha
   "status", "grace_days", "modules", "notes", "business_type"];
 const BUSINESS_TYPES = ["karyana", "wholesale", "general_retail", "bakery", "restaurant", "garments", "pharmacy", "hardware"];
 const USERNAME = /^[a-zA-Z0-9._-]{3,30}$/;
+const PROMO_BUCKET = "store-promotions";
+const uuid = z.string().uuid();
+const when = z.string().datetime({ offset: true }).nullable();
+const promotionSchema = z.object({
+  id: uuid,
+  title: z.string().trim().min(2).max(120),
+  message: z.string().trim().max(600),
+  image_path: z.string().max(300).nullable(),
+  video_kind: z.enum(["none", "upload", "youtube"]),
+  video_path: z.string().max(300).nullable(),
+  youtube_id: z.string().regex(/^[A-Za-z0-9_-]{11}$/).nullable(),
+  button_label: z.string().trim().min(1).max(40).nullable(),
+  button_url: z.string().trim().max(500).regex(/^(https:\/\/[^\s]+|\/[a-zA-Z][^\s]*)$/).nullable(),
+  audience: z.enum(["all", "stores", "business", "plan"]),
+  target_store_ids: z.array(uuid).max(1000),
+  target_business_types: z.array(z.enum(BUSINESS_TYPES as [string, ...string[]])).max(BUSINESS_TYPES.length),
+  target_plans: z.array(z.enum(PLANS as [string, ...string[]])).max(PLANS.length),
+  active: z.boolean(),
+  priority: z.number().int().min(0).max(100),
+  starts_at: when,
+  ends_at: when,
+}).strict();
+
+/** Cross-field rules a promotion must satisfy; returns the cleaned row. */
+function cleanPromotion(p: z.infer<typeof promotionSchema>) {
+  const ownsPath = (path: string | null) => path === null || (path.startsWith(`${p.id}/`) && !path.includes("..") && path.split("/").length === 2);
+  if (!ownsPath(p.image_path) || !ownsPath(p.video_path)) throw new Error("Upload the image or video again");
+  if (p.video_kind === "upload" && !p.video_path) throw new Error("Choose a video file to upload");
+  if (p.video_kind === "youtube" && !p.youtube_id) throw new Error("Paste a valid YouTube link");
+  if ((p.button_label === null) !== (p.button_url === null)) throw new Error("Enter both the button text and its link, or leave both empty");
+  if (p.audience === "stores" && !p.target_store_ids.length) throw new Error("Choose at least one store");
+  if (p.audience === "business" && !p.target_business_types.length) throw new Error("Choose at least one business type");
+  if (p.audience === "plan" && !p.target_plans.length) throw new Error("Choose at least one plan");
+  if (p.starts_at && p.ends_at && new Date(p.ends_at) <= new Date(p.starts_at)) throw new Error("The end date must be after the start date");
+  return {
+    ...p,
+    video_path: p.video_kind === "upload" ? p.video_path : null,
+    youtube_id: p.video_kind === "youtube" ? p.youtube_id : null,
+    target_store_ids: p.audience === "stores" ? p.target_store_ids : [],
+    target_business_types: p.audience === "business" ? p.target_business_types : [],
+    target_plans: p.audience === "plan" ? p.target_plans : [],
+    updated_at: new Date().toISOString(),
+  };
+}
 
 function pickStore(input: Record<string, unknown>) {
   const out: Record<string, unknown> = {};
@@ -70,6 +115,13 @@ Deno.serve(async (req) => {
     return id;
   }
 
+  /** Removes every uploaded file of a promotion except the ones still in use. */
+  async function pruneMedia(promotionId: string, keep: Array<string | null>) {
+    const { data: files } = await admin.storage.from(PROMO_BUCKET).list(promotionId, { limit: 100 });
+    const stale = (files ?? []).map((f) => `${promotionId}/${f.name}`).filter((path) => !keep.includes(path));
+    if (stale.length) await admin.storage.from(PROMO_BUCKET).remove(stale);
+  }
+
   try {
     switch (body.action) {
       case "create_store": {
@@ -125,6 +177,54 @@ Deno.serve(async (req) => {
         if (!["active", "blocked"].includes(body.status)) throw new Error("Invalid status");
         await admin.from("stores").update({ status: body.status, updated_at: new Date().toISOString() }).eq("id", body.store_id);
         return json({ ok: true });
+      }
+      case "save_promotion": {
+        const parsed = promotionSchema.safeParse(body.promotion);
+        if (!parsed.success) return json({ error: "Check the promotion details and try again", fields: parsed.error.flatten().fieldErrors }, 400);
+        const row = cleanPromotion(parsed.data);
+        for (const path of [row.image_path, row.video_path]) {
+          if (!path) continue;
+          const { data: found } = await admin.storage.from(PROMO_BUCKET).list(row.id, { limit: 100, search: path.split("/")[1] });
+          if (!found?.some((f) => `${row.id}/${f.name}` === path)) throw new Error("Upload the image or video again");
+        }
+        const { error } = await admin.from("store_promotions").upsert(row);
+        if (error) throw new Error("Promotion could not be saved");
+        await pruneMedia(row.id, [row.image_path, row.video_path]);
+        return json({ ok: true });
+      }
+      case "set_promotion_active": {
+        const id = uuid.safeParse(body.promotion_id);
+        if (!id.success || typeof body.active !== "boolean") return json({ error: "Invalid request" }, 400);
+        const { data, error } = await admin.from("store_promotions").update({ active: body.active, updated_at: new Date().toISOString() }).eq("id", id.data).select("id");
+        if (error || !data?.length) throw new Error("Promotion not found");
+        return json({ ok: true });
+      }
+      case "delete_promotion": {
+        const id = uuid.safeParse(body.promotion_id);
+        if (!id.success) return json({ error: "Invalid request" }, 400);
+        const { error } = await admin.from("store_promotions").delete().eq("id", id.data);
+        if (error) throw new Error("Promotion could not be deleted");
+        await pruneMedia(id.data, []);
+        return json({ ok: true });
+      }
+      case "delete_store": {
+        const id = uuid.safeParse(body.store_id);
+        const name = z.string().trim().min(1).max(200).safeParse(body.confirm_name);
+        if (!id.success || !name.success) return json({ error: "Type the store name exactly to confirm" }, 400);
+        const { data: result, error } = await admin.rpc("delete_store_records", { _store_id: id.data, _confirm_name: name.data });
+        if (error) throw new Error(/Type the store name|Store not found/.test(error.message) ? error.message : "Store could not be deleted");
+        const removable: string[] = result?.removable ?? [];
+        const members: string[] = result?.members ?? [];
+        let failed = 0;
+        for (const userId of removable) {
+          const { error: removeError } = await admin.auth.admin.deleteUser(userId);
+          if (removeError) failed++;
+        }
+        await admin.from("audit_log").insert({
+          performed_by: u.user.id, action: "delete_store",
+          details: { store_id: id.data, store_name: result?.store_name, logins_removed: removable.length - failed, logins_kept: members.length - removable.length, logins_failed: failed },
+        });
+        return json({ ok: true, logins_removed: removable.length - failed, logins_kept: members.length - removable.length, logins_failed: failed });
       }
       default: return json({ error: "Unknown action" }, 400);
     }

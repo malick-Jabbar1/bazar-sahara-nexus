@@ -99,6 +99,13 @@
       "when": 1798863353601,
       "tag": "0013_store_business_type",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798866306271,
+      "tag": "0014_store_promotions_and_delete_store",
+      "breakpoints": true
     }
   ]
 }
