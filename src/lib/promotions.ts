@@ -21,6 +21,8 @@ export interface StorePromotion {
 
 /** The full record the Super Admin edits. */
 export interface AdminPromotion extends StorePromotion {
+  view_count?: number;
+  click_count?: number;
   audience: PromotionAudience;
   target_store_ids: string[];
   target_business_types: string[];

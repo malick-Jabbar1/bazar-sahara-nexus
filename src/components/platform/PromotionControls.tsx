@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Megaphone, Plus } from "lucide-react";
+import { Eye, Megaphone, MousePointerClick, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { superAdminCall } from "@/lib/superAdminApi";
@@ -48,6 +48,7 @@ export function PromotionControls({ stores }: { stores: StoreOption[] }) {
   const [removing, setRemoving] = useState<AdminPromotion | null>(null);
   const q = useQuery({
     queryKey: ["admin-promotions"],
+    refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase.from("store_promotions").select("*").order("priority", { ascending: false }).order("created_at", { ascending: false }).order("id").limit(200);
       if (error) throw error;
@@ -75,8 +76,12 @@ export function PromotionControls({ stores }: { stores: StoreOption[] }) {
           <h2 className="text-2xl font-bold">Promotions</h2>
           <p className="mt-2 text-muted-foreground">Ads appear on the store Dashboard only — never on New Sale or printed receipts. Videos play only when tapped.</p>
         </div>
-        <Button className="gap-2" onClick={() => setEditing(blankPromotion(crypto.randomUUID()))}><Plus className="h-4 w-4" />New promotion</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" className="gap-2" disabled={q.isFetching} onClick={() => q.refetch()}><RefreshCw className="h-4 w-4" />Refresh counts</Button>
+          <Button className="gap-2" onClick={() => setEditing(blankPromotion(crypto.randomUUID()))}><Plus className="h-4 w-4" />New promotion</Button>
+        </div>
       </div>
+      <p className="text-sm text-muted-foreground">Lifetime counts since tracking began. A view means at least half the ad was visible for one second, or its action button was tapped. Clicks count action-button taps once per display, not video plays. New Dashboard visits can count again; previews and offline activity do not count. Totals refresh every minute.</p>
 
       {q.isLoading ? <p role="status">Loading promotions…</p> : q.isError ? (
         <p role="alert">Promotions could not be loaded. <Button variant="outline" onClick={() => q.refetch()}>Retry</Button></p>
@@ -96,6 +101,10 @@ export function PromotionControls({ stores }: { stores: StoreOption[] }) {
                   <Badge className={STATUS_CLASS[status]}>{STATUS_LABEL[status]}</Badge>
                 </div>
                 {p.message && <p className="line-clamp-3 whitespace-pre-wrap break-words text-muted-foreground">{p.message}</p>}
+                <div className="grid grid-cols-2 gap-3" aria-label={`Activity for ${p.title}`}>
+                  <div className="rounded-lg border bg-muted/30 p-3"><p className="flex items-center gap-2 text-sm text-muted-foreground"><Eye className="h-4 w-4" />Views</p><p className="mt-1 text-2xl font-bold text-primary" data-testid={`promotion-views-${p.id}`}>{(p.view_count ?? 0).toLocaleString()}</p></div>
+                  <div className="rounded-lg border bg-muted/30 p-3"><p className="flex items-center gap-2 text-sm text-muted-foreground"><MousePointerClick className="h-4 w-4" />Clicks</p><p className="mt-1 text-2xl font-bold text-primary" data-testid={`promotion-clicks-${p.id}`}>{(p.click_count ?? 0).toLocaleString()}</p></div>
+                </div>
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                   <dt className="text-muted-foreground">Shown to</dt><dd className="break-words">{audienceLabel(p, storeName, businessLabel)}</dd>
                   <dt className="text-muted-foreground">Media</dt><dd>{[p.image_path && "Image", p.video_kind === "upload" && "Uploaded video", p.video_kind === "youtube" && "YouTube video"].filter(Boolean).join(" + ") || "Text only"}</dd>
@@ -170,7 +179,7 @@ function PromotionEditor({ promotion, stores, done }: { promotion: AdminPromotio
       if (problem) throw new Error(problem);
       if (imageFile) draft.image_path = await upload(draft.id, imageFile);
       if (draft.video_kind === "upload" && videoFile) draft.video_path = await upload(draft.id, videoFile);
-      const { updated_at: _u, created_at: _c, ...promotionFields } = draft;
+      const { updated_at: _u, created_at: _c, view_count: _v, click_count: _clicks, ...promotionFields } = draft;
       return superAdminCall({ action: "save_promotion", promotion: promotionFields });
     },
     onSuccess: () => { toast.success("Promotion saved"); done(); },

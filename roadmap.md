@@ -240,3 +240,10 @@ Verification: signed-in desktop/phone check in a private test browser with sync 
 - [x] Tests and signed-in browser check
 
 Verification: 555 tests passed; independent code review clean. Live check with a temporary store and login (since removed): invalid YouTube link refused; image + uploaded video + button promotion targeted at one store appeared on that store's phone Dashboard only, video loaded only after Play, absent on Sales, hidden when paused, dismissed state survived reload; promotion delete removed its files; Delete Store refused a wrong name, removed the store and its login, and kept its payment in Revenue collection. Not exercised: YouTube playback, Business Type / plan / all-stores targeting on a live store, schedule dates on a live store, offline display from cache, view/click counts (not built).
+
+## Per-campaign promotion counts
+- [x] Record authorized Dashboard views and action clicks with duplicate protection
+- [x] Show lifetime totals and refresh in Super Admin without counting previews
+- [x] Verify counting rules, permissions and desktop/phone display
+
+Verification: 559 tests passed; build OK; independent review clean. Live temporary-store check verified one visible Dashboard view, one action click, duplicate retries, new-visit views, preview exclusion, paused and cross-store refusal, private staff reads, preserved counts after editing, and desktop/phone counters. Test stores and promotions removed. Tracking starts at zero, counts displays rather than unique people, excludes offline activity and video plays; real phone/background-tab visibility was not exercised.

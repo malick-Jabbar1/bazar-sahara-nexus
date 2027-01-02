@@ -345,6 +345,42 @@ export type Database = {
         }
         Relationships: []
       }
+      promotion_displays: {
+        Row: {
+          clicked: boolean
+          created_at: string
+          display_id: string
+          promotion_id: string
+          store_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          clicked?: boolean
+          created_at?: string
+          display_id: string
+          promotion_id: string
+          store_id: string
+          user_id: string
+        }
+        Update: {
+          clicked?: boolean
+          created_at?: string
+          display_id?: string
+          promotion_id?: string
+          store_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "promotion_displays_promotion_id_fkey"
+            columns: ["promotion_id"]
+            isOneToOne: false
+            referencedRelation: "store_promotions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       software_products: {
         Row: {
           access_days: number | null
@@ -744,6 +780,7 @@ export type Database = {
           audience: string
           button_label: string | null
           button_url: string | null
+          click_count: number
           created_at: string
           ends_at: string | null
           id: string
@@ -758,6 +795,7 @@ export type Database = {
           updated_at: string
           video_kind: string
           video_path: string | null
+          view_count: number
           youtube_id: string | null
         }
         ComputedFields: never
@@ -766,6 +804,7 @@ export type Database = {
           audience?: string
           button_label?: string | null
           button_url?: string | null
+          click_count?: number
           created_at?: string
           ends_at?: string | null
           id?: string
@@ -780,6 +819,7 @@ export type Database = {
           updated_at?: string
           video_kind?: string
           video_path?: string | null
+          view_count?: number
           youtube_id?: string | null
         }
         Update: {
@@ -787,6 +827,7 @@ export type Database = {
           audience?: string
           button_label?: string | null
           button_url?: string | null
+          click_count?: number
           created_at?: string
           ends_at?: string | null
           id?: string
@@ -801,6 +842,7 @@ export type Database = {
           updated_at?: string
           video_kind?: string
           video_path?: string | null
+          view_count?: number
           youtube_id?: string | null
         }
         Relationships: []
@@ -944,6 +986,15 @@ export type Database = {
           video_path: string
           youtube_id: string
         }[]
+      }
+      record_promotion_activity: {
+        Args: {
+          _display_id: string
+          _kind: string
+          _promotion_id: string
+          _store_id: string
+        }
+        Returns: boolean
       }
       review_store_application: {
         Args: { _approve: boolean; _id: string; _note: string }

@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { PLATFORM_APP } from "@/lib/platform";
 import { isInternalLink, type StorePromotion } from "@/lib/promotions";
 import { useStorePromotions } from "@/hooks/useStorePromotions";
+import { useStore } from "@/hooks/useStore";
+import { usePromotionActivity } from "@/hooks/usePromotionActivity";
 
 const BUCKET = "store-promotions";
 
@@ -17,7 +19,8 @@ async function signedUrl(path: string) {
 }
 
 /** One promotion. The video loads only after the viewer taps Play, so no mobile data is used before that. */
-export function PromotionView({ promo, onDismiss }: { promo: StorePromotion; onDismiss?: () => void }) {
+export function PromotionView({ promo, onDismiss, trackingStoreId }: { promo: StorePromotion; onDismiss?: () => void; trackingStoreId?: string | null }) {
+  const activity = usePromotionActivity(promo.id, trackingStoreId);
   const [playing, setPlaying] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [imageBroken, setImageBroken] = useState(false);
@@ -40,7 +43,7 @@ export function PromotionView({ promo, onDismiss }: { promo: StorePromotion; onD
   };
 
   return (
-    <article className="relative overflow-hidden rounded-xl border border-primary/40 bg-card/80 shadow-elegant backdrop-blur-sm" aria-label={`Promotion: ${promo.title}`}>
+    <article ref={activity.ref} className="relative overflow-hidden rounded-xl border border-primary/40 bg-card/80 shadow-elegant backdrop-blur-sm" aria-label={`Promotion: ${promo.title}`}>
       <div className={`grid gap-0 ${poster || hasVideo ? "md:grid-cols-[minmax(0,340px)_1fr]" : ""}`}>
         {(poster || hasVideo) && (
           <div className="relative aspect-video w-full bg-muted">
@@ -77,9 +80,9 @@ export function PromotionView({ promo, onDismiss }: { promo: StorePromotion; onD
           {promo.button_label && promo.button_url && (
             <div>
               {isInternalLink(promo.button_url) ? (
-                <Button asChild variant="business"><Link to={promo.button_url}>{promo.button_label}</Link></Button>
+                <Button asChild variant="business"><Link to={promo.button_url} onClick={activity.onActionClick}>{promo.button_label}</Link></Button>
               ) : (
-                <Button asChild variant="business"><a href={promo.button_url} target="_blank" rel="noopener noreferrer">{promo.button_label}<ExternalLink className="ml-2 h-4 w-4" /></a></Button>
+                <Button asChild variant="business"><a href={promo.button_url} target="_blank" rel="noopener noreferrer" onClick={activity.onActionClick}>{promo.button_label}<ExternalLink className="ml-2 h-4 w-4" /></a></Button>
               )}
             </div>
           )}
@@ -91,6 +94,7 @@ export function PromotionView({ promo, onDismiss }: { promo: StorePromotion; onD
 
 /** Dashboard slot: shows the store's targeted promotions one at a time; renders nothing when there are none. */
 export function DashboardPromotions() {
+  const { storeId } = useStore();
   const { promotions, dismiss } = useStorePromotions();
   const [index, setIndex] = useState(0);
   if (!promotions.length) return null;
@@ -98,7 +102,7 @@ export function DashboardPromotions() {
   const move = (step: number) => setIndex((i) => (Math.min(i, promotions.length - 1) + step + promotions.length) % promotions.length);
   return (
     <section aria-label="Promotions" className="space-y-2">
-      <PromotionView key={current.id} promo={current} onDismiss={() => { dismiss(current.id); setIndex(0); }} />
+      <PromotionView key={`${storeId}:${current.id}`} promo={current} trackingStoreId={storeId} onDismiss={() => { dismiss(current.id); setIndex(0); }} />
       {promotions.length > 1 && (
         <div className="flex items-center justify-end gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => move(-1)} aria-label="Previous promotion"><ChevronLeft className="h-4 w-4" /></Button>
