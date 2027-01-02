@@ -15,6 +15,8 @@ import { Employee } from "@/types";
 import { employeeStorage } from "@/lib/employeeStorage";
 import { useToast } from "@/hooks/use-toast";
 import { syncManager } from "@/lib/syncManager";
+import { EMPLOYEE_ROLES } from "@/lib/employeeRoles";
+import { PAY_TYPES, payTypeInfo, type PayType } from "@/lib/payroll";
 
 interface AddEmployeeFormProps {
   open: boolean;
@@ -35,6 +37,9 @@ export function AddEmployeeForm({
     email: "",
     phone: "",
     role: "cashier" as Employee["role"],
+    customRole: "",
+    payType: "monthly" as PayType,
+    payDay: "",
     salary: "",
     hireDate: new Date().toISOString().split("T")[0],
     status: "active" as Employee["status"],
@@ -49,6 +54,9 @@ export function AddEmployeeForm({
         email: employee.email,
         phone: employee.phone,
         role: employee.role,
+        customRole: employee.customRole || "",
+        payType: employee.payType || "monthly",
+        payDay: employee.payDay?.toString() || "",
         salary: employee.salary?.toString() || "",
         hireDate: employee.hireDate.split("T")[0],
         status: employee.status,
@@ -61,6 +69,9 @@ export function AddEmployeeForm({
         email: "",
         phone: "",
         role: "cashier",
+        customRole: "",
+        payType: "monthly",
+        payDay: "",
         salary: "",
         hireDate: new Date().toISOString().split("T")[0],
         status: "active",
@@ -82,13 +93,31 @@ export function AddEmployeeForm({
       return;
     }
 
+    if (formData.role === "other" && !formData.customRole.trim()) {
+      toast({ title: "Error", description: "Type the role name for Other", variant: "destructive" });
+      return;
+    }
+    const salary = formData.salary.trim() ? Number(formData.salary) : undefined;
+    if (salary !== undefined && (!Number.isFinite(salary) || salary < 0)) {
+      toast({ title: "Error", description: "Salary cannot be negative", variant: "destructive" });
+      return;
+    }
+    const payDay = formData.payType === "monthly" && formData.payDay.trim() ? Number(formData.payDay) : undefined;
+    if (payDay !== undefined && (!Number.isInteger(payDay) || payDay < 1 || payDay > 31)) {
+      toast({ title: "Error", description: "Pay day must be between 1 and 31", variant: "destructive" });
+      return;
+    }
+
     try {
       const employeeData = {
         name: formData.name,
         email: formData.email,
         phone: formData.phone,
         role: formData.role,
-        salary: formData.salary ? parseFloat(formData.salary) : undefined,
+        customRole: formData.role === "other" ? formData.customRole.trim() : undefined,
+        salary,
+        payType: formData.payType,
+        payDay,
         hireDate: formData.hireDate,
         status: formData.status,
         address: formData.address || undefined,
@@ -180,25 +209,69 @@ export function AddEmployeeForm({
                     setFormData({ ...formData, role: value })
                   }
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="role" aria-label="Role">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="admin">Admin</SelectItem>
-                    <SelectItem value="manager">Manager</SelectItem>
-                    <SelectItem value="cashier">Cashier</SelectItem>
-                    <SelectItem value="stock_keeper">Stock Keeper</SelectItem>
+                  <SelectContent className="max-h-72">
+                    {EMPLOYEE_ROLES.map((role) => (
+                      <SelectItem key={role.value} value={role.value}>{role.label}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
+                {formData.role === "other" && (
+                  <Input
+                    aria-label="Custom role name"
+                    value={formData.customRole}
+                    maxLength={40}
+                    onChange={(e) => setFormData({ ...formData, customRole: e.target.value })}
+                    placeholder="Type the role, e.g. Tailor"
+                  />
+                )}
+                <p className="text-xs text-muted-foreground">
+                  A job title for your staff record. It does not change what a login can open.
+                </p>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="salary">Salary</Label>
+                <Label htmlFor="payType">Pay type</Label>
+                <Select
+                  value={formData.payType}
+                  onValueChange={(value: PayType) => setFormData({ ...formData, payType: value })}
+                >
+                  <SelectTrigger id="payType" aria-label="Pay type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PAY_TYPES.map((type) => (
+                      <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="payDay">Pay day of month</Label>
+                <Input
+                  id="payDay"
+                  type="number"
+                  min="1"
+                  max="31"
+                  disabled={formData.payType !== "monthly"}
+                  value={formData.payType === "monthly" ? formData.payDay : ""}
+                  onChange={(e) => setFormData({ ...formData, payDay: e.target.value })}
+                  placeholder="Optional, e.g. 5"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="salary">{payTypeInfo(formData.payType).rateLabel}</Label>
                 <Input
                   id="salary"
                   type="number"
+                  min="0"
                   step="0.01"
                   value={formData.salary}
                   onChange={(e) =>

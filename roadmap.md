@@ -247,3 +247,13 @@ Verification: 555 tests passed; independent code review clean. Live check with a
 - [x] Verify counting rules, permissions and desktop/phone display
 
 Verification: 559 tests passed; build OK; independent review clean. Live temporary-store check verified one visible Dashboard view, one action click, duplicate retries, new-visit views, preview exclusion, paused and cross-store refusal, private staff reads, preserved counts after editing, and desktop/phone counters. Test stores and promotions removed. Tracking starts at zero, counts displays rather than unique people, excludes offline activity and video plays; real phone/background-tab visibility was not exercised.
+
+## Employee roles and salary record
+- [x] More employee roles as job titles, with Other / custom
+- [x] Pay type, rate and pay day on each employee
+- [x] Monthly salary sheet: base, overtime/bonus, advances, deductions, net, paid, remaining, status
+- [x] Give Advance, Pay Salary (full or partial), reversals, automatic Expenses → Salaries
+- [x] Payslip print/share and monthly payroll summary; synced across tills and in Backup & Restore
+- [x] Signed-in check of the screens
+
+Verification: 578 tests passed; build OK. Signed-in desktop/phone check in a private test browser with sync blocked: added an employee with a custom role, advance 5000 + bonus 1000 − deduction 500 on a 30000 salary, over-payment refused, part payment 10000 → Partial with 15,500 remaining, two Salaries expenses, reversal restored 25,500 and removed its expense, totals survived reload, delete blocked for staff with salary history. Not exercised: printing a payslip on a real printer, sharing, weekly/daily/hourly staff on screen (tests only), syncing between two real tills, carried-forward advances on screen (tests only).

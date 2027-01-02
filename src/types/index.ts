@@ -1,3 +1,5 @@
+import type { EmployeeRole } from '@/lib/employeeRoles';
+import type { PayType } from '@/lib/payroll';
 // Core TypeScript interfaces for MJ Traders Karyana POS
 
 export interface Supplier {
@@ -260,8 +262,15 @@ export interface Employee {
   name: string;
   email: string;
   phone: string;
-  role: 'admin' | 'manager' | 'cashier' | 'stock_keeper';
+  /** Job title for the staff record only; sign-in access is separate. */
+  role: EmployeeRole;
+  /** The typed title when role is 'other'. */
+  customRole?: string;
+  /** Agreed rate for the pay type: per month, week, day or hour. */
   salary?: number;
+  payType?: PayType;
+  /** Day of the month salary is normally paid (1-31). */
+  payDay?: number;
   hireDate: string;
   status: 'active' | 'inactive';
   address?: string;

@@ -9,6 +9,7 @@ export const syncManager = {
   syncSales: () => realtimeSyncManager.syncSales(),
   syncSuppliers: () => realtimeSyncManager.syncSuppliers(),
   syncSupplierLedger: () => realtimeSyncManager.syncSupplierLedger(),
+  syncSalaryLedger: () => realtimeSyncManager.syncSalaryLedger(),
   syncProducts: () => realtimeSyncManager.syncProducts(),
   syncOrders: () => realtimeSyncManager.syncOrders(),
   syncCustomers: () => realtimeSyncManager.syncCustomers(),

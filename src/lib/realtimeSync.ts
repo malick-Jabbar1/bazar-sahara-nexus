@@ -25,6 +25,7 @@ import { conflictManager } from './conflictManager';
 import { receivableStorage } from './receivableStorage';
 import { financialArchive } from './financialArchive';
 import { supplierPayableStorage } from './supplierPayableStorage';
+import { salaryStorage } from './salaryStorage';
 
 type SyncCallback = () => void;
 type SyncStatusCallback = (status: SyncStatus) => void;
@@ -38,6 +39,7 @@ export interface SyncStatus {
 
 export type SyncEventType = 
   | 'SUPPLIER_LEDGER_UPDATE'
+  | 'SALARY_LEDGER_UPDATE'
   | 'SALES_UPDATE'
   | 'SUPPLIER_UPDATE'
   | 'PRODUCT_UPDATE'
@@ -256,6 +258,7 @@ class RealtimeSyncManager {
           this.flushOfflineQueue();
           // Re-broadcast durable ledger after reload/reconnect, not just in-memory messages.
           if (supplierPayableStorage.getAll().length) this.syncSupplierLedger();
+          if (salaryStorage.getAll().length) this.syncSalaryLedger();
           
           // Notify about coming back online
           const pendingCount = offlineManager.getPendingCount();
@@ -393,6 +396,9 @@ class RealtimeSyncManager {
         break;
       case 'SUPPLIER_LEDGER_UPDATE':
         if (Array.isArray(message.data)) { supplierPayableStorage.merge(message.data); this.trackReceivedSync('supplier ledger', message.data, message.senderId); }
+        break;
+      case 'SALARY_LEDGER_UPDATE':
+        if (Array.isArray(message.data)) { salaryStorage.merge(message.data); this.trackReceivedSync('salary record', message.data, message.senderId); }
         break;
       case 'PRODUCT_UPDATE':
         if (Array.isArray(message.data)) {
@@ -602,6 +608,7 @@ class RealtimeSyncManager {
       orders: orderStorage.getAll(),
       receivablePayments: receivableStorage.getAll(),
       supplierLedger: supplierPayableStorage.getAll(),
+      salaryLedger: salaryStorage.getAll(),
       financialArchive: financialArchive.getAll(),
       customers: customerStorage.getAll(),
       returns: returnStorage.getAll(),
@@ -651,6 +658,7 @@ class RealtimeSyncManager {
       orderStorage.save(mergeRecords(orderStorage.getAll(), data.orders));
       totalRecords += data.orders.length;
     }
+    if (data.salaryLedger?.length) { salaryStorage.merge(data.salaryLedger); totalRecords += data.salaryLedger.length; }
     if (data.supplierLedger?.length) { supplierPayableStorage.merge(data.supplierLedger); totalRecords += data.supplierLedger.length; }
     if (data.financialArchive?.length) { financialArchive.merge(data.financialArchive); totalRecords += data.financialArchive.length; }
     if (data.receivablePayments?.length) { receivableStorage.merge(data.receivablePayments); totalRecords += data.receivablePayments.length; }
@@ -735,6 +743,8 @@ class RealtimeSyncManager {
     this.broadcast('PRODUCT_UPDATE', data);
     this.trackSentSync('products', data);
   }
+
+  public syncSalaryLedger() { const data = salaryStorage.getAll(); this.broadcast('SALARY_LEDGER_UPDATE', data); this.trackSentSync('salary record', data); }
 
   public syncSupplierLedger() { const data = supplierPayableStorage.getAll(); this.broadcast('SUPPLIER_LEDGER_UPDATE', data); this.trackSentSync('supplier ledger', data); }
 

@@ -10,14 +10,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Pencil, Trash2, Search } from "lucide-react";
+import { Pencil, Trash2, Search, Wallet } from "lucide-react";
+import { employeeRoleLabel } from "@/lib/employeeRoles";
 import { Employee } from "@/types";
 import { employeeStorage } from "@/lib/employeeStorage";
 import { AddEmployeeForm } from "./AddEmployeeForm";
 import { DeleteEmployeeDialog } from "./DeleteEmployeeDialog";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 
-export function EmployeesTable() {
+export function EmployeesTable({ onOpenSalary, onChanged }: { onOpenSalary?: (employee: Employee) => void; onChanged?: () => void }) {
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [filteredEmployees, setFilteredEmployees] = useState<Employee[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -47,7 +48,7 @@ export function EmployeesTable() {
           emp.name.toLowerCase().includes(query) ||
           emp.email.toLowerCase().includes(query) ||
           emp.phone.includes(query) ||
-          emp.role.toLowerCase().includes(query)
+          employeeRoleLabel(emp.role, emp.customRole).toLowerCase().includes(query)
       );
       setFilteredEmployees(filtered);
     }
@@ -63,14 +64,9 @@ export function EmployeesTable() {
     setIsDeleteDialogOpen(true);
   };
 
-  const getRoleBadge = (role: Employee["role"]) => {
-    const variants: Record<Employee["role"], "default" | "secondary" | "outline"> = {
-      admin: "default",
-      manager: "secondary",
-      cashier: "outline",
-      stock_keeper: "outline",
-    };
-    return <Badge variant={variants[role]}>{role.replace("_", " ")}</Badge>;
+  const getRoleBadge = (employee: Employee) => {
+    const variant = employee.role === "admin" ? "default" : employee.role === "manager" ? "secondary" : "outline";
+    return <Badge variant={variant}>{employeeRoleLabel(employee.role, employee.customRole)}</Badge>;
   };
 
   const getStatusBadge = (status: Employee["status"]) => {
@@ -122,13 +118,24 @@ export function EmployeesTable() {
                     <TableCell className="font-medium">{employee.name}</TableCell>
                     <TableCell>{employee.email}</TableCell>
                     <TableCell>{employee.phone}</TableCell>
-                    <TableCell>{getRoleBadge(employee.role)}</TableCell>
+                    <TableCell>{getRoleBadge(employee)}</TableCell>
                     <TableCell>{getStatusBadge(employee.status)}</TableCell>
                     <TableCell>
                       {new Date(employee.hireDate).toLocaleDateString()}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
+                        {onOpenSalary && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Salary record for ${employee.name}`}
+                            title="Salary record"
+                            onClick={() => onOpenSalary(employee)}
+                          >
+                            <Wallet className="h-4 w-4" />
+                          </Button>
+                        )}
                         <Button
                           variant="ghost"
                           size="icon"
@@ -159,6 +166,7 @@ export function EmployeesTable() {
         employee={selectedEmployee}
         onEmployeeSaved={() => {
           loadEmployees();
+          onChanged?.();
           setIsEditDialogOpen(false);
         }}
       />
@@ -169,6 +177,7 @@ export function EmployeesTable() {
         employee={selectedEmployee}
         onEmployeeDeleted={() => {
           loadEmployees();
+          onChanged?.();
           setIsDeleteDialogOpen(false);
         }}
       />

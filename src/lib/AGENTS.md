@@ -1,0 +1,1 @@
+- Salary uses immutable entries in `payroll.ts`/`salaryStorage.ts`; payouts mirror to Expenses by entry-derived id, because two tills must not double-count a payment.
