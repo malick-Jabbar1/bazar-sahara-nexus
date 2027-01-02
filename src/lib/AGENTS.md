@@ -1,1 +1,2 @@
 - Salary uses immutable entries in `payroll.ts`/`salaryStorage.ts`; payouts mirror to Expenses by entry-derived id, because two tills must not double-count a payment.
+- Direct thermal printing rasterizes the on-screen receipt (`receiptRaster.ts`, pure `escpos.ts`) and sends it over WebUSB (`usbPrinter.ts`); why: Urdu shaping and layout must match the preview.

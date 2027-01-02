@@ -22,7 +22,7 @@ const services = [
 ];
 
 const guides = [
-  { icon: Printer, title: "Thermal printer", text: "Pick 58 mm or 80 mm paper in Settings, set the printer as default and turn off browser headers and margins in the print window." },
+  { icon: Printer, title: "Thermal printer", text: "Choose 58 mm or 80 mm paper in the Print Receipt window. On an Android phone, plug the printer in with an OTG cable, open the app in Chrome and tap USB Printer. On a computer, tap Print Receipt and turn off headers and margins in the print window." },
   { icon: ScanBarcode, title: "Barcode scanner", text: "Plug in the USB scanner, click the barcode box on the billing screen and scan — no setup is needed." },
   { icon: WifiOff, title: "Offline working", text: "Keep billing when the internet drops. Records stay on this device and sync when you are back online." },
   { icon: Wrench, title: "Remote help", text: "Install AnyDesk or TeamViewer, then WhatsApp us your ID so a technician can connect and help." },

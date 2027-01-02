@@ -257,3 +257,10 @@ Verification: 559 tests passed; build OK; independent review clean. Live tempora
 - [x] Signed-in check of the screens
 
 Verification: 578 tests passed; build OK. Signed-in desktop/phone check in a private test browser with sync blocked: added an employee with a custom role, advance 5000 + bonus 1000 − deduction 500 on a 30000 salary, over-payment refused, part payment 10000 → Partial with 15,500 remaining, two Salaries expenses, reversal restored 25,500 and removed its expense, totals survived reload, delete blocked for staff with salary history. Not exercised: printing a payslip on a real printer, sharing, weekly/daily/hourly staff on screen (tests only), syncing between two real tills, carried-forward advances on screen (tests only).
+
+## Direct Epson USB (OTG) receipt printing
+- [x] USB Printer button in Print Receipt: choose printer once, print 58/80 mm receipt as a picture, optional cut
+- [x] Correct printer help text in Print Receipt and Support
+- [x] Tests and on-screen check with a simulated printer
+
+Verification: 12 new tests for the print bytes and printer handling. Desktop/phone check in a private test browser with a simulated Epson printer and a temporary store (since removed): 80 mm job 576 dots wide with cut, 58 mm job 384 dots wide without cut, Urdu customer name drawn correctly, printer remembered after the first choice, unplugged printer explained, no USB button for A4. Not exercised: a real Epson printer on a real Android phone. Only sales receipts have the USB button; payslips, vouchers, Shift Close and barcode stickers still use the print window.
