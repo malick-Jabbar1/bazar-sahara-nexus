@@ -216,4 +216,4 @@ Verification: supplier removal tests passed; signed-in desktop/phone check with 
 - [x] New units (pound, ml, foot, yard, plate, serving, cup, bottle, strip, tablet, capsule, pair, set, bundle, roll) with exact conversions only
 - [ ] Owner to set each existing store's Business Type in Super Admin (all start as Karyana / Grocery)
 
-Verification: 516 tests passed; signed-in desktop/phone check showed Karyana and Garments unit lists and the Super Admin selector. Not exercised: submitting a real store request, saving a type change on a real store, approval copying the type.
+Verification: 519 tests passed; signed-in desktop/phone check showed Karyana and Garments unit lists and the Super Admin selector. Not exercised: submitting a real store request, saving a type change on a real store, approval copying the type.

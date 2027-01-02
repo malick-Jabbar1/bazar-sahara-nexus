@@ -1,6 +1,6 @@
 import { useState, useRef, useMemo } from "react";
 import { useBusinessType } from "@/hooks/useStore";
-import { businessLabel, businessUnits } from "@/lib/businessTypes";
+import { businessLabel, businessUnits, isProductUnit, unitProblem } from "@/lib/businessTypes";
 import Papa from "papaparse";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -90,6 +90,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
     if (!file) return;
     setFileName(file.name);
 
+    const savedUnits = new Map(productStorage.getAll().map((p) => [String(p.sku ?? "").trim().toLowerCase(), p.unit]));
     Papa.parse(file, {
       header: true,
       skipEmptyLines: true,
@@ -111,7 +112,10 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
           if (row.stock && (!Number.isFinite(stock) || stock < 0)) errors.push("Stock must be a non-negative number");
           if (row.minStock && (!Number.isFinite(minStock) || minStock < 0)) errors.push("Minimum stock must be a non-negative number");
           if (row.pack_size && !(Number(row.pack_size) >= 0)) errors.push("Pack size must be a non-negative number");
-          if (!VALID_UNITS.includes(unit)) errors.push(`Unit "${unit}" is not used by ${businessLabel(business)} stores (use: ${VALID_UNITS.join(", ")})`);
+          // A product already on this device keeps its saved unit; a backup restore may bring back any known unit.
+          const savedUnit = savedUnits.get(String(row.sku ?? "").trim().toLowerCase());
+          const unitError = mode === "restore" && !savedUnit && isProductUnit(unit) ? undefined : unitProblem(business, unit, savedUnit);
+          if (unitError) errors.push(unitError);
 
           return {
             name: (row.name || "").trim(),
@@ -264,7 +268,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
             <p className="text-xs font-medium text-muted-foreground mb-2">Mode</p>
             <RadioGroup
               value={mode}
-              onValueChange={(v) => setMode(v as ImportMode)}
+              onValueChange={(v) => { setMode(v as ImportMode); setParsed([]); setFileName(""); }}
               className="grid grid-cols-1 sm:grid-cols-2 gap-2"
             >
               <Label

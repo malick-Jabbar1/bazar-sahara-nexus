@@ -50,7 +50,7 @@ const WORD_ALIASES: Array<[string, string]> = [
   ["چاول", "rice"], ["آٹا", "flour"], ["گندم", "wheat"], ["تیل", "oil"], ["نمک", "salt"],
   ["پانی", "water"], ["صابن", "soap"], ["دہی", "yogurt"], ["روپے", "rupees"], ["روپیہ", "rupees"], ["کلو", "kg"], ["لیٹر", "liter"],
   ["گرام", "gram"], ["درجن", "dozen"], ["پیکٹ", "packet"], ["پیٹی", "peti"], ["کارٹن", "carton"], ["من", "maund"],
-  ["پاؤنڈ", "pound"], ["میٹر", "meter"], ["فٹ", "foot"], ["گز", "yard"], ["گولیاں", "tablet"], ["گولی", "tablet"], ["کیپسول", "capsule"], ["پاؤ", "pao"], ["پاو", "pao"], ["چھٹانک", "chhatak"], ["آدھا", "0.5"], ["آدھی", "0.5"], ["کی", "ki"], ["کا", "ka"], ["کے", "ke"],
+  ["بنڈل", "bundle"], ["رول", "roll"], ["پاؤنڈ", "pound"], ["میٹر", "meter"], ["فٹ", "foot"], ["گز", "yard"], ["گولیاں", "tablet"], ["گولی", "tablet"], ["کیپسول", "capsule"], ["پاؤ", "pao"], ["پاو", "pao"], ["چھٹانک", "chhatak"], ["آدھا", "0.5"], ["آدھی", "0.5"], ["کی", "ki"], ["کا", "ka"], ["کے", "ke"],
   ["دال", "pulses"], ["بادام", "almond"], ["گھی", "ghee"],
   ["زیرہ", "cumin"], ["زيرا", "cumin"], ["zeera", "cumin"], ["zira", "cumin"], ["jeera", "cumin"],
   ["کالا", "black"], ["کالی", "black"], ["سفید", "white"], ["safaid", "white"], ["safed", "white"], ["kala", "black"],
@@ -65,7 +65,7 @@ const WORD_ALIASES: Array<[string, string]> = [
   ["سلطان", "sultan"],
 ];
 
-const UNIT_PATTERN = "(?:dozens?|packets?|packs?|petis?|tins?|cartons?|boxes?|maunds?|mann?|mun|paao|pao|pau|chhataks?|chatak|kilograms?|kilos?|kg|grams?|gm|g|millilitres?|milliliters?|ml|litres?|liters?|l|pounds?|lbs?|metres?|meters?|feet|foot|ft|yards?|gaz|strips?|tablets?|capsules?|pieces?|pcs|each)";
+const UNIT_PATTERN = "(?:bundles?|rolls?|pounds?|lbs?|gaz|dozens?|packets?|packs?|petis?|tins?|cartons?|boxes?|maunds?|mann?|mun|paao|pao|pau|chhataks?|chatak|kilograms?|kilos?|kg|grams?|gm|g|millilitres?|milliliters?|ml|litres?|liters?|l|metres?|meters?|feet|foot|ft|yards?|strips?|tablets?|capsules?|pieces?|pcs|each)";
 const STOP_WORDS = new Set([
   "add", "remove", "delete", "take", "out", "please", "change", "set", "update", "correct", "price", "rate",
   "quantity", "qty", "to", "the", "of", "for", "at", "is", "per", "each", "rupee", "rupees", "rs", "pkr",
