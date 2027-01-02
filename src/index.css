@@ -495,14 +495,17 @@ All colors MUST be HSL.
 @layer components {
   .pbe-public[data-public-theme] { position:relative; isolation:isolate; }
   .pbe-city-backdrop { position:fixed; inset:0; z-index:-1; pointer-events:none; background:hsl(var(--background)); }
-  .pbe-city-backdrop>img { width:100%; height:100%; object-fit:cover; object-position:center bottom; opacity:.32; }
-  .pbe-public[data-public-theme="dark"] .pbe-city-backdrop>img { opacity:.72; }
-  .pbe-city-backdrop::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,hsl(var(--background)/.2),hsl(var(--background)/.1) 65%,hsl(var(--background)/.35)); }
+  .pbe-city-backdrop>img { width:100%; height:100%; object-fit:cover; object-position:center bottom; opacity:.85; }
+  .pbe-public[data-public-theme="dark"] .pbe-city-backdrop>img { opacity:.95; }
+  .pbe-city-backdrop::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,hsl(var(--background)/.12),transparent 65%,hsl(var(--background)/.18)); }
   .pbe-city-lights { position:absolute; inset:0; background:radial-gradient(ellipse at 73% 66%,hsl(var(--gold)/.23),transparent 38%),radial-gradient(ellipse at 16% 72%,hsl(var(--pbe-blue)/.22),transparent 35%); animation:pbe-city-shimmer 7s ease-in-out infinite alternate; }
-  .pbe-public[data-public-theme] .pbe-hero { background:transparent; }
+  .pbe-public[data-public-theme] .pbe-hero { background:linear-gradient(90deg,hsl(var(--background)/.88),hsl(var(--background)/.7) 37%,hsl(var(--background)/.12) 68%,transparent); }
   .pbe-public[data-public-theme] :is(.pbe-solution,.pbe-pricing,.pbe-footer,.pbe-capability-strip) { background:hsl(var(--card)/.8); backdrop-filter:blur(8px); }
   .pbe-public[data-public-theme] :is(.pbe-section-heading,.pbe-about,.pbe-tech>div:first-child,.pbe-two-col>div:first-child) { background:hsl(var(--background)/.85); border-radius:18px; padding:24px; }
-  .pbe-public[data-public-theme] .pbe-hero-content { background:linear-gradient(90deg,hsl(var(--background)/.94),hsl(var(--background)/.83) 57%,transparent 67%); border-radius:24px; }
+  .pbe-public[data-public-theme] .pbe-hero-content { background:none; border-radius:0; }
+  .pbe-hero-brand { width:fit-content; max-width:100%; margin:0 0 20px; font-size:clamp(30px,3.5vw,50px); line-height:1.15; font-weight:900; letter-spacing:-1.4px; background:linear-gradient(115deg,hsl(var(--pbe-blue)),hsl(190 100% 35%) 36%,hsl(41 65% 38%) 65%,hsl(var(--pbe-blue))); background-clip:text; -webkit-background-clip:text; color:transparent; filter:drop-shadow(0 1px 0 hsl(var(--card)/.9)) drop-shadow(0 0 14px hsl(var(--pbe-blue)/.3)); }
+  .pbe-public[data-public-theme="dark"] .pbe-hero-brand { background-image:linear-gradient(115deg,hsl(200 100% 76%),hsl(185 100% 70%) 35%,hsl(42 85% 76%) 65%,hsl(210 100% 76%)); filter:drop-shadow(0 2px 1px hsl(var(--midnight))) drop-shadow(0 0 16px hsl(var(--pbe-blue)/.4)); }
+  .pbe-public[data-public-theme] .pbe-eyebrow { background:none; border:0; padding:0; font-size:12px; line-height:1.6; }
   .pbe-earth-scene { position:relative; padding:28px 12px; }
   .pbe-earth-scene .pbe-globe-frame { border:0; box-shadow:0 0 45px hsl(var(--pbe-blue)/.3); background:transparent; }
   .pbe-earth-scene .pbe-earth-rotation { width:120%; height:120%; max-width:none; margin:-10%; object-fit:cover; object-position:center; border-radius:50%; animation:pbe-earth-turn 90s linear infinite; }
@@ -517,7 +520,9 @@ All colors MUST be HSL.
   @keyframes pbe-earth-turn { to { transform:rotate(360deg); } }
   @keyframes pbe-city-shimmer { to { opacity:.45; } }
   @media(max-width:767px) {
-    .pbe-public[data-public-theme] .pbe-hero-content { background:hsl(var(--background)/.88); padding:30px 18px; margin-top:18px; }
+    .pbe-public[data-public-theme] .pbe-hero { background:linear-gradient(180deg,hsl(var(--background)/.85),hsl(var(--background)/.7) 48%,hsl(var(--background)/.12) 75%,transparent); }
+    .pbe-public[data-public-theme] .pbe-hero-content { background:none; padding:30px 18px; margin-top:18px; }
+    .pbe-hero-brand { font-size:34px; letter-spacing:-1px; margin-bottom:18px; }
     .pbe-market-globe { width:min(88%,360px); }
     .pbe-country-labels span { font-size:11px; padding:5px 8px; }
     .pbe-public[data-public-theme] :is(.pbe-section-heading,.pbe-about,.pbe-tech>div:first-child,.pbe-two-col>div:first-child) { padding:18px; }
