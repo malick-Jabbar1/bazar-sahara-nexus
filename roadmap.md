@@ -217,3 +217,10 @@ Verification: supplier removal tests passed; signed-in desktop/phone check with 
 - [ ] Owner to set each existing store's Business Type in Super Admin (all start as Karyana / Grocery)
 
 Verification: 519 tests passed; signed-in desktop/phone check showed Karyana and Garments unit lists and the Super Admin selector. Not exercised: submitting a real store request, saving a type change on a real store, approval copying the type.
+
+## Business-specific Starter Product Picker
+- [x] Add opt-in suggestions for all eight business types with owner-entered prices and stock
+- [x] Prevent duplicate items and preserve existing records with a checked single save
+- [x] Verify validation, persistence and desktop/phone workflows
+
+Verification: 533 regression tests passed. Isolated signed-in desktop/phone checks verified Garments-only suggestions, required real values, cancel/reset, exact saved prices and stock, duplicate prevention, reload persistence and storage-failure retry. Test products stayed in temporary browser storage with sync blocked; no live store records were changed. Suggested names/categories are starting examples, not the owner's actual catalog.

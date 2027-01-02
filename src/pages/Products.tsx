@@ -20,6 +20,9 @@ import { useToast } from "@/hooks/use-toast";
 import { matchesProductSearch } from "@/lib/productLanguage";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import { ProductLanguageSelect } from "@/components/products/ProductLanguageSelect";
+import { StarterProductPicker } from "@/components/products/StarterProductPicker";
+import { useBusinessType } from "@/hooks/useStore";
+import { businessLabel } from "@/lib/businessTypes";
 
 export default function Products() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -29,6 +32,8 @@ export default function Products() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isUpdateOpen, setIsUpdateOpen] = useState(false);
+  const [isStarterOpen, setIsStarterOpen] = useState(false);
+  const business = useBusinessType();
   const { toast } = useToast();
 
   const loadData = useCallback(() => {
@@ -98,7 +103,7 @@ export default function Products() {
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
           <h1 className="text-3xl font-bold text-foreground">Products</h1>
-          <p className="text-muted-foreground">Manage grocery items, prices, and on-hand quantities</p>
+          <p className="text-muted-foreground">{businessLabel(business)} · Manage products, prices, and on-hand quantities</p>
         </div>
         <div className="flex flex-wrap gap-2 w-full lg:w-auto">
           <Button 
@@ -144,7 +149,8 @@ export default function Products() {
             <DatabaseBackup className="h-4 w-4" />
             Backup CSV
           </Button>
-          <Button
+          <Button variant="outline" className="gap-2" onClick={() => setIsStarterOpen(true)}><ShoppingBasket className="h-4 w-4" />Add Starter Products</Button>
+          {business === 'karyana' && <Button
             variant="outline"
             onClick={() => {
               const count = seedKaryanaProducts();
@@ -164,8 +170,8 @@ export default function Products() {
           >
             <ShoppingBasket className="h-4 w-4" />
             Add Karyana catalog
-          </Button>
-          <Button
+          </Button>}
+          {business === 'karyana' && <Button
             variant="outline"
             onClick={async () => {
               const count = await seedUrduCatalog();
@@ -185,7 +191,7 @@ export default function Products() {
           >
             <ShoppingBasket className="h-4 w-4" />
             Add Urdu list (with prices)
-          </Button>
+          </Button>}
           <Button variant="outline" className="gap-2" onClick={() => { setStartVoice(true); setIsFormOpen(true); }}><Mic className="h-4 w-4"/>Voice Add</Button>
           <Button onClick={() => { setStartVoice(false); setIsFormOpen(true); }} className="bg-gradient-primary hover:opacity-90 hover-scale shadow-info">
             <Plus className="mr-2 h-4 w-4" />
@@ -217,6 +223,7 @@ export default function Products() {
       </Card>
 
       <QuickBarcodeLookup />
+      {products.length === 0 && <Card className="border-primary/30"><CardContent className="p-5 space-y-3"><h2 className="font-semibold text-lg">Set up your {businessLabel(business)} products</h2><p className="text-muted-foreground">Choose suggested items, then enter your own prices and opening stock. You can also add products individually or import your list.</p><Button variant="outline" onClick={() => setIsStarterOpen(true)}>Choose Starter Products</Button></CardContent></Card>}
 
       <Tabs defaultValue="catalog" className="space-y-5">
         <TabsList className="w-full sm:w-auto h-auto flex-wrap">
@@ -227,6 +234,7 @@ export default function Products() {
         <TabsContent value="margins"><PricingMargins products={filteredProducts} /></TabsContent>
       </Tabs>
 
+      <StarterProductPicker open={isStarterOpen} onOpenChange={setIsStarterOpen} onSaved={loadData} />
       <AddProductForm
         startVoice={startVoice}
         open={isFormOpen}
