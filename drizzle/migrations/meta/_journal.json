@@ -92,6 +92,13 @@
       "when": 1798194456274,
       "tag": "0012_remove_temporary_qa_storage_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798863353601,
+      "tag": "0013_store_business_type",
+      "breakpoints": true
     }
   ]
 }

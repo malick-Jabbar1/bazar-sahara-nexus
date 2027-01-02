@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import type { Product } from "@/types";
 import { productStorage } from "@/lib/storage";
 import { planProductCsvUpdates, parseProductCsvUpdateRows } from "@/lib/productCsvUpdates";
+import { useBusinessType } from "@/hooks/useStore";
 import type { ProductCsvUpdateRow } from "@/lib/productCsvUpdates";
 import { syncManager } from "@/lib/syncManager";
 import { logAuditEvent } from "@/lib/auditLog";
@@ -28,7 +29,8 @@ export function BulkProductUpdates({ open, onOpenChange, products, onUpdated }: 
   const [isSaving, setIsSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
-  const plannedRows = useMemo(() => planProductCsvUpdates(rows, products), [rows, products]);
+  const business = useBusinessType();
+  const plannedRows = useMemo(() => planProductCsvUpdates(rows, products, business), [rows, products, business]);
   const matchingRows = plannedRows.filter((row) => row.status === "update");
   const missingRows = plannedRows.filter((row) => row.status === "not-found");
   const invalidRows = plannedRows.filter((row) => row.status === "invalid");
@@ -77,7 +79,7 @@ export function BulkProductUpdates({ open, onOpenChange, products, onUpdated }: 
   };
 
   const applyUpdates = async () => {
-    const latestPlan = planProductCsvUpdates(rows, productStorage.getAll());
+    const latestPlan = planProductCsvUpdates(rows, productStorage.getAll(), business);
     const updates = latestPlan.filter((row) => row.status === "update" && row.product);
     if (updates.length === 0) return;
 

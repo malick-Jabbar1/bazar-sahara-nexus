@@ -12,7 +12,13 @@ export const TRADITIONAL_WEIGHTS_KG: Record<"maund" | "pao" | "chhatak", number>
 };
 
 /** Units that can be sold in any fraction (weighed or measured). */
-export const DIVISIBLE_UNITS: ProductUnit[] = ["kg", "gram", "liter", "meter"];
+export const DIVISIBLE_UNITS: ProductUnit[] = ["kg", "gram", "liter", "meter", "pound", "ml", "foot", "yard"];
+/** Containers whose contents come from the product's own pack size, never from a guess. */
+export const PACK_UNITS: SpokenUnit[] = ["packet", "box", "carton", "strip", "bundle", "roll"];
+/** Exact international definitions. */
+export const POUND_KG = 0.45359237;
+export const FOOT_METER = 0.3048;
+export const YARD_METER = 0.9144;
 export function isDivisibleUnit(unit: ProductUnit): boolean {
   return DIVISIBLE_UNITS.includes(unit);
 }
@@ -44,6 +50,13 @@ const UNIT_ALIASES: Record<string, ProductUnit> = {
   box: "box", boxes: "box", carton: "carton", cartons: "carton",
   meter: "meter", meters: "meter", metre: "meter", metres: "meter",
   service: "service",
+  ml: "ml", millilitre: "ml", millilitres: "ml", milliliter: "ml", milliliters: "ml",
+  lb: "pound", lbs: "pound", pound: "pound", pounds: "pound",
+  ft: "foot", foot: "foot", feet: "foot", yd: "yard", yard: "yard", yards: "yard", gaz: "yard",
+  plate: "plate", plates: "plate", serving: "serving", servings: "serving", cup: "cup", cups: "cup",
+  bottle: "bottle", bottles: "bottle", strip: "strip", strips: "strip", tablet: "tablet", tablets: "tablet",
+  tab: "tablet", tabs: "tablet", capsule: "capsule", capsules: "capsule", pair: "pair", pairs: "pair", jora: "pair",
+  set: "set", sets: "set", bundle: "bundle", bundles: "bundle", roll: "roll", rolls: "roll",
 };
 
 const SPOKEN_ALIASES: Record<string, SpokenUnit> = {
@@ -77,7 +90,16 @@ function factorToKg(unit: SpokenUnit, settings: UnitConversionSettings): number 
   if (unit === "kg") return 1;
   if (unit === "maund" || unit === "pao" || unit === "chhatak") return TRADITIONAL_WEIGHTS_KG[unit];
   if (unit === "gram") return 1 / settings.gramsPerKg;
+  if (unit === "pound") return POUND_KG;
   return undefined;
+}
+
+function factorToLiter(unit: SpokenUnit): number | undefined {
+  return unit === "liter" ? 1 : unit === "ml" ? 0.001 : undefined;
+}
+
+function factorToMeter(unit: SpokenUnit): number | undefined {
+  return unit === "meter" ? 1 : unit === "foot" ? FOOT_METER : unit === "yard" ? YARD_METER : undefined;
 }
 
 /** Converts quantities without guessing package sizes the store has not configured. */
@@ -100,6 +122,11 @@ export function convertQuantity(
   const toWeight = factorToKg(toUnit, settings);
   if (fromWeight !== undefined && toWeight !== undefined && fromWeight > 0 && toWeight > 0) {
     return quantity * fromWeight / toWeight;
+  }
+
+  for (const factor of [factorToLiter, factorToMeter]) {
+    const from = factor(fromUnit), to = factor(toUnit);
+    if (from !== undefined && to !== undefined) return quantity * from / to;
   }
 
   return undefined;

@@ -1,6 +1,7 @@
 import type { Product } from '@/types';
 import { normalizeVoiceNumbers } from './voiceBilling';
 import { convertQuantity, DEFAULT_UNIT_CONVERSIONS, normalizeSpokenUnit } from './unitConversions';
+import { businessLabel, isBusinessUnit, type BusinessType } from './businessTypes';
 export type VoiceProductDraft = Partial<Pick<Product, 'name' | 'category' | 'unit' | 'price' | 'cost' | 'stock' | 'packSize' | 'sku' | 'barcode'>> & { nameUr?: string };
 const LABELS: Record<string, keyof VoiceProductDraft> = {
   'product name': 'name', name: 'name', product: 'name', 'نام': 'name', 'پروڈکٹ': 'name',
@@ -11,10 +12,10 @@ const LABELS: Record<string, keyof VoiceProductDraft> = {
   'pack size': 'packSize', 'carton size': 'packSize', 'پیک سائز': 'packSize',
   unit: 'unit', 'یونٹ': 'unit', category: 'category', 'کیٹیگری': 'category', sku: 'sku', barcode: 'barcode', 'بارکوڈ': 'barcode',
 };
-const units: Record<string, Product['unit']> = { 'کلو': 'kg', 'کلوگرام': 'kg', 'گرام': 'gram', 'لیٹر': 'liter', 'عدد': 'piece', 'پیس': 'piece', 'درجن': 'dozen', 'پیکٹ': 'packet', 'ڈبہ': 'box', 'کارٹن': 'carton', 'میٹر': 'meter' };
+const units: Record<string, Product['unit']> = { 'کلو': 'kg', 'کلوگرام': 'kg', 'گرام': 'gram', 'لیٹر': 'liter', 'عدد': 'piece', 'پیس': 'piece', 'درجن': 'dozen', 'پیکٹ': 'packet', 'ڈبہ': 'box', 'کارٹن': 'carton', 'میٹر': 'meter', 'پاؤنڈ': 'pound', 'فٹ': 'foot', 'گز': 'yard', 'پلیٹ': 'plate', 'کپ': 'cup', 'بوتل': 'bottle', 'پتہ': 'strip', 'گولی': 'tablet', 'کیپسول': 'capsule', 'جوڑا': 'pair', 'سیٹ': 'set', 'بنڈل': 'bundle', 'رول': 'roll' };
 const clean = (s: string) => s.replace(/^[\s:،,;؛]+|[\s:،,;؛]+$/g, '').replace(/^(is|ہے)\s+/i, '').trim();
 /** Deterministic field extraction: never guesses a supplier, a category, missing prices or stock. */
-export function parseVoiceProductDraft(text: string, categories: string[]): { draft: VoiceProductDraft; warnings: string[] } {
+export function parseVoiceProductDraft(text: string, categories: string[], business?: BusinessType): { draft: VoiceProductDraft; warnings: string[] } {
   const draft: VoiceProductDraft = {}, warnings: string[] = [];
   if (!text.trim()) return { draft, warnings: ['Speak or type product details first.'] };
   const labels = Object.keys(LABELS).sort((a,b) => b.length-a.length).join('|');
@@ -25,7 +26,8 @@ export function parseVoiceProductDraft(text: string, categories: string[]): { dr
   if (prefix) fields.unshift({ key: 'name', value: prefix });
   for (const {key, value} of fields.filter(f => f.key === 'unit')) {
     const u = units[value.trim()] ?? normalizeSpokenUnit(value);
-    if (u && !['maund','pao','chhatak'].includes(u)) draft.unit = u as Product['unit'];
+    if (u && !['maund','pao','chhatak'].includes(u) && business && !isBusinessUnit(business, u)) warnings.push(`${u} is not a ${businessLabel(business)} unit. Choose the unit manually.`);
+    else if (u && !['maund','pao','chhatak'].includes(u)) draft.unit = u as Product['unit'];
     else warnings.push(`Unit not recognized: ${value}. Choose it manually.`);
   }
   const seen = new Set<string>();

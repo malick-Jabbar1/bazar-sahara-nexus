@@ -1,4 +1,5 @@
 import type { Product } from "@/types";
+import { ALL_PRODUCT_UNITS, unitProblem, type BusinessType } from "@/lib/businessTypes";
 
 type EditableProductField = Pick<
   Product,
@@ -18,7 +19,7 @@ export interface PlannedProductCsvUpdate extends ProductCsvUpdateRow {
   status: "update" | "not-found" | "invalid";
 }
 
-const validUnits = new Set<Product["unit"]>(["piece", "kg", "liter", "meter", "box", "service", "dozen", "packet", "carton", "gram"]);
+const validUnits = new Set<Product["unit"]>(ALL_PRODUCT_UNITS);
 
 const normalizeHeader = (header: string) => header.replace(/^\uFEFF/, "").toLowerCase().replace(/[\s_-]/g, "");
 
@@ -94,7 +95,7 @@ export function parseProductCsvUpdateRows(rows: Record<string, unknown>[]): Prod
     if (unit) {
       const normalizedUnit = unit.toLowerCase() as Product["unit"];
       if (!validUnits.has(normalizedUnit)) {
-        errors.push("Unit must be piece, dozen, packet, box, carton, kg, gram, liter, meter, or service");
+        errors.push(`Unit must be one of: ${ALL_PRODUCT_UNITS.join(", ")}`);
       } else {
         updates.unit = normalizedUnit;
       }
@@ -122,6 +123,7 @@ export function parseProductCsvUpdateRows(rows: Record<string, unknown>[]): Prod
 export function planProductCsvUpdates(
   rows: ProductCsvUpdateRow[],
   products: Product[],
+  business?: BusinessType,
 ): PlannedProductCsvUpdate[] {
   const bySku = new Map(products.map((product) => [String(product.sku ?? "").trim().toLowerCase(), product]));
 
@@ -129,6 +131,9 @@ export function planProductCsvUpdates(
     if (row.errors.length > 0) return { ...row, status: "invalid" };
     const product = bySku.get(row.sku.trim().toLowerCase());
     if (!product) return { ...row, status: "not-found" };
+    // A store may only switch a product to one of its own Business Type units; its saved unit always stays valid.
+    const problem = business && row.updates.unit ? unitProblem(business, row.updates.unit, product.unit) : undefined;
+    if (problem) return { ...row, product, errors: [problem], status: "invalid" };
     const updates = row.updates.translations
       ? { ...row.updates, translations: { ...product.translations, ...row.updates.translations } }
       : row.updates;

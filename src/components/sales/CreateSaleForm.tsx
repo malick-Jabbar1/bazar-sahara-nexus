@@ -1,5 +1,6 @@
 import { Switch } from "@/components/ui/switch";
 import { defaultSaleQuantity, type SaleMode } from "@/lib/saleMode";
+import { useBusinessType } from "@/hooks/useStore";
 import { getUnitConversions } from "@/lib/unitConversions";
 import { packLine } from "@/lib/packCounter";
 import { transferredStack } from "@/lib/stackCounter";
@@ -54,6 +55,7 @@ interface CreateSaleFormProps {
 export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice = false, initialPack }: CreateSaleFormProps) {
   const { toast } = useToast();
   const [saleMode, setSaleMode] = useState<SaleMode>("retail");
+  const business = useBusinessType();
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [selectedProducts, setSelectedProductsState] = useState<OrderItem[]>([]);
@@ -164,7 +166,7 @@ export function CreateSaleForm({ open, onOpenChange, onSaleCreated, startVoice =
   };
 
   const addProduct = (product: Product) => {
-    const parsed = defaultSaleQuantity(product, saleMode, getUnitConversions(settings));
+    const parsed = defaultSaleQuantity(product, saleMode, getUnitConversions(settings), business);
     if (!parsed.ok || !parsed.value) { toast({ title: "Quantity not added", description: parsed.error, variant: "destructive" }); return; }
     addProductWithDetails(product, parsed.value.quantity, product.price, parsed.value.soldAs, parsed.value.total);
   };

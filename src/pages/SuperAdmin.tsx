@@ -1,4 +1,5 @@
 import { SoftwareControls, SoftwarePaymentControls } from "@/components/platform/SoftwareControls";
+import { BUSINESS_TYPES, UNIT_LABELS, businessLabel, businessUnits, normalizeBusinessType } from "@/lib/businessTypes";
 import { PricingControls, ApplicationControls } from "@/components/platform/PlatformControls";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -63,7 +64,7 @@ function StatusBadge({ s }: { s: StoreRow }) {
 
 const emptyStore = { name: "", tagline: "", owner_name: "", phone: "", whatsapp: "", email: "", address: "", tax_number: "", logo_url: "",
   primary_color: "#1e3a8a", accent_color: "#d4a017", invoice_terms: "", invoice_footer: "Thank You for Shopping with Us!",
-  plan_type: "monthly", fee: 0, currency: "PKR", renewal_date: "", grace_days: 5, notes: "",
+  plan_type: "monthly", fee: 0, currency: "PKR", renewal_date: "", grace_days: 5, notes: "", business_type: "karyana",
   modules: { voice_billing: true, receivables: true, wholesale_units: true, multilingual: true } as Record<string, boolean> };
 
 export default function SuperAdmin() {
@@ -168,6 +169,7 @@ export default function SuperAdmin() {
                     </CardHeader>
                     <CardContent className="space-y-3 text-sm">
                       <div className="grid grid-cols-2 gap-1">
+                        <span className="text-muted-foreground">Business</span><span>{businessLabel(s.business_type)}</span>
                         <span className="text-muted-foreground">Plan</span><span className="capitalize">{s.plan_type} · {money(s.fee, s.currency)}</span>
                         <span className="text-muted-foreground">Renewal</span><span>{s.plan_type === "forever" ? "Never" : s.renewal_date ? new Date(s.renewal_date).toLocaleDateString("en-GB") : "—"}</span>
                         <span className="text-muted-foreground">Owner</span><span className="truncate">{s.owner_name || "—"} {s.phone ? `· ${s.phone}` : ""}</span>
@@ -245,6 +247,11 @@ function StoreDialog({ editing, setEditing, busy, onSave }: any) {
           </div>
           <div className="space-y-1 sm:col-span-2"><Label htmlFor="f-terms">Invoice terms</Label><Textarea id="f-terms" value={f.invoice_terms ?? ""} onChange={(e) => set("invoice_terms", e.target.value)} placeholder="e.g. Goods once sold will not be returned" /></div>
           {field("invoice_footer", "Closing greeting")}
+          <div className="space-y-1 sm:col-span-2"><Label>Business type</Label>
+            <Select value={f.business_type || "karyana"} onValueChange={(v) => set("business_type", v)}><SelectTrigger aria-label="Business type"><SelectValue /></SelectTrigger>
+              <SelectContent>{BUSINESS_TYPES.map((b) => <SelectItem key={b.id} value={b.id}>{b.label}</SelectItem>)}</SelectContent></Select>
+            <p className="text-xs text-muted-foreground">This store will only see these units: {businessUnits(normalizeBusinessType(f.business_type)).map((u) => UNIT_LABELS[u]).join(", ")}. Products already saved keep their unit.</p>
+          </div>
           <div className="space-y-1"><Label>Plan</Label>
             <Select value={f.plan_type} onValueChange={(v) => set("plan_type", v)}><SelectTrigger aria-label="Plan"><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value="monthly">Monthly</SelectItem><SelectItem value="yearly">Yearly</SelectItem><SelectItem value="forever">Forever (lifetime)</SelectItem></SelectContent></Select>

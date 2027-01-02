@@ -1,7 +1,7 @@
 import type { Product } from "@/types";
 import {
   DEFAULT_UNIT_CONVERSIONS, convertQuantity, calculateBudgetQuantity, formatQuantity,
-  isDivisibleUnit, normalizeSpokenUnit, roundMoney, type SpokenUnit, type UnitConversionSettings,
+  isDivisibleUnit, normalizeSpokenUnit, roundMoney, PACK_UNITS, type SpokenUnit, type UnitConversionSettings,
 } from "@/lib/unitConversions";
 
 export interface ParsedManualQuantity {
@@ -23,10 +23,11 @@ const WORD_NUMBERS: Record<string, number> = {
 const EXTRA_UNITS: Record<string, SpokenUnit> = {
   darzen: "dozen", darjan: "dozen", darjen: "dozen", "درجن": "dozen",
   "عدد": "piece", dana: "piece", "دانہ": "piece", kilo: "kg", "کلو": "kg", "گرام": "gram",
-  ltr: "liter", "لیٹر": "liter",
+  ltr: "liter", "لیٹر": "liter", "میٹر": "meter", "پاؤنڈ": "pound", "فٹ": "foot", "گز": "yard",
+  "پلیٹ": "plate", "کپ": "cup", "بوتل": "bottle", "پتہ": "strip", "گولی": "tablet", "کیپسول": "capsule",
+  "جوڑا": "pair", "سیٹ": "set", "بنڈل": "bundle", "رول": "roll",
 };
 const BUDGET_WORDS = /^(rs\.?|rupees?|rupay|rupaye|rupe|روپے|روپیہ|pkr)$/i;
-const PACK_UNITS: SpokenUnit[] = ["packet", "box", "carton"];
 const toAsciiDigits = (s: string) => s.replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 
 function unitOf(word: string): SpokenUnit | undefined {
@@ -34,7 +35,7 @@ function unitOf(word: string): SpokenUnit | undefined {
   return EXTRA_UNITS[key] ?? normalizeSpokenUnit(key);
 }
 
-const UNIT_NAMES: Partial<Record<SpokenUnit, string>> = { gram: "g", piece: "pcs", maund: "man", dozen: "dozen" };
+const UNIT_NAMES: Partial<Record<SpokenUnit, string>> = { gram: "g", piece: "pcs", maund: "man", dozen: "dozen", pound: "lb", foot: "ft" };
 const unitName = (u: SpokenUnit) => UNIT_NAMES[u] ?? u;
 
 /** Turns what the cashier types ("130 gm", "2 darzen", "Rs 100", "3") into a quantity and total for one product. */

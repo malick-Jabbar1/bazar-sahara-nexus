@@ -1,4 +1,6 @@
 import { useState, useRef, useMemo } from "react";
+import { useBusinessType } from "@/hooks/useStore";
+import { businessLabel, businessUnits } from "@/lib/businessTypes";
 import Papa from "papaparse";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -43,9 +45,10 @@ interface ParsedRow {
 }
 
 const REQUIRED = ["name", "category", "sku", "price", "cost", "stock"];
-const VALID_UNITS = ["piece", "dozen", "packet", "box", "carton", "kg", "gram", "liter", "meter", "service"];
 
 export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImportProductsProps) {
+  const business = useBusinessType();
+  const VALID_UNITS: string[] = businessUnits(business);
   const [parsed, setParsed] = useState<ParsedRow[]>([]);
   const [fileName, setFileName] = useState<string>("");
   const [importing, setImporting] = useState(false);
@@ -108,7 +111,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
           if (row.stock && (!Number.isFinite(stock) || stock < 0)) errors.push("Stock must be a non-negative number");
           if (row.minStock && (!Number.isFinite(minStock) || minStock < 0)) errors.push("Minimum stock must be a non-negative number");
           if (row.pack_size && !(Number(row.pack_size) >= 0)) errors.push("Pack size must be a non-negative number");
-          if (!VALID_UNITS.includes(unit)) errors.push(`Invalid unit (use: ${VALID_UNITS.join(", ")})`);
+          if (!VALID_UNITS.includes(unit)) errors.push(`Unit "${unit}" is not used by ${businessLabel(business)} stores (use: ${VALID_UNITS.join(", ")})`);
 
           return {
             name: (row.name || "").trim(),
@@ -331,7 +334,7 @@ export function BulkImportProducts({ open, onOpenChange, onImported }: BulkImpor
           <Alert>
             <AlertDescription className="text-xs">
               <strong>Required columns:</strong> name, category, sku, price, cost, stock.{" "}
-              <strong>Optional:</strong> minStock, unit (piece/dozen/packet/box/carton/kg/gram/liter/meter/service), description, barcode, isActive, name_ur, name_ar, name_fa, pack_size.{" "}
+              <strong>Optional:</strong> minStock, unit ({VALID_UNITS.join("/")} for {businessLabel(business)}), description, barcode, isActive, name_ur, name_ar, name_fa, pack_size.{" "}
               {mode === "restore"
                 ? "Existing products with matching SKUs will be updated; new SKUs will be added."
                 : "Duplicate SKUs will be skipped."}

@@ -23,6 +23,9 @@ import { VoiceSearchButton } from '@/components/sales/VoiceSearchButton';
 import { matchBillingProducts, splitVoiceSegments } from '@/lib/voiceBilling';
 import { ProductLanguageSelect } from '@/components/products/ProductLanguageSelect';
 import type { Product } from '@/types';
+import { useBusinessType } from '@/hooks/useStore';
+import { businessUnits, traditionalUnits, UNIT_LABELS } from '@/lib/businessTypes';
+import { saleQuantityPresets } from '@/lib/saleMode';
 import { customerStorage } from '@/lib/storage';
 import { PaymentMethodSelect } from './PaymentMethodSelect';
 import { broadMethod } from '@/lib/receivables';
@@ -46,7 +49,6 @@ const fromProduct = (product: Product, base: FormLine): FormLine => recalc({
   price: product.price, purchasePrice: product.cost, nameTranslations: product.translations, packSize: product.packSize,
 });
 
-const units: ManualSaleLine['unit'][] = ['piece', 'kg', 'gram', 'liter', 'dozen', 'packet', 'box', 'carton', 'meter'];
 const newLine = (): FormLine => ({ id: generateId(), name: '', quantity: 1, unit: 'piece', price: 0, qtyText: '1' });
 type FormInput = Omit<ManualSaleInput, 'lines'> & { lines: FormLine[] };
 const initialInput = (): FormInput => ({
@@ -58,6 +60,12 @@ const initialInput = (): FormInput => ({
 export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
   open: boolean; onOpenChange: (open: boolean) => void; onSaleCreated: () => void;
 }) {
+  const business = useBusinessType();
+  // Only this business's units; Karyana and Wholesale keep their traditional-weight shortcuts.
+  const units: ManualSaleLine['unit'][] = businessUnits(business).filter(unit => unit !== 'service');
+  const chipsFor = (unit: ManualSaleLine['unit']) => traditionalUnits(business).includes('pao')
+    ? (isDivisibleUnit(unit) ? DIVISIBLE_CHIPS : COUNT_CHIPS)
+    : saleQuantityPresets({ unit }, 'retail', business);
   const [input, setInput] = useState<FormInput>(initialInput);
   const [products, setProducts] = useState<Product[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -212,11 +220,11 @@ export function ManualSaleForm({ open, onOpenChange, onSaleCreated }: {
                         {!line.productId && (
                           <Select value={line.unit} onValueChange={unit => patchLine(line.id, { unit: unit as ManualSaleLine['unit'] })}>
                             <SelectTrigger className="mt-1.5 h-8 w-32 text-xs" aria-label={`Sold per for item ${index + 1}`}><SelectValue /></SelectTrigger>
-                            <SelectContent>{units.map(unit => <SelectItem key={unit} value={unit}>per {unit}</SelectItem>)}</SelectContent>
+                            <SelectContent>{(units.includes(line.unit) ? units : [line.unit, ...units]).map(unit => <SelectItem key={unit} value={unit}>per {UNIT_LABELS[unit].toLowerCase()}</SelectItem>)}</SelectContent>
                           </Select>
                         )}
                         <div className="mt-1.5 flex flex-wrap gap-1">
-                          {(isDivisibleUnit(line.unit) ? DIVISIBLE_CHIPS : COUNT_CHIPS).map(chip => (
+                          {chipsFor(line.unit).map(chip => (
                             <button key={chip} type="button" className="rounded-full border px-2 py-0.5 text-[11px] hover:bg-accent" onClick={() => patchLine(line.id, { qtyText: chip, budgetText: undefined, amountText: undefined })}>{chip}</button>
                           ))}
                         </div>

@@ -1,5 +1,6 @@
 import { storeDeviceStorage } from "@/lib/storeDeviceStorage";
 import { settingsStorage } from "@/lib/storage";
+import { normalizeBusinessType, type BusinessType } from "@/lib/businessTypes";
 
 /** Branding allotted by the Super Admin, cached on the device so printing works offline. */
 export interface StoreBrand {
@@ -16,6 +17,8 @@ export interface StoreBrand {
   invoice_terms?: string | null;
   invoice_footer?: string | null;
   modules?: Record<string, boolean>;
+  /** Decides which units and shortcuts this store sees; allotted by the Super Admin. */
+  business_type?: string | null;
 }
 const KEY = "bazar-sahara-store-brand";
 export const DEFAULT_BRAND: StoreBrand = {
@@ -42,3 +45,8 @@ export function saveStoreBrand(brand: StoreBrand) {
 
 /** A module is on unless the Super Admin switched it off. */
 export const moduleEnabled = (brand: StoreBrand, key: string) => brand.modules?.[key] !== false;
+
+/** The store's Business Type from the cached brand, so unit lists also work offline. */
+export function getBusinessType(): BusinessType {
+  return normalizeBusinessType(getStoreBrand().business_type);
+}

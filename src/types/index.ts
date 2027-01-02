@@ -44,7 +44,7 @@ export interface Product {
   barcodePacks?: import("@/lib/barcodeLabels").BarcodePack[];
   stock: number;
   minStock: number;
-  unit: 'piece' | 'kg' | 'liter' | 'meter' | 'box' | 'service' | 'dozen' | 'packet' | 'carton' | 'gram';
+  unit: import("@/lib/businessTypes").BusinessUnit;
   supplierId?: string;
   isActive: boolean;
   /** Product names in other languages; the primary name is the fallback. */

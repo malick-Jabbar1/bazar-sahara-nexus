@@ -1,4 +1,5 @@
 import { saleQuantityPresets, type SaleMode } from "@/lib/saleMode";
+import { useBusinessType } from "@/hooks/useStore";
 import { useEffect, useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { AppSettings, OrderItem, Product } from "@/types";
@@ -15,6 +16,7 @@ function InvoiceRow({ item, product, saleMode = "retail", index, settings, langu
   onRemove: (id: string) => boolean;
   onValidity: (id: string, valid: boolean) => void;
 }) {
+  const business = useBusinessType();
   const stackNote = /^(Front grid:|Truck block:|Layers:)/.test(item.soldAs ?? "");
   const displayQuantity = () => (item.soldAs && !stackNote && !/^Rs /i.test(item.soldAs) ? item.soldAs : undefined) ?? `${formatQuantity(item.quantity)} ${item.unit ?? "piece"}`;
   const [qty, setQty] = useState(displayQuantity);
@@ -54,7 +56,7 @@ function InvoiceRow({ item, product, saleMode = "retail", index, settings, langu
       <td data-label="Item" className="p-2 text-muted-foreground">{index + 1}</td>
       <td data-label="Product" className="pbe-invoice-name p-2 font-medium" dir={isRtl(language) ? "rtl" : undefined}>{localizedName(item, language)}{stackNote && <p className="text-sm text-gold break-words mt-1" dir="ltr">{item.soldAs}</p>}</td>
       <td data-label="Qty/Unit" className="p-2"><Input aria-label={`Qty/Unit ${item.productName}`} value={qty} onChange={e => { setQty(e.target.value); apply(e.target.value, false); }} className="min-w-32" />
-        <div className="flex gap-1 pt-1">{saleQuantityPresets(product ?? { unit: item.unit ?? "piece" }, saleMode).map(q => <Button key={q} type="button" size="sm" variant="ghost" className="h-11 px-3 text-sm md:h-6 md:px-1 md:text-[10px]" onClick={() => { setQty(q); apply(q, false); }}>{q}</Button>)}</div>
+        <div className="flex gap-1 pt-1">{saleQuantityPresets(product ?? { unit: item.unit ?? "piece" }, saleMode, business).map(q => <Button key={q} type="button" size="sm" variant="ghost" className="h-11 px-3 text-sm md:h-6 md:px-1 md:text-[10px]" onClick={() => { setQty(q); apply(q, false); }}>{q}</Button>)}</div>
       </td>
       <td data-label={`Rate (${settings.currency})`} className="p-2 text-right tabular-nums"><Input aria-label={`Rate ${item.productName}`} inputMode="decimal" value={rate} onChange={e => {
         setRate(e.target.value);

@@ -1,4 +1,6 @@
 import { voiceProductPatch } from "@/lib/voiceProductDraft";
+import { useBusinessType } from "@/hooks/useStore";
+import { ALL_PRODUCT_UNITS, businessCategories, businessLabel, traditionalUnits, unitOptions as unitOptions_ } from "@/lib/businessTypes";
 import { VoiceProductPanel } from "./VoiceProductPanel";
 import {
   Dialog,
@@ -19,7 +21,7 @@ import { X, Camera } from "lucide-react";
 import { useForm, Controller } from "react-hook-form";
 import { productFormResolver } from "@/lib/productFormResolver";
 import { z } from "zod";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Product, Supplier } from "@/types";
 import { productStorage, supplierStorage } from "@/lib/storage";
 import { useToast } from "@/hooks/use-toast";
@@ -41,7 +43,7 @@ const productSchema = z.object({
   barcode: z.string().optional(),
   stock: z.number().min(0, "Stock must be 0 or greater"),
   minStock: z.number().min(0, "Minimum stock must be 0 or greater"),
-  unit: z.enum(['piece', 'dozen', 'packet', 'box', 'carton', 'kg', 'gram', 'liter', 'meter', 'service']),
+  unit: z.enum(ALL_PRODUCT_UNITS),
   supplierId: z.string().optional(),
   isActive: z.boolean(),
   nameUr: z.string().max(100).optional(),
@@ -60,37 +62,6 @@ interface AddProductFormProps {
   startVoice?: boolean;
 }
 
-const KARYANA_UNITS: Array<{ value: Product["unit"]; label: string }> = [
-  { value: 'piece', label: 'Piece' },
-  { value: 'dozen', label: 'Dozen' },
-  { value: 'packet', label: 'Packet' },
-  { value: 'box', label: 'Box' },
-  { value: 'carton', label: 'Carton' },
-  { value: 'kg', label: 'Kilogram' },
-  { value: 'gram', label: 'Gram' },
-  { value: 'liter', label: 'Liter' },
-];
-
-const CATEGORIES = [
-  'Flour & Grains', 'Rice', 'Pulses & Beans', 'Cooking Oil & Ghee', 'Salt, Sugar & Sweeteners',
-  'Spices & Masala', 'Tea & Coffee', 'Dairy & Eggs', 'Bakery & Breakfast', 'Biscuits & Snacks',
-  'Sweets & Confectionery', 'Beverages', 'Condiments & Sauces', 'Fresh Fruits', 'Fresh Vegetables',
-  'Frozen Foods', 'Cleaning & Household', 'Personal Care', 'Baby & Family', 'Other'
-];
-
-const LEGACY_UNIT_LABELS: Record<Product["unit"], string> = {
-  piece: 'Piece',
-  dozen: 'Dozen',
-  packet: 'Packet',
-  kg: 'Kilogram',
-  gram: 'Gram',
-  liter: 'Liter',
-  meter: 'Meter',
-  box: 'Box',
-  carton: 'Carton',
-  service: 'Service',
-};
-
 export function AddProductForm({ open, onOpenChange, product, onProductSaved, startVoice = false }: AddProductFormProps) {
   const { toast } = useToast();
   const [voiceOpen, setVoiceOpen] = useState(startVoice);
@@ -100,12 +71,11 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved, st
   const [extraNames, setExtraNames] = useState<Record<string, string>>({});
   const [newLanguage, setNewLanguage] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
-  const categoryOptions = product && !CATEGORIES.includes(product.category)
-    ? [product.category, ...CATEGORIES]
-    : CATEGORIES;
-  const unitOptions = product && !KARYANA_UNITS.some((unit) => unit.value === product.unit)
-    ? [{ value: product.unit, label: LEGACY_UNIT_LABELS[product.unit] }, ...KARYANA_UNITS]
-    : KARYANA_UNITS;
+  const business = useBusinessType();
+  // Only this Business Type's units and category suggestions; a saved value stays selectable.
+  const categoryOptions = useMemo(() => businessCategories(business, product?.category), [business, product?.category]);
+  const unitOptions = unitOptions_(business, product?.unit);
+  const manRate = traditionalUnits(business).includes('maund');
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [tags, setTags] = useState<string[]>(product?.tags || []);
   const [newTag, setNewTag] = useState('');
@@ -171,12 +141,13 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved, st
   const margin = productMargin(watch('price'), watch('cost'));
   const currency = settingsStorage.get().currency;
   const [wholesaleRate, setWholesaleRate] = useState("");
-  const [wholesaleBasis, setWholesaleBasis] = useState<"maund" | "pack">("maund");
+  const [wholesaleBasis, setWholesaleBasis] = useState<"maund" | "pack">(manRate ? "maund" : "pack");
+  useEffect(() => { if (!manRate) setWholesaleBasis("pack"); }, [manRate]);
   const watchedUnit = watch('unit');
   const watchedPack = watch('packSize') || 0;
   const watchedPrice = watch('price') || 0;
   const wholesaleHint = watchedPrice > 0
-    ? [watchedUnit === 'kg' ? `1 man (40 kg) = ${currency} ${(watchedPrice * 40).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '',
+    ? [manRate && watchedUnit === 'kg' ? `1 man (40 kg) = ${currency} ${(watchedPrice * 40).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '',
        watchedPack > 0 ? `1 pack (${watchedPack} ${watchedUnit}) = ${currency} ${(watchedPrice * watchedPack).toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '']
       .filter(Boolean).join(' · ')
     : '';
@@ -357,13 +328,13 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved, st
 
             {/* Unit */}
             <div>
-              <Label htmlFor="unit">Unit *</Label>
+              <Label htmlFor="unit">Unit * <span className="font-normal text-muted-foreground">· {businessLabel(business)} units</span></Label>
               <Controller
                 name="unit"
                 control={control}
                 render={({ field }) => (
                   <Select onValueChange={field.onChange} value={field.value}>
-                    <SelectTrigger>
+                    <SelectTrigger id="unit" aria-label="Unit">
                       <SelectValue placeholder="Select unit" />
                     </SelectTrigger>
                     <SelectContent>
@@ -437,7 +408,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved, st
                   <Input {...field} id="packSize" type="number" min="0" step="0.001" value={field.value || ""}
                     onChange={(e) => field.onChange(parseFloat(e.target.value) || 0)} placeholder="e.g. 16" />
                 )} />
-                <p className="mt-1 text-xs text-muted-foreground">Lets you sell “2 pack” or “2 peti”; stock is still counted in {watch('unit')}.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Lets you sell “2 pack”{manRate ? " or “2 peti”" : ""}; stock is still counted in {watch('unit')}.</p>
               </div>
               <div>
                 <Label htmlFor="wholesaleRate">Set sale price from a wholesale rate</Label>
@@ -446,7 +417,7 @@ export function AddProductForm({ open, onOpenChange, product, onProductSaved, st
                   <Select value={wholesaleBasis} onValueChange={(value) => setWholesaleBasis(value as "maund" | "pack")}>
                     <SelectTrigger className="w-[130px]" aria-label="Wholesale rate basis"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="maund">per man (40 kg)</SelectItem>
+                      {manRate && <SelectItem value="maund">per man (40 kg)</SelectItem>}
                       <SelectItem value="pack">per pack</SelectItem>
                     </SelectContent>
                   </Select>

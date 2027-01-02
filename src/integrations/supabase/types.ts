@@ -501,6 +501,7 @@ export type Database = {
       }
       store_applications: {
         Row: {
+          business_type: string
           country: string
           created_at: string
           currency: string
@@ -521,6 +522,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          business_type?: string
           country: string
           created_at?: string
           currency: string
@@ -540,6 +542,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          business_type?: string
           country?: string
           created_at?: string
           currency?: string
@@ -696,6 +699,7 @@ export type Database = {
         Row: {
           accent_color: string
           address: string | null
+          business_type: string
           created_at: string
           currency: string
           email: string | null
@@ -723,6 +727,7 @@ export type Database = {
         Insert: {
           accent_color?: string
           address?: string | null
+          business_type?: string
           created_at?: string
           currency?: string
           email?: string | null
@@ -749,6 +754,7 @@ export type Database = {
         Update: {
           accent_color?: string
           address?: string | null
+          business_type?: string
           created_at?: string
           currency?: string
           email?: string | null
@@ -828,6 +834,7 @@ export type Database = {
       store_license: { Args: { _store_id: string }; Returns: Json }
       submit_store_application: {
         Args: {
+          _business?: string
           _country: string
           _currency: string
           _method: string

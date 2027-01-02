@@ -209,3 +209,11 @@ Verification: supplier removal tests passed; signed-in desktop/phone check with 
 - [x] Make illuminated buildings clearer and remove the separate upper-text panel
 - [x] Add prominent glossy neon-gradient Pioneer Business Empire above the existing tagline
 - [x] Verify light/dark desktop and phone appearance
+
+## Business Type and related units
+- [x] Business Type on store requests and stores (Register Store, Super Admin, approval)
+- [x] Only the chosen business's units in product form, manual sale, sale shortcuts, product import/update and voice product drafts
+- [x] New units (pound, ml, foot, yard, plate, serving, cup, bottle, strip, tablet, capsule, pair, set, bundle, roll) with exact conversions only
+- [ ] Owner to set each existing store's Business Type in Super Admin (all start as Karyana / Grocery)
+
+Verification: 516 tests passed; signed-in desktop/phone check showed Karyana and Garments unit lists and the Super Admin selector. Not exercised: submitting a real store request, saving a type change on a real store, approval copying the type.

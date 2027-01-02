@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { evaluateLicense, type LicenseInfo, type LicenseVerdict } from "@/lib/storeLicense";
 import { getStoreBrand, type StoreBrand } from "@/lib/storeBrand";
+import { normalizeBusinessType, type BusinessType } from "@/lib/businessTypes";
 
 const LICENSE_KEY = "bazar-sahara-store-license";
 const SEEN_KEY = "bazar-sahara-license-seen";
@@ -77,4 +78,9 @@ export function useStoreBrand(): StoreBrand {
     return () => window.removeEventListener("store-brand-changed", on);
   }, []);
   return brand;
+}
+
+/** Live Business Type of this device's store. */
+export function useBusinessType(): BusinessType {
+  return normalizeBusinessType(useStoreBrand().business_type);
 }

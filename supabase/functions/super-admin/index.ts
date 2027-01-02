@@ -8,13 +8,15 @@ const ROLES = ["admin", "manager", "cashier", "stock_keeper"];
 const PLANS = ["monthly", "yearly", "forever"];
 const STORE_FIELDS = ["name", "tagline", "logo_url", "owner_name", "phone", "whatsapp", "email", "address", "tax_number",
   "primary_color", "accent_color", "invoice_terms", "invoice_footer", "plan_type", "fee", "currency", "renewal_date",
-  "status", "grace_days", "modules", "notes"];
+  "status", "grace_days", "modules", "notes", "business_type"];
+const BUSINESS_TYPES = ["karyana", "wholesale", "general_retail", "bakery", "restaurant", "garments", "pharmacy", "hardware"];
 const USERNAME = /^[a-zA-Z0-9._-]{3,30}$/;
 
 function pickStore(input: Record<string, unknown>) {
   const out: Record<string, unknown> = {};
   for (const k of STORE_FIELDS) if (k in input) out[k] = input[k] === "" ? null : input[k];
   if (out.plan_type && !PLANS.includes(String(out.plan_type))) throw new Error("Choose Monthly, Yearly or Forever");
+  if ("business_type" in out && !BUSINESS_TYPES.includes(String(out.business_type))) throw new Error("Choose a business type");
   if (out.status && !["active", "blocked"].includes(String(out.status))) throw new Error("Invalid status");
   if (out.plan_type === "forever") out.renewal_date = null;
   return out;

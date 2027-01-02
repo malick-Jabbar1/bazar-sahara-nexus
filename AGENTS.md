@@ -44,3 +44,4 @@
 - Software marketplace purchases snapshot price and terms; installers stay private and only the buyer of an approved unexpired purchase receives short-lived links through the authenticated marketplace function, because browser checks and payment references alone cannot authorize a paid download.
 - Shared ShareActions keeps platform symbols, previews and explicit sending consistent; sharing must not post financial entries or host private records.
 - Product voice drafts and Retail/Wholesale presets use pure tested helpers; translations preserve primary names and mode changes never rewrite existing cart lines or catalog rates.
+- Business Type units come only from `businessTypes.ts`; saved units stay.
