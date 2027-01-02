@@ -13,5 +13,5 @@ export function useReportData() {
     const off = realtimeSyncManager.onSync(refresh);
     return () => { events.forEach(e => window.removeEventListener(e, refresh)); off(); };
   }, [client]);
-  return useQuery({ queryKey: ['report-data'], queryFn: () => ({ customers: customerStorage.getAll(), orders: orderStorage.getAll(), financialOrders: receivableStorage.getOrders(), payments: receivableStorage.getAll(), products: productStorage.getAll(), suppliers: supplierStorage.getAll(), entries: supplierPayableStorage.getAll(), purchases: purchaseOrderStorage.getAll(), returns: returnStorage.getAll(), settings: settingsStorage.get() }), refetchInterval: 5000 });
+  return useQuery({ networkMode: 'always', queryKey: ['report-data'], queryFn: () => ({ customers: customerStorage.getAll(), orders: orderStorage.getAll(), financialOrders: receivableStorage.getOrders(), payments: receivableStorage.getAll(), products: productStorage.getAll(), suppliers: supplierStorage.getAll(), entries: supplierPayableStorage.getAll(), purchases: purchaseOrderStorage.getAll(), returns: returnStorage.getAll(), settings: settingsStorage.get() }), refetchInterval: 5000 });
 }

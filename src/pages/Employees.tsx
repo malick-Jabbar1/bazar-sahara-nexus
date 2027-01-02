@@ -17,7 +17,7 @@ export default function Employees() {
   const [params, setParams] = useSearchParams();
   const client = useQueryClient();
   const tab = params.get("tab") === "payroll" ? "payroll" : "team";
-  const employees = useQuery({ queryKey: ["employees", getActiveStoreId()], queryFn: () => employeeStorage.getAll() });
+  const employees = useQuery({ networkMode: "always", queryKey: ["employees", getActiveStoreId()], queryFn: () => employeeStorage.getAll() });
   const refresh = useCallback(() => { void client.invalidateQueries({ queryKey: ["employees"] }); }, [client]);
   useRealtimeSync("employees", refresh);
   // The staff list and the salary sheet read the same records, so a saved employee must refresh both.

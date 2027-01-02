@@ -12,5 +12,5 @@ export function useSupplierLedger() {
     const unsubscribe = realtimeSyncManager.onSync(refresh);
     return () => { window.removeEventListener("supplier-ledger-changed", refresh); window.removeEventListener("storage", storage); unsubscribe(); };
   }, [client]);
-  return useQuery({ queryKey: ["supplier-ledger"], queryFn: () => supplierPayableStorage.getAll() });
+  return useQuery({ networkMode: "always", queryKey: ["supplier-ledger"], queryFn: () => supplierPayableStorage.getAll() });
 }

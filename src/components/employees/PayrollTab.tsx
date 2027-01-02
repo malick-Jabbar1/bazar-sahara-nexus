@@ -91,6 +91,7 @@ export function PayrollTab({ employees }: { employees: Employee[] }) {
   };
 
   const post = useMutation({
+    networkMode: "always", // device records: must save with no internet
     mutationFn: async () => {
       if (!selected || !form) throw new Error("Select an employee.");
       if (date > localToday()) throw new Error("Use today's date or an earlier date.");

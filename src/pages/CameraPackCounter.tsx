@@ -18,7 +18,7 @@ import { stackCount, stackInteger } from "@/lib/stackCounter";
 
 export default function CameraPackCounter() {
   const [params, setParams] = useSearchParams();
-  const { data: products = [], isLoading, error, refetch } = useQuery({ queryKey: ["pack-counter-products"], queryFn: () => productStorage.getAll() });
+  const { data: products = [], isLoading, error, refetch } = useQuery({ networkMode: "always", queryKey: ["pack-counter-products"], queryFn: () => productStorage.getAll() });
   const refreshProducts = useCallback(() => { void refetch(); }, [refetch]);
   useRealtimeSync("products", refreshProducts);
   const [language] = useProductLanguage();

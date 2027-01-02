@@ -37,8 +37,8 @@ export default function SupplierPayables() {
   const { user } = useAuth();
   const { toast } = useToast();
   const ledger = useSupplierLedger();
-  const suppliersQuery = useQuery({ queryKey: ["payable-suppliers"], queryFn: () => supplierStorage.getAll() });
-  const purchasesQuery = useQuery({ queryKey: ["payable-purchases"], queryFn: () => purchaseOrderStorage.getAll() });
+  const suppliersQuery = useQuery({ networkMode: "always", queryKey: ["payable-suppliers"], queryFn: () => supplierStorage.getAll() });
+  const purchasesQuery = useQuery({ networkMode: "always", queryKey: ["payable-purchases"], queryFn: () => purchaseOrderStorage.getAll() });
   const refresh = useCallback(() => { void client.invalidateQueries({ queryKey: ["payable-suppliers"] }); void client.invalidateQueries({ queryKey: ["payable-purchases"] }); }, [client]);
   useRealtimeSync("supplierLedger", refresh);
   const entries = ledger.data ?? [], suppliers = suppliersQuery.data ?? [];
@@ -65,6 +65,7 @@ export default function SupplierPayables() {
     setForm({ type, target, poId }); setAmount(target ? String(target.amount) : po ? String(po.total) : ""); setPaidNow("0"); setDate(target ? today() : po ? (po.receivedDate ?? po.createdAt).slice(0, 10) : today()); setDueDate(""); setReference(po?.poNumber ?? (type === "payment" || type === "credit" || type === "reversal" ? `SP-${crypto.randomUUID().slice(0, 8).toUpperCase()}` : "")); setNote(""); setMethod("cash"); setError("");
   };
   const post = useMutation({
+    networkMode: "always", // device records: must save with no internet
     mutationFn: async () => {
       if (!selected || !form) throw new Error("Select a supplier.");
       if (!amount.trim()) throw new Error("Enter an amount.");

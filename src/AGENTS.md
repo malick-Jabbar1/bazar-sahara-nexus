@@ -1,0 +1,1 @@
+- React Query calls that only touch device storage set `networkMode: "always"`, because the default pauses them with no internet.

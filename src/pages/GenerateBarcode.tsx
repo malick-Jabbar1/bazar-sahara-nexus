@@ -24,7 +24,7 @@ import { useToast } from '@/hooks/use-toast';
 export default function GenerateBarcode() {
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const { data: products = [], isLoading, error: loadError } = useQuery({queryKey: ['barcode-products'], queryFn: () => productStorage.getAll()});
+  const { data: products = [], isLoading, error: loadError } = useQuery({networkMode: 'always', queryKey: ['barcode-products'], queryFn: () => productStorage.getAll()});
   const [language] = useProductLanguage();
   const brand = useStoreBrand();
   const settings = settingsStorage.get();
